@@ -7,9 +7,10 @@ description: 'Prepare a release of @coreai-ds/react-components: reconcile the ch
 
 Read [RELEASING.md](../../../packages/react-components/RELEASING.md) first.
 The deliverable is an open pull request against `microsoft/coreai-design-system:main`,
-not a local plan. Do not merge it, create tags/releases, publish locally, or change
+not a local plan. Do not merge it, create tags, publish locally, or change
 repository variables, environment protections, or credentials. Once enabled, Actions
 publishes the version-changing main commit after CI succeeds and tags it `vVERSION`.
+It does not create GitHub Releases.
 
 1. Check the remote, worktree, GitHub account, and existing release PRs. Follow the
    `github-accounts` skill before using `gh`. Use `arniebradfo` for this repository.
@@ -42,7 +43,13 @@ publishes the version-changing main commit after CI succeeds and tags it `vVERSI
    rewrite exports. Do not claim checks passed unless they ran successfully.
 6. Check release readiness without reading secret values: the repository's
    `NPM_PUBLISH_ENABLED` variable, main review/CI rules, `npm-production` main-only
-   environment, presence of the `NPM_TOKEN` secret, and Actions tag/release permissions.
+   environment, npm trusted-publisher readiness, and Actions tag permissions.
+   npm trust must name `microsoft/coreai-design-system`, `publish-package.yml`, and
+   `npm-production`, with **Allow npm publish** selected. Do not treat an old
+   `NPM_TOKEN` secret as OIDC readiness.
+   Require owner confirmation if npm settings cannot be inspected; never claim that
+   an untested or expired relationship works. Finish incomplete prior release records
+   before the next release; completion recovery must not republish.
    Missing publishing setup must be reported in the PR; never enable it yourself.
    Distinguish a confirmed npm package 404 from an authentication/network failure.
 7. Commit only release-scoped changes, including the required Copilot co-author

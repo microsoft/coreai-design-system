@@ -3,12 +3,13 @@
 Source and automation live at
 <https://github.com/microsoft/coreai-design-system>.
 
-| Workflow                | Definition                                                                | Trigger                                               |
-| ----------------------- | ------------------------------------------------------------------------- | ----------------------------------------------------- |
-| CI / Validate           | [ci.yml](../.github/workflows/ci.yml)                                     | Pull requests and pushes to main; manual; reusable    |
-| Documentation           | [docs.yml](../.github/workflows/docs.yml)                                 | Pushes to main; pull requests to main; manual on main |
-| Check Fluent UI updates | [check-fluent-updates.yml](../.github/workflows/check-fluent-updates.yml) | Monday 09:00 UTC; manual; opt-in                      |
-| Publish package         | [publish-package.yml](../.github/workflows/publish-package.yml)           | See the release guide                                 |
+| Workflow                | Definition                                                                        | Trigger                                                       |
+| ----------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| CI / Validate           | [ci.yml](../.github/workflows/ci.yml)                                             | Pull requests and pushes to main; manual; reusable            |
+| Documentation           | [docs.yml](../.github/workflows/docs.yml)                                         | Pushes to main; pull requests to main; manual on main         |
+| Check Fluent UI updates | [check-fluent-updates.yml](../.github/workflows/check-fluent-updates.yml)         | Monday 09:00 UTC; manual; opt-in                              |
+| Publish package         | [publish-package.yml](../.github/workflows/publish-package.yml)                   | Successful CI for a version-changing push to main; opt-in     |
+| Complete npm release    | [complete-package-release.yml](../.github/workflows/complete-package-release.yml) | Manual on main; verify a retained artifact and finish tagging |
 
 ## Validation and documentation
 
@@ -47,13 +48,10 @@ the workflow, and inspect its failed job/step. Documentation manual deployment
 accepts main only. A deployment retry reruns validation before publishing.
 
 Site deployment and npm publication are independent. Automatic npm publishing
-follows successful CI **push** runs on main, not manual CI dispatches. Retry
-publication by rerunning its original failed **Publish npm package** run; do not
-merge an unrelated change just to retry a release.
-
-If publishing workflow code needed a fix, use the release guide's
-[manual recovery](../packages/react-components/RELEASING.md#recover-after-a-publishing-workflow-fix)
-with the original successful CI run and exact package/version confirmation.
+follows successful CI **push** runs on main, not manual CI dispatches. If npm
+accepted the package but verification or tagging failed, use the release guide's
+[completion workflow](../packages/react-components/RELEASING.md#complete-a-published-release-without-rebuilding-or-publishing).
+It verifies the retained tarball and never republishes.
 
 ## Fluent dependency automation
 
@@ -75,6 +73,7 @@ then review and merge normally.
 
 ## Package publishing
 
-Keep package publishing opt-in and credentials in the protected `npm-production`
-environment. Complete its separate setup and recovery process in
-[RELEASING.md](../packages/react-components/RELEASING.md).
+Keep package publishing opt-in. The main-only `npm-production` environment is
+bound to npm trusted publishing, not a stored npm token. Follow the
+[release guide](../packages/react-components/RELEASING.md) for owner setup,
+unpublished-release retries, and tag recovery.

@@ -7,6 +7,13 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## npm publishing and tag recovery - 2026-12-01
+
+- Maintenance only: publish the verified npm tarball using GitHub Actions identity
+  instead of a stored token. Record the verified version with a Git tag only.
+- Retain release artifacts and add a completion workflow to recover a missing tag
+  after npm has accepted a version. No component or package version change.
+
 ## Documentation experience and agent guidance - 2026-11-18
 
 - Improve navigation, search, theme settings, content guidance, and live examples
