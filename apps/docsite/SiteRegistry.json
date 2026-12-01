@@ -1,0 +1,187 @@
+{
+  "updated": "2026-09-29",
+  "redirects": [
+    {
+      "from": "/guidance/",
+      "to": "/package/"
+    },
+    {
+      "from": "/accordions/",
+      "to": "/accordion/"
+    }
+  ],
+  "pages": [
+    {
+      "id": "home",
+      "slug": "/",
+      "group": "Overview",
+      "navLabel": "Home",
+      "headerLabel": "Home",
+      "title": "CoreAI design system",
+      "summary": "",
+      "eyebrow": "CoreAI design system",
+      "showInSidebar": true,
+      "showInHeader": true,
+      "anchors": [
+        {
+          "id": "get-started",
+          "label": "Get started"
+        }
+      ]
+    },
+    {
+      "id": "faqs",
+      "slug": "/faqs/",
+      "group": "Overview",
+      "navLabel": "FAQs",
+      "headerLabel": "FAQs",
+      "title": "FAQs",
+      "summary": "Answers about CoreAI, Fluent, setup, and working with agents.",
+      "eyebrow": "",
+      "showInSidebar": true,
+      "showInHeader": false,
+      "anchors": [
+        { "id": "about-coreai", "label": "About CoreAI" },
+        { "id": "getting-started", "label": "Getting started" },
+        { "id": "using-components", "label": "Using components" },
+        { "id": "working-with-agents", "label": "Working with agents" },
+        { "id": "help-and-feedback", "label": "Help and feedback" }
+      ]
+    },
+    {
+      "id": "changelog",
+      "slug": "/changelog/",
+      "group": "Meta",
+      "navLabel": "Changelog",
+      "headerLabel": "Changelog",
+      "title": "Changelog",
+      "summary": "",
+      "eyebrow": "Release history",
+      "showInSidebar": false,
+      "showInHeader": true,
+      "anchors": [
+        {
+          "id": "release-history",
+          "label": "Release history"
+        }
+      ]
+    },
+    {
+      "id": "colors",
+      "slug": "/colors/",
+      "group": "Foundations",
+      "navLabel": "Colors",
+      "headerLabel": "Colors",
+      "title": "Colors",
+      "summary": "Palette, semantic roles, and token naming conventions.",
+      "eyebrow": "Foundation",
+      "showInSidebar": true,
+      "showInHeader": false,
+      "anchors": [
+        {
+          "id": "brand-color",
+          "label": "Brand color"
+        },
+        {
+          "id": "surface-colors",
+          "label": "Surface colors"
+        },
+        {
+          "id": "text-colors",
+          "label": "Text colors"
+        },
+        {
+          "id": "data-viz",
+          "label": "Data visualization"
+        },
+        {
+          "id": "color-accessibility",
+          "label": "Accessibility"
+        }
+      ]
+    },
+    {
+      "id": "typography",
+      "slug": "/typography/",
+      "group": "Foundations",
+      "navLabel": "Typography",
+      "headerLabel": "Typography",
+      "title": "Typography",
+      "summary": "Type scale, weight system, and readability rules.",
+      "eyebrow": "Foundation",
+      "showInSidebar": true,
+      "showInHeader": false,
+      "anchors": [
+        {
+          "id": "font-families",
+          "label": "Font families"
+        },
+        {
+          "id": "type-scale",
+          "label": "Type scale"
+        },
+        {
+          "id": "best-practices",
+          "label": "Best practices"
+        }
+      ]
+    },
+    {
+      "id": "content",
+      "slug": "/content/",
+      "group": "Foundations",
+      "navLabel": "Content",
+      "headerLabel": "Content",
+      "title": "Content",
+      "summary": "Create product content, review it in context, and get the right level of support.",
+      "eyebrow": "",
+      "showInSidebar": true,
+      "showInHeader": false,
+      "anchors": [],
+      "searchText": "Write clear useful content for the reader. Lead with the action. Write like a person. Make content easy to scan and use. Use simple words, active voice, short sentences, descriptive headings, meaningful links, and accessible instructions. Review bad and better examples. Before publishing, check clarity, action, structure, tone, and value. Write real product content, refine the draft with the Content Design Copilot, review it in context, and get help from the content design desk."
+    },
+    {
+      "id": "materials",
+      "slug": "/materials/",
+      "group": "Foundations",
+      "navLabel": "Materials",
+      "headerLabel": "Materials",
+      "title": "Materials",
+      "summary": "Surface tiers, elevation, and depth layering.",
+      "eyebrow": "Foundation",
+      "showInSidebar": false,
+      "showInHeader": false,
+      "anchors": [
+        {
+          "id": "surface-tiers",
+          "label": "Surface tiers"
+        },
+        {
+          "id": "layering",
+          "label": "Layering"
+        },
+        {
+          "id": "interactive-states",
+          "label": "Interactive states"
+        },
+        {
+          "id": "usage-rules",
+          "label": "Usage rules"
+        }
+      ]
+    },
+    {
+      "id": "package",
+      "slug": "/package/",
+      "group": "For humans",
+      "navLabel": "NPM package",
+      "headerLabel": "NPM Package",
+      "title": "NPM Package",
+      "summary": "Get access, install the package, and apply CoreAI styling to your app.",
+      "eyebrow": "UI kit",
+      "showInSidebar": true,
+      "showInHeader": false,
+      "anchors": []
+    }
+  ]
+}

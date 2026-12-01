@@ -14,8 +14,10 @@ export default tseslint.config(
   {
     ignores: [
       '**/dist/**',
+      'apps/docsite/dist-reference-proof/**',
       '**/node_modules/**',
       '**/storybook-static/**',
+      '**/.cache/**',
       'apps/prototype/build/**',
       'apps/prototype/.react-router/**',
       'apps/docsite/src/assets/vendor/**',
@@ -50,13 +52,12 @@ export default tseslint.config(
   {
     files: [
       'eslint.config.mjs',
-      'apps/docsite/{build.mjs,server.js}',
+      'apps/docsite/Build.mjs',
       'apps/prototype/*config.ts',
       'apps/prototype/test/**/*.mjs',
       'apps/docsite/scripts/**/*.{js,mjs}',
       'apps/docsite/src/{site-data,utils}.mjs',
       'apps/storybook/.storybook/**/*.{js,mjs,ts,tsx}',
-      'apps/storybook/host/**/*.{js,mjs}',
       'apps/storybook/scripts/**/*.{js,mjs}',
       '.github/scripts/**/*.{js,mjs}',
       '.github/workflows/scripts/**/*.{js,mjs}',

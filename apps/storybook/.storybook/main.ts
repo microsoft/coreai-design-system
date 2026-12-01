@@ -10,8 +10,14 @@ import { fileURLToPath } from 'node:url';
 import { generateTemplateDocs } from '../scripts/generate-template-docs.mjs';
 import { generateSkillDoc } from '../scripts/generate-skill-doc.mjs';
 import { componentStoryDocsProvider } from '../scripts/component-story-docs.mjs';
-import { publicMarkdown } from '../scripts/public-markdown.mjs';
+import { publicMarkdown } from '../../docsite/scripts/sources/PublicMarkdown.mjs';
 import { generatedStoryIndexer } from '../scripts/generate-component-stories.mjs';
+import remarkGfm from 'remark-gfm';
+import {
+  generateStandaloneDocs,
+  standaloneContentRoot,
+} from '../scripts/generate-standalone-docs.mjs';
+import { themeSourceRevision } from '../scripts/theme-source-revision.mjs';
 
 // Storybook 10 loads config files as native ESM, where `__dirname` doesn't
 // exist. Recreate it from `import.meta.url` for the path math below.
@@ -27,20 +33,19 @@ const config: StorybookConfig = {
     '../src/**/*.mdx',
     '../src/stories/templates/**/*.stories.@(ts|tsx)',
     './.cache/component-stories/*.stories.js',
+    './.cache/standalone-docs/*.mdx',
   ],
 
   addons: [
-    '@storybook/addon-docs',
+    {
+      name: '@storybook/addon-docs',
+      options: { mdxPluginOptions: { mdxCompileOptions: { remarkPlugins: [remarkGfm] } } },
+    },
     '@storybook/addon-a11y',
     '@storybook/addon-links',
     // Adds a "Design" tab to each story that embeds the linked Figma frame.
     // Per-story wiring lives in `parameters.design` (see src/utils/figma.ts).
     '@storybook/addon-designs',
-    // Exposes an MCP server at /mcp so AI agents can read this design system's
-    // component docs/manifests, generate stories, and (with the optional
-    // Vitest addon) run story tests. Authoring docs: apps/storybook/README.md
-    // ("MCP for AI agents"); hosting/auth: docs/CI-CD-SETUP.md.
-    '@storybook/addon-mcp',
   ],
 
   framework: {
@@ -61,11 +66,8 @@ const config: StorybookConfig = {
   },
 
   features: {
-    // Generates the component and docs manifests consumed by Storybook's MCP
-    // docs toolset in both development and production.
+    // The static Markdown exporter reads these manifests and docgen snapshots.
     componentsManifest: true,
-    // Extracts component APIs and static snippets on the server, with
-    // per-component manifest snapshots for the public MCP docs tools.
     experimentalDocgenServer: true,
   },
 
@@ -146,6 +148,19 @@ const config: StorybookConfig = {
     // edits actually show up without a manual cache wipe.
     const coreaiThemeWatcher: Plugin = {
       name: 'coreai:theme-restart-on-change',
+      config() {
+        // A forced re-bundle alone can reuse the old immutable browser URL.
+        // Include package content in Vite's dependency config hash on every restart.
+        return {
+          optimizeDeps: {
+            esbuildOptions: {
+              define: {
+                __COREAI_DS_SOURCE_REVISION__: JSON.stringify(themeSourceRevision(themeSrcDir)),
+              },
+            },
+          },
+        };
+      },
       configureServer(server) {
         server.watcher.add(themeSrcDir);
         let restarting = false;
@@ -199,9 +214,7 @@ const config: StorybookConfig = {
 
     // Templates/{Name}.tsx is the single source of truth for its copy-paste
     // component; Templates/{Name}.mdx is a generated doc page that shows the
-    // real source (see scripts/generate-template-docs.mjs for why — MCP's
-    // docs endpoint returns MDX pages as raw text, so this is how agents see
-    // the actual component code instead of reconstructed/fabricated usage).
+    // real source for the Storybook page and static Markdown export.
     // `predev`/`prebuild` already regenerate it once; this watcher keeps it
     // live while `storybook dev` keeps running, so editing a template's .tsx
     // and saving immediately refreshes its .mdx without a server restart.
@@ -236,7 +249,7 @@ const config: StorybookConfig = {
     // agent/SKILL.md (in the theme package) is the single source of truth for
     // Docs/Agent Skill; mirrors it into a generated .mdx on every save so
     // editing the shipped skill doc doesn't require a dev-server restart to
-    // see it reflected in Storybook/MCP (see scripts/generate-skill-doc.mjs).
+    // see it reflected in Storybook (see scripts/generate-skill-doc.mjs).
     const skillDocWatcher: Plugin = {
       name: 'coreai:skill-doc-watcher',
       configureServer(server) {
@@ -251,6 +264,33 @@ const config: StorybookConfig = {
             generateSkillDoc();
           }
         });
+      },
+    };
+    const standaloneDocWatcher: Plugin = {
+      name: 'coreai:standalone-doc-watcher',
+      async configureServer(server) {
+        await generateStandaloneDocs();
+        server.watcher.add(standaloneContentRoot);
+        const update = async (file: string) => {
+          if (
+            !file.replace(/\\/g, '/').startsWith(standaloneContentRoot.replace(/\\/g, '/')) ||
+            !file.endsWith('.md')
+          )
+            return;
+          try {
+            await generateStandaloneDocs();
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            server.config.logger.error(`Standalone documentation generation failed: ${message}`);
+            server.ws.send({
+              type: 'error',
+              err: { message, stack: error instanceof Error ? (error.stack ?? '') : '' },
+            });
+          }
+        };
+        server.watcher.on('change', update);
+        server.watcher.on('add', update);
+        server.watcher.on('unlink', update);
       },
     };
 
@@ -273,6 +313,7 @@ const config: StorybookConfig = {
         rawMarkdown,
         templateDocsWatcher,
         skillDocWatcher,
+        standaloneDocWatcher,
       ],
       // The vendored fluent-stories packages each ship a `stories/tsconfig.json`
       // that `extends` a base tsconfig which isn't part of our sparse checkout.
@@ -293,6 +334,11 @@ const config: StorybookConfig = {
       //    Fluent / React-Router packages import named exports from them
       //    (`unstable_NormalPriority`, `useSyncExternalStore`).
       optimizeDeps: {
+        // The CoreAI barrel is workspace source, so Vite's persistent cache
+        // can otherwise reuse a pre-bundle created before a new export was
+        // added. Rebuild it whenever Storybook starts; the source watcher
+        // above handles subsequent edits during the same dev session.
+        force: true,
         include: [
           '@coreai-ds/react-components',
           'scheduler',

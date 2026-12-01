@@ -7,9 +7,10 @@ description: 'Prepare a release of @coreai-ds/react-components: reconcile the ch
 
 Read [RELEASING.md](../../../packages/react-components/RELEASING.md) first.
 The deliverable is an open pull request against `microsoft/coreai-design-system:main`,
-not a local plan. Do not merge it, create tags/releases, publish locally, or change
+not a local plan. Do not merge it, create tags, publish locally, or change
 repository variables, environment protections, or credentials. Once enabled, Actions
 publishes the version-changing main commit after CI succeeds and tags it `vVERSION`.
+It does not create GitHub Releases.
 
 1. Check the remote, worktree, GitHub account, and existing release PRs. Follow the
    `github-accounts` skill before using `gh`. Use `arniebradfo` for this repository.
@@ -28,7 +29,11 @@ publishes the version-changing main commit after CI succeeds and tags it `vVERSI
    Historical 0.11.2 includes provider circular-dependency fix `567dc9a`, merged in
    PR #9; its exact privately published source baseline is unconfirmed.
 4. Run `npm version VERSION --workspace packages/react-components --no-git-tag-version`.
-   Update the package manifest and root lockfile together. Roll `[Unreleased]` into
+   Then follow [update-docs-changelog](../update-docs-changelog/SKILL.md) for this
+   PR's dated documentation notes. Reuse its section at the later create-pr step.
+   Update the component manifest and root lockfile together. The docsite build
+   derives the documented package version and stamps the published skill.
+   Roll `[Unreleased]` into
    `[VERSION] - YYYY-MM-DD`, add a fresh `[Unreleased]`, and update heading anchors.
    For 0.12.0, retain the first-public-npm-release statement and historical fixes.
    Do not add comparison links to tags that do not exist yet.
@@ -38,9 +43,10 @@ publishes the version-changing main commit after CI succeeds and tags it `vVERSI
    rewrite exports. Do not claim checks passed unless they ran successfully.
 6. Check release readiness without reading secret values: the repository's
    `NPM_PUBLISH_ENABLED` variable, main review/CI rules, `npm-production` main-only
-   environment, npm trusted-publisher readiness, and Actions tag/release permissions.
+   environment, npm trusted-publisher readiness, and Actions tag permissions.
    npm trust must name `microsoft/coreai-design-system`, `publish-package.yml`, and
-   `npm-production`. Do not treat an old `NPM_TOKEN` secret as OIDC readiness.
+   `npm-production`, with **Allow npm publish** selected. Do not treat an old
+   `NPM_TOKEN` secret as OIDC readiness.
    Require owner confirmation if npm settings cannot be inspected; never claim that
    an untested or expired relationship works. Finish incomplete prior release records
    before the next release; completion recovery must not republish.

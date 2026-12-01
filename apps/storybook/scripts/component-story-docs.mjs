@@ -4,8 +4,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { appRoot, generatedRoot } from './generate-component-stories.mjs';
-import { extractStorySource } from './story-source.mjs';
-import { readStoryDescriptions } from './story-descriptions.mjs';
+import { extractStorySource } from '../../docsite/scripts/sources/StorySource.mjs';
+import { readStoryDescriptions } from '../../docsite/scripts/sources/StoryDescriptions.mjs';
 
 export function componentStoryDocsProvider(nextStoryDocs) {
   if (!nextStoryDocs) throw new Error('Component story docs require the built-in provider');
@@ -23,6 +23,7 @@ export function componentStoryDocsProvider(nextStoryDocs) {
     const cache = new Map();
     const stories = {};
     for (const story of component.stories) {
+      if (story.tags.includes('!manifest')) continue;
       const result = await extractStorySource(story, { root: appRoot, cache });
       const documentation = await readStoryDescriptions(
         path.join(appRoot, story.implementationFile),

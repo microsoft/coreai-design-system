@@ -7,7 +7,6 @@ import {
   AccordionHeader,
   AccordionItem,
   AccordionPanel,
-  Card,
   Link,
   Text,
 } from '@coreai-ds/react-components';
@@ -15,20 +14,13 @@ import { Navigate, Routes, Route } from 'react-router-dom';
 import { Shell } from './components/Shell';
 import { PageLayout } from './components/PageLayout';
 import { Section } from './components/Section';
-import { WorkInProgress } from './components/work-in-progress';
-import { ExternalIcon } from './components/Icons';
-import { resourceGroups } from './data/resources';
-import { faqGroups } from './data/faqs';
-import { pages, redirects } from './data/registry';
+import { WorkInProgress } from './components/WorkInProgress';
+import { faqGroups } from './data/Faqs';
+import { pages, redirects } from './data/Registry';
 
 const Introduction = React.lazy(() =>
   import('./pages/Introduction').then((module) => ({
     default: module.Introduction,
-  })),
-);
-const Changelog = React.lazy(() =>
-  import('./pages/Changelog').then((module) => ({
-    default: module.Changelog,
   })),
 );
 const Colors = React.lazy(() =>
@@ -54,19 +46,9 @@ const Component = React.lazy(() =>
     default: module.Component,
   })),
 );
-const CoreAISkill = React.lazy(() =>
-  import('./pages/CoreAISkill').then((module) => ({
-    default: module.CoreAISkill,
-  })),
-);
 const Package = React.lazy(() =>
   import('./pages/Package').then((module) => ({
     default: module.Package,
-  })),
-);
-const McpServer = React.lazy(() =>
-  import('./pages/McpServer').then((module) => ({
-    default: module.McpServer,
   })),
 );
 const NotFound = React.lazy(() =>
@@ -77,17 +59,14 @@ const NotFound = React.lazy(() =>
 
 const routeComponents: Record<string, React.LazyExoticComponent<React.ComponentType>> = {
   home: Introduction,
-  changelog: Changelog,
   colors: Colors,
   typography: Typography,
   content: Content,
   materials: Materials,
-  'coreai-skill': CoreAISkill,
   package: Package,
-  'mcp-server': McpServer,
 };
 
-const blankPageIds = new Set(['prototyping', 'content']);
+const blankPageIds = new Set(['content', 'materials']);
 
 export function App() {
   return (
@@ -95,6 +74,21 @@ export function App() {
       <Routes>
         <Route element={<Shell />}>
           {pages.map((page) => {
+            if (page.id === 'changelog') {
+              return (
+                <Route
+                  key={page.id}
+                  path={page.slug}
+                  element={
+                    <PageLayout id={page.id}>
+                      <Link href={`${import.meta.env.BASE_URL}overview/Changelog/`}>
+                        Read the changelog
+                      </Link>
+                    </PageLayout>
+                  }
+                />
+              );
+            }
             if (page.id === 'faqs') {
               return (
                 <Route
@@ -120,7 +114,7 @@ export function App() {
                                 <AccordionPanel>
                                   <div className="faq-answer">
                                     {item.answer.map((paragraph) => (
-                                      <Text as="p" size={300} foreground={2} key={paragraph}>
+                                      <Text as="p" size={300} foreground={3} key={paragraph}>
                                         {paragraph}
                                       </Text>
                                     ))}
@@ -139,69 +133,6 @@ export function App() {
                               </AccordionItem>
                             ))}
                           </Accordion>
-                        </Section>
-                      ))}
-                    </PageLayout>
-                  }
-                />
-              );
-            }
-            if (page.id === 'resources') {
-              return (
-                <Route
-                  key={page.id}
-                  path={page.slug}
-                  element={
-                    <PageLayout id={page.id}>
-                      {resourceGroups.map((group) => (
-                        <Section key={group.id} id={group.id} title={group.title}>
-                          <div className="resources-grid">
-                            {group.resources.map((resource) => (
-                              <a
-                                key={resource.id}
-                                href={resource.href}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="resource-card-link"
-                                aria-labelledby={`resource-${resource.id}-title`}
-                                aria-describedby={`resource-${resource.id}-description resource-${resource.id}-destination`}
-                              >
-                                <Card
-                                  appearance="filled-alternative"
-                                  focusMode="off"
-                                  className="resource-card"
-                                >
-                                  <span className="resource-card__icon" aria-hidden="true">
-                                    <resource.icon />
-                                  </span>
-                                  <Text
-                                    as="h3"
-                                    id={`resource-${resource.id}-title`}
-                                    size={500}
-                                    weight="regular"
-                                    foreground={1}
-                                  >
-                                    {resource.title}
-                                  </Text>
-                                  <Text
-                                    as="p"
-                                    id={`resource-${resource.id}-description`}
-                                    size={300}
-                                    foreground={2}
-                                  >
-                                    {resource.description}
-                                  </Text>
-                                  <div className="resource-card__destination">
-                                    <Text id={`resource-${resource.id}-destination`} size={200}>
-                                      {resource.destination}
-                                      <span className="sr-only"> (opens in a new tab)</span>
-                                    </Text>
-                                    <ExternalIcon />
-                                  </div>
-                                </Card>
-                              </a>
-                            ))}
-                          </div>
                         </Section>
                       ))}
                     </PageLayout>

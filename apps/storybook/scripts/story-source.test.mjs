@@ -7,8 +7,9 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import ts from 'typescript';
-import { createStoryInventory } from './story-inventory.mjs';
-import { extractStorySource } from './story-source.mjs';
+import { loadCsf } from 'storybook/internal/csf-tools';
+import { createStoryInventory } from '../../docsite/scripts/sources/StoryInventory.mjs';
+import { extractStorySource } from '../../docsite/scripts/sources/StorySource.mjs';
 import { appRoot } from './generate-component-stories.mjs';
 import { generateComponentStories } from './generate-component-stories.mjs';
 import { componentStoryDocsProvider } from './component-story-docs.mjs';
@@ -45,6 +46,17 @@ test('source-backed examples retain helpers, data, styles, types and package imp
   }
 });
 
+test('Tree virtualization retains Fluent JSX runtime pragmas rather than rendering slot objects as React components', async () => {
+  const inventory = await createStoryInventory();
+  const story = inventory.components
+    .find((component) => component.id === 'components-tree')
+    .stories.find((story) => story.exportName === 'Virtualization');
+  const result = await extractStorySource(story, { root: appRoot });
+  assert.match(result.snippet, /@jsxRuntime automatic/);
+  assert.match(result.snippet, /@jsxImportSource @fluentui\/react-jsx-runtime/);
+  assert.ok(result.requirements.includes('@fluentui/react-jsx-runtime'));
+  assert.match(result.snippet, /<state\.root>/);
+});
 test('missing or conflicting relative dependencies produce explicit errors', async () => {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'coreai-story-source-'));
   try {
@@ -59,6 +71,41 @@ test('missing or conflicting relative dependencies produce explicit errors', asy
       ),
       /Cannot resolve example dependency/,
     );
+  } finally {
+    await fs.rm(root, { recursive: true, force: true });
+  }
+});
+
+test('JavaScript import specifiers resolve to TypeScript sources, including transitive types', async () => {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), 'coreai-source-typescript-'));
+  try {
+    await fs.writeFile(
+      path.join(root, 'story.tsx'),
+      `import { helper } from './helper.js';
+import { Badge } from './Badge.js';
+export const Default = () => <Badge label={helper} />;`,
+    );
+    await fs.writeFile(
+      path.join(root, 'helper.ts'),
+      `import type { Label } from './types.js'; export const helper: Label = 'TypeScript source';`,
+    );
+    await fs.writeFile(
+      path.join(root, 'helper.js'),
+      `export const helper = 'Compiled placeholder';`,
+    );
+    await fs.writeFile(path.join(root, 'types.ts'), 'export type Label = string;');
+    await fs.writeFile(
+      path.join(root, 'Badge.tsx'),
+      'export const Badge = ({ label }: { label: string }) => <span>{label}</span>;',
+    );
+    const result = await extractStorySource(
+      { id: 'test--default', implementationFile: 'story.tsx', implementationExport: 'Default' },
+      { root },
+    );
+    assert.match(result.snippet, /TypeScript source/);
+    assert.match(result.snippet, /type Label = string/);
+    assert.match(result.snippet, /<span>/);
+    assert.doesNotMatch(result.snippet, /Compiled placeholder|from ['"]\.\//);
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
@@ -196,4 +243,36 @@ test('inventory-backed provider publishes both local and Fluent stories and dele
     entry: { title: 'Templates/Test', importPath: './src/stories/templates/Test.stories.tsx' },
   });
   assert.equal(delegated, 1);
+});
+
+test('Illicon docs publish usage stories but exclude manifest-disabled verification stories', async () => {
+  await generateComponentStories();
+  const generated = await fs.readFile(
+    path.join(appRoot, '.storybook/.cache/component-stories/components-illicon.stories.js'),
+    'utf8',
+  );
+  const indexed = loadCsf(generated, { makeTitle: (title) => title }).parse();
+  for (const name of ['EmptyGridDev', 'CustomSvgDev', 'Catalog', 'SourceRecreationDev']) {
+    assert.ok(indexed._stories[name].tags.includes('!manifest'));
+  }
+  const provider = componentStoryDocsProvider(async () => undefined);
+  const payload = await provider({
+    entry: {
+      title: 'Components/Illicon',
+      importPath: './.storybook/.cache/component-stories/components-illicon.stories.js',
+    },
+  });
+  assert.deepEqual(Object.keys(payload.stories).sort(), [
+    'components-illicon--default',
+    'components-illicon--in-empty-state',
+    'components-illicon--original-vs-illicon',
+    'components-illicon--stroked-svg',
+  ]);
+  const example = payload.stories['components-illicon--default'];
+  assert.match(example.snippet, /Agents20Filled/);
+  assert.match(example.snippet, /multiplier/);
+  assert.match(example.description, /40 x 40 grid at 200 x 200/);
+  assert.match(example.description, /recommended standard/);
+  assert.ok(example.summary);
+  for (const story of Object.values(payload.stories)) assert.ok(story.summary);
 });

@@ -62,7 +62,7 @@ jobs:
       - name: Verify public version integrity and channel
         id: verify
         run: node .github/workflows/scripts/release-package.mjs verify
-      - name: Create only missing Git tag and GitHub release
+      - name: Create the Git version tag if missing
         id: record
         env:
           GH_TOKEN: ${{ github.token }}

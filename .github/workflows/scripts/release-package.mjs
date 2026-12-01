@@ -30,14 +30,12 @@ export function validateRelease(manifest, changelog, previous) {
   const end = lines.findIndex((line) => line.startsWith('## '));
   const notes = (end < 0 ? lines : lines.slice(0, end)).join('\n').trim();
   assert.ok(notes, 'Release notes must not be empty');
-  return notes;
 }
 
 export async function readRegistry(request = fetch) {
   const response = await request(`${registry}/${encodeURIComponent(packageName)}`, {
     signal: AbortSignal.timeout(30_000),
   });
-  if (response.status === 404) return null;
   assert.equal(response.status, 200, `npm registry lookup failed: HTTP ${response.status}`);
   const metadata = await response.json();
   assert.equal(metadata.name, packageName, 'Unexpected registry package');
@@ -46,10 +44,6 @@ export async function readRegistry(request = fetch) {
 }
 
 export function publishDecision(version, metadata, integrity) {
-  if (metadata === null) {
-    assert.equal(version, '0.12.0', 'Only 0.12.0 is approved as the initial public release');
-    return 'publish';
-  }
   const existing = metadata.versions[version];
   if (existing) {
     assert.equal(
@@ -59,6 +53,7 @@ export function publishDecision(version, metadata, integrity) {
     );
     return 'recover';
   }
+  assert.notEqual(version, '0.12.0', '0.12.0 was already published; do not republish it');
   const versions = Object.keys(metadata.versions);
   assert.ok(versions.length > 0 && versions.every((v) => semver.valid(v)), 'Invalid npm versions');
   const stable = versions.filter((v) => !semver.prerelease(v));
@@ -163,7 +158,7 @@ export async function verifyRegistry(
 }
 
 async function github(path, method = 'GET', body) {
-  assert.ok(process.env.GH_TOKEN, 'Missing GitHub release token');
+  assert.ok(process.env.GH_TOKEN, 'Missing GitHub token for release tag');
   const response = await fetch(`https://api.github.com/repos/${repository}/${path}`, {
     method,
     headers: {
@@ -192,24 +187,11 @@ export async function checkTag(tag, sha, request = github) {
   return true;
 }
 
-export async function recordRelease(version, sha, notes, request = github) {
+export async function recordTag(version, sha, request = github) {
   const tag = `v${version}`;
   if (!(await checkTag(tag, sha, request))) {
     await request('git/refs', 'POST', { ref: `refs/tags/${tag}`, sha });
   }
-  const existing = await request(`releases/tags/${tag}`);
-  if (existing) {
-    assert.equal(existing.draft, false, 'Existing release is still a draft');
-    return;
-  }
-  await request('releases', 'POST', {
-    tag_name: tag,
-    target_commitish: sha,
-    name: tag,
-    body: notes,
-    prerelease: Boolean(semver.prerelease(version)),
-    make_latest: semver.prerelease(version) ? 'false' : 'true',
-  });
 }
 
 function output(name, value) {
@@ -222,7 +204,7 @@ function releaseContext() {
   const previous = JSON.parse(
     execFileSync('git', ['show', `HEAD^:${manifestPath}`], { encoding: 'utf8' }),
   ).version;
-  const notes = validateRelease(manifest, readFileSync(changelogPath, 'utf8'), previous);
+  validateRelease(manifest, readFileSync(changelogPath, 'utf8'), previous);
   for (const license of ['LICENSE-CODE', 'packages/react-components/LICENSE']) {
     assert.ok(
       readFileSync(license, 'utf8').includes('MIT License'),
@@ -232,11 +214,11 @@ function releaseContext() {
   const sha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
   assert.equal(sha, process.env.RELEASE_SHA, 'Checkout differs from CI-approved commit');
   execFileSync('git', ['merge-base', '--is-ancestor', sha, 'origin/main']);
-  return { manifest, notes, sha };
+  return { manifest, sha };
 }
 
 export function createBundle() {
-  const { manifest, notes, sha } = releaseContext();
+  const { manifest, sha } = releaseContext();
   const files = readdirSync('package-artifacts').filter((name) => name.endsWith('.tgz'));
   assert.equal(files.length, 1, 'Expected exactly one release tarball');
   const filename = files[0];
@@ -250,7 +232,6 @@ export function createBundle() {
     sha,
     filename,
     integrity,
-    notes,
     channel: semver.prerelease(manifest.version) ? 'next' : 'latest',
   };
   writeFileSync('package-artifacts/release.json', `${JSON.stringify(bundle, null, 2)}\n`);
@@ -270,9 +251,8 @@ export function loadBundle() {
   execFileSync('git', ['merge-base', '--is-ancestor', bundle.sha, 'origin/main']);
   const manifest = JSON.parse(source(bundle.sha, manifestPath));
   const previous = JSON.parse(source(`${bundle.sha}^`, manifestPath));
-  const notes = validateRelease(manifest, source(bundle.sha, changelogPath), previous.version);
+  validateRelease(manifest, source(bundle.sha, changelogPath), previous.version);
   assert.equal(bundle.version, manifest.version, 'Artifact version differs from source');
-  assert.equal(bundle.notes, notes, 'Artifact release notes differ from source');
   assert.equal(bundle.channel, semver.prerelease(bundle.version) ? 'next' : 'latest');
   const integrity = `sha512-${createHash('sha512')
     .update(readFileSync(`package-artifacts/${bundle.filename}`))
@@ -294,7 +274,7 @@ export function releaseSummary(env) {
     '## npm release status',
     `- Publication: ${publication}`,
     `- Public verification: ${env.VERIFY_RESULT || 'not run'}`,
-    `- Git tag / GitHub release: ${env.RECORD_RESULT || 'not run'}`,
+    `- Git tag: ${env.RECORD_RESULT || 'not run'}`,
     `- Retained artifact upload: ${env.ARTIFACT_RESULT || 'not applicable (completion recovery)'}`,
     '',
     'If publication succeeded but completion failed, use **Complete npm release** with the original publishing run ID. Do not bump or republish to repair release records.',
@@ -313,7 +293,7 @@ export async function main(command = process.argv[2]) {
     return;
   }
   const bundle = loadBundle();
-  const { version, integrity, sha, notes, filename, channel } = bundle;
+  const { version, integrity, sha, filename, channel } = bundle;
   if (process.env.CONFIRMATION) {
     assert.equal(
       process.env.CONFIRMATION,
@@ -340,7 +320,7 @@ export async function main(command = process.argv[2]) {
       verification,
       'Verify this artifact in the current workflow attempt before recording',
     );
-    return recordRelease(version, sha, notes);
+    return recordTag(version, sha);
   }
   if (command === 'inspect') {
     assert.equal(
@@ -352,6 +332,14 @@ export async function main(command = process.argv[2]) {
   }
   assert.equal(command, 'prepare');
   const decision = publishDecision(version, await readRegistry(), integrity);
+  if (decision === 'publish') {
+    // npm signs GITHUB_SHA, not the revision passed to checkout.
+    assert.equal(
+      process.env.GITHUB_SHA,
+      sha,
+      'npm provenance would identify a different commit; the workflow and release SHAs must match',
+    );
+  }
   await checkTag(`v${version}`, sha);
   output('publish', decision === 'publish');
   output('version', version);

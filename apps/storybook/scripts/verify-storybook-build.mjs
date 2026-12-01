@@ -61,9 +61,18 @@ const componentEntries = await Promise.all(
     resolveComponentEntry(component, undefined, manifestProvider),
   ),
 );
-await Promise.all(
+const docEntries = await Promise.all(
   Object.values(docs).map((doc) => resolveDocEntry(doc, undefined, manifestProvider)),
 );
+
+const skillBody = fs
+  .readFileSync(path.resolve(root, '../../packages/react-components/agent/SKILL.md'), 'utf8')
+  .replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')
+  .trimStart();
+const mirroredSkill = docEntries.find((doc) => doc.id === 'docs-agent-skill--docs');
+if (!mirroredSkill?.content?.includes(skillBody)) {
+  throw new Error('Built Agent Skill documentation must match the authored guide.');
+}
 
 if (componentsManifest.meta?.docgen !== 'react-component-meta') {
   throw new Error(
@@ -124,12 +133,17 @@ for (const expected of inventory.components) {
   for (const story of expected.stories) {
     const entry = index.entries[story.id];
     const documented = component.stories.find((item) => item.id === story.id);
-    if (
-      !entry?.importPath?.includes('/component-stories/') ||
-      !documented?.snippet ||
-      documented.error
-    ) {
+    if (!entry?.importPath?.includes('/component-stories/')) {
       throw new Error(`Selected story is not published through its generated owner: ${story.id}`);
+    }
+    if (story.tags.includes('!manifest')) {
+      if (documented) {
+        throw new Error(`Manifest-disabled story is published in component docs: ${story.id}`);
+      }
+    } else if (!documented?.snippet || documented.error) {
+      throw new Error(`Selected story is not published through its generated owner: ${story.id}`);
+    } else if (documented.name !== entry.name) {
+      throw new Error(`Story name differs between index and documentation: ${story.id}`);
     }
   }
 }
@@ -183,9 +197,42 @@ if (disclosureFindings.length > 0) {
 }
 
 const manifestProblems = assertExpectedManifestProblems(componentEntries);
+const markdownIndex = JSON.parse(
+  fs.readFileSync(path.join(buildRoot, 'llms', 'index.json'), 'utf8'),
+);
+const expectedDocumentIds = [...componentEntries, ...Object.values(docs)]
+  .map(({ id }) => id)
+  .sort();
+const exportedDocumentIds = markdownIndex.documents.map(({ id }) => id).sort();
+if (
+  markdownIndex.version !== 1 ||
+  JSON.stringify(exportedDocumentIds) !== JSON.stringify(expectedDocumentIds)
+) {
+  throw new Error(
+    'Static Markdown must export every component and standalone docs entry exactly once.',
+  );
+}
+for (const component of componentEntries) {
+  const markdown = fs.readFileSync(path.join(buildRoot, 'llms', `${component.id}.md`), 'utf8');
+  const document = markdownIndex.documents.find(({ id }) => id === component.id);
+  const expectedStoryIds = (component.stories ?? []).map(({ id }) => id).sort();
+  if (JSON.stringify([...document.storyIds].sort()) !== JSON.stringify(expectedStoryIds)) {
+    throw new Error(`Static Markdown has incomplete story coverage: ${component.id}`);
+  }
+  for (const story of component.stories ?? []) {
+    if (
+      !story.snippet?.trim() ||
+      !markdown.includes(story.id) ||
+      !markdown.includes(story.snippet.trim())
+    ) {
+      throw new Error(`Static Markdown is missing a complete example: ${story.id}`);
+    }
+  }
+}
 
 console.log(
   `Verified Storybook build with ${fluentStoryCount} generated component story entries, ` +
     `${componentEntries.length} manifest components, ${Object.keys(docs).length} docs entries, ` +
+    `${markdownIndex.documents.length} static Markdown documents, ` +
     `and ${manifestProblems} reported manifest problems.`,
 );

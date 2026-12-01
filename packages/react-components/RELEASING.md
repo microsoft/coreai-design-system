@@ -14,7 +14,8 @@ publishes, creates tags, or enables publishing.
 4. When enabled, the workflow builds and validates the exact commit, retains a release
    bundle for 90 days, then publishes that tarball using npm trusted publishing.
 5. After unauthenticated npm metadata confirms the artifact integrity and dist-tag,
-   it creates `vVERSION` on that same commit and a GitHub release using its changelog.
+   it creates the Git tag `vVERSION` on that same commit. It does not create a
+   GitHub Release.
 
 For a merge commit, the first parent is the preceding `main` revision. Squash and
 rebase merges are also supported; the tagged SHA is the version-changing push head.
@@ -25,17 +26,17 @@ Later merges cannot silently become the source of a failed release.
 Stable versions use npm's `latest` dist-tag; prereleases use `next`. Version
 comparisons use semantic versioning, not string ordering. Stable releases must
 exceed published stable versions; prereleases must exceed all published versions.
-An absent package is allowed only for the initial public **0.12.0** release.
-Only a registry HTTP 404 selects that path. Authentication errors, malformed
-responses, rate limits, and network failures stop the workflow.
+The package must already exist on npm. A missing package, authentication errors,
+malformed responses, rate limits, and network failures stop the workflow.
+The first public version, **0.12.0**, must not be published again.
 
 ## Required publishing setup
 
 Keep the **repository** Actions variable `NPM_PUBLISH_ENABLED` unset or `false`
 until all prerequisites are approved. The workflow only runs for successful CI
 from a `push` to `main` in exactly `microsoft/coreai-design-system`. PRs, forks,
-tags, and manual CI dispatches do not publish. A manual publishing recovery dispatch
-on `main` may select an original successful CI push run as described below.
+tags, and manual CI dispatches do not publish. A publishing recovery dispatch
+on `main` must select the successful CI push run for the same commit.
 
 Before enabling publication:
 
@@ -54,7 +55,7 @@ Before enabling publication:
    the reviewed PR merge is the human approval and publication is automatic.
    Do not remove existing reviewer requirements without owner approval.
 5. Configure npm trusted publishing as described below. Permit the publishing job's
-   `GITHUB_TOKEN` to create tags and releases (`contents: write`); it needs no PAT.
+   `GITHUB_TOKEN` to create tags (`contents: write`); it needs no PAT.
    If tag rules prevent creation, arrange narrowly scoped permission through
    repository administrators, not a blanket bypass of main protection.
 6. Set repository variable `NPM_PUBLISH_ENABLED=true` only after reviewing this
@@ -64,30 +65,35 @@ Before enabling publication:
 Disabling publication stops new runs; it does not cancel an already queued or
 running job. Inspect those separately. Runs are serialized without cancelling an
 active release; GitHub concurrency is not a durable queue for rapid successive
-releases. Finish one release before merging the next version bump.
+releases. Wait for the publishing workflow to start on the release commit before
+merging another PR. Finish the release before merging the next version bump.
 The workflow must be present on the default branch for `workflow_run` to trigger.
 
 ## Publisher authentication
 
 ### Trusted publishing for the next release
 
-0.12.0 was published using a temporary granular npm token. The updated workflow
-uses OIDC instead; it does not read `NPM_TOKEN` and has no token fallback.
-The npm owner must configure this relationship **before merging this migration**:
+0.12.0 was published using a temporary granular npm token. The workflow now uses
+OpenID Connect (OIDC). It does not read `NPM_TOKEN` or fall back to another token.
+
+When the next release PR is ready, sign in as an owner of
+[`@coreai-ds/react-components`](https://www.npmjs.com/package/@coreai-ds/react-components).
+Open **Settings > Trusted publishing**, add a trusted publisher, and enter:
 
 | npm trusted-publisher field | Value                  |
 | --------------------------- | ---------------------- |
 | Provider                    | GitHub Actions         |
-| Owner                       | `microsoft`            |
+| Organization or user        | `microsoft`            |
 | Repository                  | `coreai-design-system` |
 | Workflow filename           | `publish-package.yml`  |
 | Environment                 | `npm-production`       |
+| Allowed actions             | **Allow npm publish**  |
 
-Use a direct-publish trusted publisher, not stage-only access. A newly configured
-relationship must complete its first successful publication within two days under
-npm's current rules; configure it when the next actual release is ready. Verify the
-relationship has not expired before releasing. Follow
-[npm's current requirements](https://docs.npmjs.com/trusted-publishers/).
+The direct-publish action does not require separate npm approval for every version.
+Leave standalone `npm dist-tag` permission off; the publish command sets the
+channel. The first successful publish must happen **within two days** of saving
+the configuration. If it expires, delete it and add it again when ready to publish.
+See [npm's current requirements](https://docs.npmjs.com/trusted-publishers/).
 
 The publishing job uses GitHub-hosted Ubuntu, Node.js 22, and a reviewed
 `npm@11.21.1` client (OIDC requires at least npm 11.5.1 and Node 22.14).
@@ -97,11 +103,11 @@ publishing identity. The publish command clears setup-node's placeholder
 The workflow publishes the verified local tarball with `--access public --ignore-scripts`.
 Consumer installs require no authentication.
 
-After a successful trusted publication, verify npm provenance and revoke the
-bootstrap token and remove the unused `NPM_TOKEN` environment secret. These are
-owner actions; this change does not alter npm settings or GitHub secrets.
+After a successful trusted publication, confirm that npm provenance shows the
+same commit as the Git tag. Then revoke the bootstrap token, remove the unused
+`NPM_TOKEN` environment secret, and restrict token-based publishing in npm
+package settings. These are owner actions.
 Do not weaken account-wide 2FA or add a personal token to bypass an OIDC error.
-Keep this migration in draft until the owner-controlled setup is ready.
 
 ## Preparing the release PR
 
@@ -118,8 +124,8 @@ Keep this migration in draft until the owner-controlled setup is ready.
 
    Explain omitted documentation/test-only changes in the PR. Breaking entries
    need before/after behavior and consumer migration instructions.
-   Before the first public release there are no Git release tags: review available
-   history and explicitly record the baseline limitation instead of guessing.
+   If a published version lacks a Git tag, use the verified publication record to
+   establish its exact source commit. Do not guess from the current manifest.
    Provider circular-dependency fix `567dc9a` was merged in PR #9 on 2026-10-01;
    the exact privately published 0.11.2 source commit is unconfirmed. Do not
    fabricate a retrospective tag.
@@ -127,11 +133,16 @@ Keep this migration in draft until the owner-controlled setup is ready.
 3. Bump explicitly from the repo root:
 
    ```bash
-   npm version 0.12.0 --workspace packages/react-components --no-git-tag-version
+   npm version VERSION --workspace packages/react-components --no-git-tag-version
    ```
 
-   Use the approved version for later releases. Commit both the package manifest
-   and root lockfile. Roll `[Unreleased]` into `[VERSION] - YYYY-MM-DD`, add a fresh
+   Replace `VERSION` with the approved version. Follow
+   [update-docs-changelog](../../.github/skills/update-docs-changelog/SKILL.md)
+   for this PR's dated documentation notes, just like every other PR to main.
+   No documentation version bump or skill synchronization is needed: the build
+   derives the documented package version and stamps the published skill.
+   Commit the component manifest and root lockfile together.
+   Roll `[Unreleased]` into `[VERSION] - YYYY-MM-DD`, add a fresh
    `[Unreleased]`, and update heading anchors. Add comparison links only when both
    referenced tags/commits actually exist.
 
@@ -139,6 +150,7 @@ Keep this migration in draft until the owner-controlled setup is ready.
 
    ```bash
    node --test .github/workflows/scripts/release-package.test.mjs
+   npm --workspace apps/docsite test
    npm run check:public-source
    npm run license:check
    npm run test:package --workspace packages/react-components
@@ -164,15 +176,14 @@ Keep this migration in draft until the owner-controlled setup is ready.
 ## Verification and recovery
 
 The workflow checks the exact release tarball's SHA-512 integrity against npm's
-public metadata and verifies `latest`/`next` before creating the tag/release.
+public metadata and verifies `latest`/`next` before creating the Git tag.
 It rejects an existing Git tag pointing at another commit; it never moves tags.
-GitHub release notes come from that version's changelog section.
 
 After publication, also verify public access, tarball contents, and a clean
 unauthenticated consumer install:
 
 ```bash
-npm install @coreai-ds/react-components@0.12.0
+npm install @coreai-ds/react-components@VERSION
 ```
 
 Run this in a temporary consumer directory, not the monorepo. Record the
@@ -180,21 +191,22 @@ verification result in the release PR.
 
 ### Stage reporting and retained artifacts
 
-Publication, public verification, and Git tag/GitHub release creation are separate
+Publication, public verification, and Git tagging are separate
 steps with a final job summary. If npm accepts a publication but verification
 fails, the summary says **Published to npm** and identifies the incomplete stages.
 The job still fails; it never reports an incomplete release as success.
 
 Before any publish command, `npm-release-ATTEMPT` is uploaded to the publishing run.
 It contains the verified `.tgz` and `release.json` with package/version, original
-source SHA, SHA-512 checksum, channel, and changelog notes. Upload failure prevents
+source SHA, SHA-512 checksum, and channel. Upload failure prevents
 publication. Artifacts are retained for 90 days, subject to repository retention
 limits. Each attempt gets its own immutable artifact. Do not delete the original
 bundle while recovery is pending.
 
 The workflow runs the actual local-tarball command with `--dry-run` before publishing.
-This validates npm argument handling, not OIDC permissions. Only a real authorized
-publication proves authentication works.
+This tests the package and npm arguments without uploading a version. It does not
+validate OIDC permissions. Use the next authorized release for that check, not a
+throwaway patch.
 
 Public verification queries the exact version endpoint and the dist-tags endpoint
 separately. It logs HTTP status and selected cache headers (not response bodies or
@@ -206,7 +218,7 @@ already advanced to a newer version fail without replaying publication.
 
 ### Complete a published release without rebuilding or publishing
 
-If publication succeeded but public verification or GitHub recording failed, use
+If publication succeeded but public verification or tagging failed, use
 the **Complete npm release** workflow on `main`:
 
 ```bash
@@ -218,18 +230,19 @@ gh workflow run complete-package-release.yml --repo microsoft/coreai-design-syst
 Use the original **publishing** run ID, not its CI run ID. The workflow requires a
 finished publishing run from this repository on `main`, downloads its newest
 non-expired `npm-release-ATTEMPT` artifact, and never builds or publishes a package.
-It validates checksum, package/version confirmation, release notes against Git
+It validates checksum, package/version confirmation, release metadata against Git
 source, and ancestry on main before checking public npm integrity and channel.
-Only then does it create missing Git records on the bundle's original source SHA.
-It does not move existing tags. Existing matching tags/releases make completion
-retryable. There is no npm token or OIDC publishing permission in this workflow.
+Only then does it create the Git tag on the bundle's original source SHA if needed.
+There is no npm token or OIDC publishing permission in this workflow.
 
 If the artifact is missing, expired, mismatched, or no longer public at the expected
 channel, completion fails explicitly. Have maintainers reconcile the historical
 record with original evidence; do not automatically rebuild or republish.
-The 0.12.0 publishing run predates artifact retention, so this new completion
-workflow **cannot automatically repair it**. Finish its missing tag/release using
-reviewed evidence of the original source and published tarball before 0.12.1.
+The [0.12.0 publishing run](https://github.com/microsoft/coreai-design-system/actions/runs/39481639101)
+predates artifact retention. Its npm checksum matches the tarball logged in the
+run. If `v0.12.0` is still missing, a maintainer can tag the original
+[CI-approved commit](https://github.com/microsoft/coreai-design-system/commit/24fee07fbbe36e480efde8f0b14902be06191bb8)
+before 0.12.1. Do not republish 0.12.0 or tag current `main` for it.
 
 If publication itself failed, inspect npm first: a failed publish command can still
 have reached the registry. Prefer completion with the retained artifact when the
@@ -237,32 +250,26 @@ version exists. Only retry publication once non-publication is established.
 Do not merge an unrelated change to retry, move tags, delete published versions,
 or bump versions solely to repair release records.
 
-### Recover after a publishing workflow fix
+### Retry an unpublished release
 
-Rerunning an old run uses its original workflow definition, so it cannot pick up a
-fix to that definition. After merging a workflow fix, dispatch the updated
-**Publish npm package** workflow on `main`, selecting the original successful
-**CI push run ID**, not the failed publishing run ID:
+For an unpublished version, rerun the original **Publish npm package** run if
+its workflow commit matches the release source. A rerun uses its original
+workflow definition. If `main` is still the release commit, you can also
+dispatch the workflow with the original successful **CI push run ID** and exact
+package/version confirmation:
 
 ```bash
 gh workflow run publish-package.yml --repo microsoft/coreai-design-system --ref main \
-  -f ci_run_id=39469177924 \
-  -f 'confirmation=publish @coreai-ds/react-components@0.12.0'
+  -f ci_run_id=CI_RUN_ID \
+  -f 'confirmation=publish @coreai-ds/react-components@VERSION'
 ```
 
-Those values recover the first 0.12.0 release. For later releases use their original
-CI run and exact package/version confirmation. **0.12.0 is now published: do not
-execute that publication recovery command to fix its missing records.** For a
-published release with a retained bundle, use completion-only recovery above.
-The publication recovery resolver requires a successful,
-completed push run of `ci.yml` for this repository's `main`. Both release checkouts
-use its immutable SHA; the existing ancestry, version-change, registry, artifact,
-and tag checks still apply. The corrected workflow publishes an explicit local
-`./package-artifacts/...tgz` path so npm cannot interpret it as GitHub shorthand.
-This path rebuilds from the original commit and is only for confirmed unpublished
-releases; it is not a substitute for retained-artifact completion.
-Dispatching publication recovery can publish; opening or merging a workflow-only fix does not
-publish an unchanged package version.
+npm generates provenance from the workflow's commit (`GITHUB_SHA`), not the
+checkout override. The publish step will not run if the two commits differ.
+If there is no matching run because main advanced, don't replay an older commit
+with mismatched provenance. Confirm the old version was not published before
+preparing a new release PR. For a published version, use completion-only recovery.
+Opening or merging a workflow-only fix does not publish an unchanged version.
 
 Versions are immutable. If a newer release has advanced the channel, an old run
 fails verification rather than moving `latest` or `next` backward. Have maintainers

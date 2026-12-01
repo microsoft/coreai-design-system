@@ -1,6 +1,6 @@
 ---
 name: create-pr
-description: 'Create a pull request for this repo. Use when asked to open/raise/make a PR. Reminds you to update changelogs'
+description: 'Create or update a pull request for this repo. Use when asked to open/raise/make or update a PR. Includes dated documentation notes and relevant changelogs.'
 argument-hint: 'e.g. "open a PR for my changes"'
 ---
 
@@ -11,6 +11,10 @@ argument-hint: 'e.g. "open a PR for my changes"'
 Before opening the PR, resolve its target and inspect all proposed changes, including staged,
 unstaged, and relevant untracked files.
 
+For every PR targeting `main`, follow [update-docs-changelog](../update-docs-changelog/SKILL.md) before
+opening or updating it, including maintenance-only PRs. Every merge publishes the
+site. Reuse the PR's dated changelog section when updating it; no docs version bump is needed.
+
 For consumer-visible CoreAI component changes, follow
 [component-test](../component-test/SKILL.md) in `changed components` mode. Include its status in the
 PR summary, and do not open the PR if verification is `Blocked` or `Unverified`.
@@ -20,7 +24,7 @@ PR summary, and do not open the PR if verification is `Blocked` or `Unverified`.
 Before opening a PR, make sure the docs are up to date where relevant:
 
 - **Changelog** — if the change affects `@coreai-ds/react-components`, add an entry under `[Unreleased]` in [CHANGELOG.md](../../../packages/react-components/CHANGELOG.md).
-- **Variations from Fluent** — if the change adds, removes, or alters how a component differs from stock Fluent, update [VariationsFromFluent.mdx](../../../apps/storybook/src/stories/docs/VariationsFromFluent.mdx).
+- **Variations from Fluent** — if the change adds, removes, or alters how a component differs from stock Fluent, update [Variations from Fluent](../../../apps/docsite/content/guides/VariationsFromFluent.md).
 
 Skip whichever doc doesn't apply (e.g. Storybook-only or docsite-only changes usually need neither).
 Component-test may inspect these files as supporting evidence but does not edit them. If its handoff reports a documentation mismatch, resolve it through this create-pr documentation workflow.
