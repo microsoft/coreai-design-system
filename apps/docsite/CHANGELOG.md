@@ -7,6 +7,11 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Document the Illicon package release - 2026-12-01
+
+- Update the documented component package version to `0.12.1` and show the
+  canonical package release notes in the site changelog.
+
 ## npm publishing and tag recovery - 2026-12-01
 
 - Maintenance only: publish the verified npm tarball using GitHub Actions identity
