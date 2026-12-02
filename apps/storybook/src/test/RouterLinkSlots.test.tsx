@@ -40,9 +40,9 @@ test('selects route-relative tabs and follows navigation', async () => {
   expect(profile).toHaveAttribute('aria-current', 'page');
   expect(profile).toHaveAttribute('aria-selected', 'true');
   await userEvent.click(security);
-  expect(security).toHaveAttribute('aria-current', 'page');
-  expect(security).toHaveAttribute('aria-selected', 'true');
-  expect(profile).toHaveAttribute('aria-selected', 'false');
+  await expect.element(security).toHaveAttribute('aria-current', 'page');
+  await expect.element(security).toHaveAttribute('aria-selected', 'true');
+  await expect.element(profile).toHaveAttribute('aria-selected', 'false');
 });
 
 test.each([
@@ -272,7 +272,7 @@ test('preserves enabled CardLink navigation and click handlers', async () => {
   await userEvent.click(screen.getByTestId('card'));
 
   expect(onClick).toHaveBeenCalledOnce();
-  expect(screen.getByTestId('location')).toHaveTextContent('/settings');
+  await expect.element(screen.getByTestId('location')).toHaveTextContent('/settings');
 });
 
 test('keeps disabledFocusable LinkButtons focusable without navigating', async () => {
