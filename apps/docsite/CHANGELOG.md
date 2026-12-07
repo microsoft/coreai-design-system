@@ -11,6 +11,8 @@ meaningful changes, not documentation snapshots or npm package releases.
 
 - Adjust specific Azure dark-theme link and brand text/background pairs to meet
   WCAG AA contrast. The light theme is unchanged.
+- Update the Pages uploader to use a SHA-pinned nested action while preserving
+  hidden site files such as `.nojekyll`.
 
 ## Stabilize browser checks - 2026-12-02
 
