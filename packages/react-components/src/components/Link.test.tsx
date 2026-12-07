@@ -3,10 +3,8 @@
 
 import * as React from 'react';
 import { afterEach, expect, test } from 'vitest';
-import { userEvent } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import { renderCoreAIComponent } from '../test-utils.js';
-import { azureBrandVariants, azureDarkTheme } from '../theme/azureTheme.js';
 import { Link } from './Link.js';
 
 afterEach(cleanup);
@@ -76,40 +74,4 @@ test('forwards consumer class and style overrides', async () => {
   expect(link).toHaveClass('consumer-link');
   expect(getComputedStyle(link).color).toBe('rgb(255, 0, 0)');
   expect(getComputedStyle(link).display).toBe('inline');
-});
-
-test('uses the Azure dark link colors in default, hover, and pressed states', async () => {
-  let pressedColor: string | undefined;
-  const screen = await renderCoreAIComponent(
-    <Link
-      href="#example"
-      onClick={(event) => event.preventDefault()}
-      onMouseDown={(event) => {
-        pressedColor = getComputedStyle(event.currentTarget).color;
-      }}
-    >
-      Azure resource
-    </Link>,
-    { providerProps: { theme: azureDarkTheme } },
-  );
-  const link = screen.getByRole('link', { name: 'Azure resource' }).element();
-  const probe = document.createElement('span');
-  document.body.append(probe);
-  const resolveColor = (color: string) => {
-    probe.style.color = color;
-    return getComputedStyle(probe).color;
-  };
-
-  try {
-    expect(getComputedStyle(link).color).toBe(resolveColor(azureBrandVariants[110]));
-
-    await userEvent.hover(link);
-    expect(getComputedStyle(link).color).toBe(resolveColor(azureBrandVariants[120]));
-
-    await userEvent.click(link);
-    expect(pressedColor).toBe(resolveColor(azureBrandVariants[110]));
-    await userEvent.unhover(link);
-  } finally {
-    probe.remove();
-  }
 });

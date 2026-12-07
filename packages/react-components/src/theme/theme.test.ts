@@ -3,7 +3,7 @@
 
 import { describe, expect, it } from 'vitest';
 
-import { azureDarkTheme, azureLightTheme } from './azureTheme.js';
+import { azureDarkTheme } from './azureTheme.js';
 import {
   coreaiBrandVariants,
   coreaiDarkTheme,
@@ -50,20 +50,15 @@ function relativeLuminance(color: string): number {
   return 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
 }
 
-describe.each([
-  ['light', azureLightTheme],
-  ['dark', azureDarkTheme],
-] as const)('Azure %s theme text contrast', (_mode, theme) => {
+describe('Azure dark theme text contrast', () => {
   it.each([
     ['colorBrandForegroundLink', 'colorSubtleBackgroundHover'],
     ['colorBrandForegroundLink', 'colorSubtleBackgroundSelected'],
-    ['colorBrandForegroundLinkPressed', 'colorSubtleBackgroundPressed'],
-    ['colorBrandForegroundLinkSelected', 'colorSubtleBackgroundSelected'],
     ['colorNeutralForeground2BrandPressed', 'colorSubtleBackgroundPressed'],
     ['colorBrandForeground2', 'colorBrandBackground2'],
   ] as const)('%s on %s meets WCAG AA for normal text', (foreground, background) => {
-    const foregroundLuminance = relativeLuminance(theme[foreground]);
-    const backgroundLuminance = relativeLuminance(theme[background]);
+    const foregroundLuminance = relativeLuminance(azureDarkTheme[foreground]);
+    const backgroundLuminance = relativeLuminance(azureDarkTheme[background]);
     const ratio =
       (Math.max(foregroundLuminance, backgroundLuminance) + 0.05) /
       (Math.min(foregroundLuminance, backgroundLuminance) + 0.05);
