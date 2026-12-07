@@ -62,7 +62,7 @@ const darkOverrides: Partial<ColorTokens> = {
 
   // Brand foreground
   colorBrandForeground1: azureBrandVariants[100], // --brand-foreground1: brand-100 (#479ef5)
-  colorBrandForeground2: azureBrandVariants[100], // AA text contrast on colorBrandBackground2
+  colorBrandForeground2: azureBrandVariants[100], // Matches foreground1 for AA contrast on colorBrandBackground2
   colorBrandForegroundLink: azureBrandVariants[110], // AA text contrast on subtle hover/selected backgrounds
   colorBrandForegroundLinkHover: azureBrandVariants[120], // brand-120 (#77b7f7) — shifted up to maintain visual step
   colorBrandForegroundLinkPressed: azureBrandVariants[110],
