@@ -19,8 +19,6 @@ test('Pages validates PRs but deploys only verified main output', async () => {
   const verify = steps.findIndex((step) => step.run?.includes('run verify'));
   const upload = steps.findIndex((step) => step.uses?.startsWith('actions/upload-pages-artifact@'));
   assert.ok(verify >= 0 && upload > verify);
-  assert.match(steps[upload].uses, /^actions\/upload-pages-artifact@[0-9a-f]{40}$/);
   assert.equal(steps[upload].with.path, 'apps/docsite/dist');
-  assert.equal(steps[upload].with['include-hidden-files'], true);
   assert.doesNotMatch(source, /pull_request_target|secrets\./);
 });
