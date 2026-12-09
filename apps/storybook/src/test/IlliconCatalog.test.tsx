@@ -101,7 +101,9 @@ test('confirms each copy above its button without shifting the icon grid', async
     const button = screen.getByRole('button', { name: `Copy ${name} SVG`, exact: true });
     await userEvent.click(button);
     await expect.poll(() => writeText.mock.lastCall?.[0]).toBe(original);
-    const feedback = screen.getByText(`Copied ${name} SVG`, { exact: true });
+    const feedback = screen
+      .getByRole('tooltip')
+      .filter({ hasText: new RegExp(`^Copied ${name} SVG$`) });
     await expect.element(feedback).toBeVisible();
     expect(feedback.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
       button.element().getBoundingClientRect().top,

@@ -24,6 +24,7 @@ import {
   Tooltip,
   type ButtonProps,
   type ForwardRefComponent,
+  type TooltipProps,
 } from '@fluentui/react-components';
 import {
   bundleIcon,
@@ -97,6 +98,7 @@ export const CopyButton: ForwardRefComponent<CopyButtonProps> = React.forwardRef
   } = props;
   const classes = useCopyButtonStyles();
   const [copyResult, setCopyResult] = React.useState<'idle' | 'copied' | 'failed'>('idle');
+  const [isLabelVisible, setIsLabelVisible] = React.useState(false);
   const timeoutRef = React.useRef<number | undefined>(undefined);
   const hasFeedback = copyResult !== 'idle';
   const feedbackMessage =
@@ -106,6 +108,13 @@ export const CopyButton: ForwardRefComponent<CopyButtonProps> = React.forwardRef
         ? copyFailedMessage
         : undefined;
   const isIconOnly = React.Children.count(rest.children) === 0;
+
+  const handleLabelVisibleChange = React.useCallback<NonNullable<TooltipProps['onVisibleChange']>>(
+    (_event, { visible }) => {
+      setIsLabelVisible(visible);
+    },
+    [],
+  );
 
   const handleClick = React.useCallback(
     (event: React.MouseEvent<HTMLButtonElement | HTMLAnchorElement>) => {
@@ -156,7 +165,8 @@ export const CopyButton: ForwardRefComponent<CopyButtonProps> = React.forwardRef
         content={feedbackMessage ?? rest['aria-label']}
         positioning="above"
         relationship={isIconOnly && !hasFeedback ? 'label' : 'inaccessible'}
-        visible={hasFeedback ? true : isIconOnly ? undefined : false}
+        visible={hasFeedback || (isIconOnly && isLabelVisible)}
+        onVisibleChange={isIconOnly ? handleLabelVisibleChange : undefined}
       >
         <Button
           ref={ref}
