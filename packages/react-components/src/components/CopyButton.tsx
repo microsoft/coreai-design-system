@@ -7,16 +7,19 @@
  * Wraps the CoreAI `Button` with:
  *   - a copy icon (`bundleIcon(CopyFilled, CopyRegular)`) that swaps to a
  *     checkmark for ~1.5s after a successful copy,
- *   - a `Tooltip` that surfaces `copiedMessage` ("Copied" by default) during that window, and
+ *   - an idle label tooltip for icon-only use,
+ *   - transient success or failure feedback, and
  *   - a `subtle` default appearance.
  *
  * Pass the text to copy via `contentToCopy`. Use `onCopySuccess` and
  * `onCopyError` for outcome-dependent behavior. An `aria-label` is required so
- * screen readers can differentiate multiple copy buttons on a page. All other
- * `Button` props are forwarded unchanged.
+ * screen readers can differentiate multiple copy buttons on a page. Success
+ * and failure messages are announced to screen readers. All other `Button`
+ * props are forwarded unchanged.
  */
 import * as React from 'react';
 import {
+  makeStyles,
   mergeClasses,
   Tooltip,
   type ButtonProps,
@@ -34,6 +37,21 @@ import { Button } from './Button.js';
 const CopyIcon = bundleIcon(CopyFilled, CopyRegular);
 const CopiedIcon = bundleIcon(ClipboardCheckmarkFilled, ClipboardCheckmarkRegular);
 
+const useCopyButtonStyles = makeStyles({
+  visuallyHidden: {
+    clipPath: 'inset(50%)',
+    height: '1px',
+    marginBottom: '-1px',
+    marginLeft: '-1px',
+    marginRight: '-1px',
+    marginTop: '-1px',
+    overflow: 'hidden',
+    position: 'absolute',
+    whiteSpace: 'nowrap',
+    width: '1px',
+  },
+});
+
 async function writeClipboardText(text: string): Promise<boolean> {
   try {
     await window.navigator.clipboard.writeText(text);
@@ -49,6 +67,8 @@ export type CopyButtonProps = ButtonProps & {
   contentToCopy: string | undefined;
   /** Confirmation shown above the button after copying. Defaults to "Copied". */
   copiedMessage?: string;
+  /** Failure shown above the button when copying fails. Defaults to "Copy failed". */
+  copyFailedMessage?: string;
   /** Required so screen readers can differentiate multiple copy buttons on a page. */
   'aria-label': string;
   /** Called after the clipboard write completes successfully. */
@@ -67,6 +87,7 @@ export const CopyButton: ForwardRefComponent<CopyButtonProps> = React.forwardRef
   const {
     contentToCopy,
     copiedMessage = 'Copied',
+    copyFailedMessage = 'Copy failed',
     appearance = 'subtle',
     className,
     onClick,
@@ -74,8 +95,17 @@ export const CopyButton: ForwardRefComponent<CopyButtonProps> = React.forwardRef
     onCopyError,
     ...rest
   } = props;
-  const [isRecentlyCopied, setIsRecentlyCopied] = React.useState(false);
+  const classes = useCopyButtonStyles();
+  const [copyResult, setCopyResult] = React.useState<'idle' | 'copied' | 'failed'>('idle');
   const timeoutRef = React.useRef<number | undefined>(undefined);
+  const hasFeedback = copyResult !== 'idle';
+  const feedbackMessage =
+    copyResult === 'copied'
+      ? copiedMessage
+      : copyResult === 'failed'
+        ? copyFailedMessage
+        : undefined;
+  const isIconOnly = React.Children.count(rest.children) === 0;
 
   const handleClick = React.useCallback(
     (event: React.MouseEvent<HTMLButtonElement | HTMLAnchorElement>) => {
@@ -84,11 +114,13 @@ export const CopyButton: ForwardRefComponent<CopyButtonProps> = React.forwardRef
           ((e: React.MouseEvent<HTMLButtonElement | HTMLAnchorElement>) => void) | undefined
       )?.(event);
       if (contentToCopy) {
+        setCopyResult('idle');
         void writeClipboardText(contentToCopy).then((copied) => {
           if (copied) {
-            setIsRecentlyCopied(true);
+            setCopyResult('copied');
             onCopySuccess?.();
           } else {
+            setCopyResult('failed');
             onCopyError?.();
           }
         });
@@ -98,12 +130,12 @@ export const CopyButton: ForwardRefComponent<CopyButtonProps> = React.forwardRef
   );
 
   React.useEffect(() => {
-    if (!isRecentlyCopied) {
+    if (copyResult === 'idle') {
       return undefined;
     }
 
     timeoutRef.current = window.setTimeout(() => {
-      setIsRecentlyCopied(false);
+      setCopyResult('idle');
     }, 1500);
 
     return () => {
@@ -111,29 +143,34 @@ export const CopyButton: ForwardRefComponent<CopyButtonProps> = React.forwardRef
         window.clearTimeout(timeoutRef.current);
       }
     };
-  }, [isRecentlyCopied]);
+  }, [copyResult]);
 
-  // Reset the copied state whenever the content to copy changes.
+  // Reset the feedback state whenever the content to copy changes.
   React.useEffect(() => {
-    setIsRecentlyCopied(false);
+    setCopyResult('idle');
   }, [contentToCopy]);
 
   return (
-    <Tooltip
-      content={<span role="status">{copiedMessage}</span>}
-      positioning="above"
-      relationship="inaccessible"
-      visible={isRecentlyCopied}
-    >
-      <Button
-        ref={ref}
-        appearance={appearance}
-        className={mergeClasses('fui-CopyButton', className)}
-        icon={isRecentlyCopied ? <CopiedIcon aria-hidden /> : <CopyIcon aria-hidden />}
-        onClick={handleClick}
-        {...rest}
-      />
-    </Tooltip>
+    <>
+      <Tooltip
+        content={feedbackMessage ?? rest['aria-label']}
+        positioning="above"
+        relationship={isIconOnly && !hasFeedback ? 'label' : 'inaccessible'}
+        visible={hasFeedback ? true : isIconOnly ? undefined : false}
+      >
+        <Button
+          ref={ref}
+          appearance={appearance}
+          className={mergeClasses('fui-CopyButton', className)}
+          icon={copyResult === 'copied' ? <CopiedIcon aria-hidden /> : <CopyIcon aria-hidden />}
+          onClick={handleClick}
+          {...rest}
+        />
+      </Tooltip>
+      <span aria-atomic="true" aria-live="polite" className={classes.visuallyHidden} role="status">
+        {feedbackMessage}
+      </span>
+    </>
   );
 }) as ForwardRefComponent<CopyButtonProps>;
 

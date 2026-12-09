@@ -7,6 +7,12 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Accessible CopyButton feedback - 2026-12-09
+
+- Document the hover and keyboard-focus label for icon-only copy buttons, the
+  screen-reader announcements for both outcomes, and the `copyFailedMessage`
+  option for localizing failures.
+
 ## Stabilize browser checks - 2026-12-02
 
 - Maintenance only: wait for router link state to update and verify that the

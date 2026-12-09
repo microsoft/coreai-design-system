@@ -4,8 +4,8 @@
 import type { StoryObj } from '@storybook/react-vite';
 import { CopyButton } from '@coreai-ds/react-components';
 
-// `CopyButton` wraps the CoreAI `Button` with a copy icon and a "Copied"
-// tooltip that appears briefly after a successful copy.
+// `CopyButton` adds an idle label tooltip for icon-only buttons and announces
+// transient success or failure feedback.
 
 export const Default: StoryObj = {
   render: () => {
@@ -68,7 +68,7 @@ export const Default: StoryObj = {
 
 /**
  * A `Button` preset for copy-to-clipboard actions: it copies the provided text,
- * swaps its icon to a checkmark, and shows a transient "Copied" tooltip.
+ * swaps its icon to a checkmark, and shows transient, announced result feedback.
  *
  * @summary A Button preset that copies text to the clipboard with transient confirmation.
  */

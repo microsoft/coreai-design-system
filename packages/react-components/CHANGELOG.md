@@ -23,6 +23,10 @@ headings in this changelog.
 
 ## [Unreleased]
 
+### Added
+
+- Icon-only `CopyButton` shows its label on hover and keyboard focus. Both copy outcomes are announced to screen readers, and failures show a tooltip that can be localized with `copyFailedMessage`.
+
 ## [0.12.1] - 2026-12-01
 
 ### Added

@@ -27,7 +27,8 @@ test('copies the provided content and confirms success', async () => {
   await screen.getByRole('button', { name: 'Copy test value' }).click();
 
   expect(writeText).toHaveBeenCalledWith('Hello from CoreAI');
-  await expect.element(screen.getByText('Copied')).toBeVisible();
+  await expect.element(screen.getByRole('tooltip')).toHaveTextContent('Copied');
+  await expect.element(screen.getByRole('status')).toHaveTextContent('Copied');
   expect(onCopySuccess).toHaveBeenCalledOnce();
 });
 
@@ -45,8 +46,23 @@ test('receives focus and activates with the keyboard', async () => {
   await userEvent.tab();
 
   await expect.element(copyButton).toHaveFocus();
+  await expect.element(screen.getByText('Copy test value', { exact: true })).toBeVisible();
+  expect(writeText).not.toHaveBeenCalled();
   await userEvent.keyboard('{Enter}');
   expect(writeText).toHaveBeenCalledWith('Hello from CoreAI');
+});
+
+test('shows the idle label on hover before copying', async () => {
+  const writeText = vi.spyOn(window.navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+  const screen = await renderCoreAIComponent(
+    <CopyButton aria-label="Copy test value" contentToCopy="Hello from CoreAI" />,
+  );
+  const copyButton = screen.getByRole('button', { name: 'Copy test value' });
+
+  await userEvent.hover(copyButton);
+
+  await expect.element(screen.getByText('Copy test value', { exact: true })).toBeVisible();
+  expect(writeText).not.toHaveBeenCalled();
 });
 
 test('shows custom copy feedback without changing the accessible button label', async () => {
@@ -59,11 +75,11 @@ test('shows custom copy feedback without changing the accessible button label', 
     />,
   );
   await userEvent.click(screen.getByRole('button', { name: 'Copy Shield JSX' }));
-  await expect.element(screen.getByText('Copied Shield JSX', { exact: true })).toBeVisible();
+  await expect.element(screen.getByRole('tooltip')).toHaveTextContent('Copied Shield JSX');
   expect(screen.getByRole('button', { name: 'Copy Shield JSX' })).toBeVisible();
 });
 
-test('does not confirm success when copying fails', async () => {
+test('shows and announces failure feedback when copying fails', async () => {
   const copyError = new Error('Clipboard unavailable');
   const writeText = vi.spyOn(window.navigator.clipboard, 'writeText').mockRejectedValue(copyError);
   const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -83,5 +99,26 @@ test('does not confirm success when copying fails', async () => {
     expect(consoleError).toHaveBeenCalledWith('Failed to write to clipboard:', copyError);
   });
   expect(document.body.textContent).not.toContain('Copied');
+  await expect.element(screen.getByRole('tooltip')).toHaveTextContent('Copy failed');
+  await expect.element(screen.getByRole('status')).toHaveTextContent('Copy failed');
   expect(onCopyError).toHaveBeenCalledOnce();
+});
+
+test('allows failure feedback to be localized', async () => {
+  vi.spyOn(window.navigator.clipboard, 'writeText').mockRejectedValue(
+    new Error('Clipboard unavailable'),
+  );
+  vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  const screen = await renderCoreAIComponent(
+    <CopyButton
+      aria-label="Copy test value"
+      contentToCopy="Hello from CoreAI"
+      copyFailedMessage="Unable to copy"
+    />,
+  );
+
+  await userEvent.click(screen.getByRole('button', { name: 'Copy test value' }));
+
+  await expect.element(screen.getByRole('tooltip')).toHaveTextContent('Unable to copy');
+  await expect.element(screen.getByRole('status')).toHaveTextContent('Unable to copy');
 });
