@@ -7,6 +7,12 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Accessible CopyButton feedback - 2026-12-09
+
+- Document the hover and keyboard-focus label for icon-only copy buttons, the
+  screen-reader announcements for both outcomes, and the `copyFailedMessage`
+  option for localizing failures.
+
 ## Preserve documentation deployment artifacts - 2026-12-07
 
 - Maintenance only: update the Pages artifact uploader while preserving hidden

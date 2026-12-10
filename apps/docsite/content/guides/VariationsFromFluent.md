@@ -217,7 +217,7 @@ For more details, see the storybook for each component
 
 **Files:** `src/components/CopyButton.tsx`, `src/components/CodeBlock.tsx`, `src/components/Markdown.tsx`
 
-- `CopyButton`: copy action preset with copied-state icon/tooltip feedback.
+- `CopyButton`: icon-only buttons show `aria-label` in a tooltip on hover and keyboard focus. Both copy outcomes show brief tooltip feedback and are announced to screen readers without changing the button's name. Customize the messages with `copiedMessage` (default: "Copied") and `copyFailedMessage` (default: "Copy failed").
 - `CodeBlock`: syntax highlighting + copy button + theme-mode-aware VS palettes; supports fixed-height scrolling, arbitrary header and footer content with `divided` and `subtle` appearances, header/footer class overrides, and `fallbackContent` for loading or empty states when `code` is empty or omitted.
 - `Markdown`: Markdown + GFM + math rendering with Fluent-themed output and `CodeBlock` integration; external links use CoreAI `Link` and open in a new tab by default.
 
