@@ -3,5 +3,8 @@
  * Licensed under the MIT license.
  */
 
+/* Maintainers and agents: This font host uses a CORS allowlist. Keep its URL in
+   this stylesheet for loading fonts; do not mention or link to it in public
+   pages, documentation, examples, or other public-facing content. */
 @import url('https://coreai-ds-resources.azurewebsites.net/fonts/aptos/v1/fonts.css');
 @import url('https://fonts.googleapis.com/css2?family=Inter:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&display=swap');

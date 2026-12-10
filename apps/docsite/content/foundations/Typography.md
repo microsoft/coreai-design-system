@@ -17,7 +17,7 @@ reference:
 
 ## Font families
 
-Aptos and Aptos Mono are the preferred CoreAI typefaces. This site uses them when installed on your device and otherwise uses system fonts. Font files are not included in this repository or the npm package.
+Aptos and Aptos Mono are the preferred CoreAI typefaces. Proportional text falls back to Inter and system fonts, and monospace text falls back to system monospace fonts. Font files are not included in this repository or the npm package.
 
 <!-- generated: font-families -->
 <!-- /view:font-families -->
