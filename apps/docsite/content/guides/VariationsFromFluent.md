@@ -24,7 +24,7 @@ For more details, see the storybook for each component
 **Files:** `src/theme.ts`, `src/CoreAIFluentProvider.tsx`, `src/styleHooks.ts`, `src/index.ts`, `src/globalStyles.ts`, `src/FluentThemeModeContext.tsx`
 
 - CoreAI theme tokens differ from stock Fluent (brand ramp, light/dark token overrides, Aptos fonts, plus CoreAI interactive background tokens).
-- Azure theme (`azureLightTheme` / `azureDarkTheme`) uses the Azure/Coherence brand ramp with CoreAI's shared neutral palette, fonts, and interactive tokens.
+- Azure theme (`azureLightTheme` / `azureDarkTheme`) uses the Azure/Coherence brand ramp with CoreAI's shared neutral palette, fonts, and interactive tokens. Specific dark-theme link and brand foreground/background pairs are adjusted for WCAG AA text contrast.
 - Dark theme custom interactive tokens were increased for stronger feedback (`colorInteractiveBackgroundHover`, `colorInteractiveBackgroundSelected`).
 - `CoreAIFluentProvider` wraps `FluentProvider`, defaults `theme` to `coreaiLightTheme`, and pre-wires `customStyleHooks_unstable`.
 - Component defaults are runtime-gated via `withComponentDefaults` (default `true`).
