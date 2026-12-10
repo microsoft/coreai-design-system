@@ -13,6 +13,11 @@ meaningful changes, not documentation snapshots or npm package releases.
   screen-reader announcements for both outcomes, and the `copyFailedMessage`
   option for localizing failures.
 
+## Preserve documentation deployment artifacts - 2026-12-07
+
+- Maintenance only: update the Pages artifact uploader while preserving hidden
+  site files, including `.nojekyll`. No component or package version change.
+
 ## Stabilize browser checks - 2026-12-02
 
 - Maintenance only: wait for router link state to update and verify that the
