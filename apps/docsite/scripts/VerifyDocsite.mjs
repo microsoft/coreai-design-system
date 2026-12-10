@@ -388,6 +388,31 @@ try {
   const navigation = page.locator('nav[aria-label="Documentation"]');
   const accordionLink = navigation.getByRole('link', { name: 'Accordion', exact: true });
   assert.ok((await accordionLink.getAttribute('class')).includes('fui-LinkButton'));
+  assert.equal(await accordionLink.evaluate((link) => link.href), componentPage('Accordion'));
+  for (const modifier of ['ctrlKey', 'metaKey']) {
+    const intercepted = await accordionLink.evaluate((link, modifier) => {
+      let intercepted;
+      const observeClick = (event) => {
+        intercepted = event.defaultPrevented;
+        // Check the docsite's decision before suppressing the browser's default action.
+        event.preventDefault();
+      };
+      link.ownerDocument.addEventListener('click', observeClick, { once: true });
+      try {
+        link.dispatchEvent(
+          new globalThis.MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            [modifier]: true,
+          }),
+        );
+        return intercepted;
+      } finally {
+        link.ownerDocument.removeEventListener('click', observeClick);
+      }
+    }, modifier);
+    assert.equal(intercepted, false, `Sidebar ${modifier} clicks must retain native navigation.`);
+  }
   const timeOrigin = await page.evaluate(() => globalThis.performance.timeOrigin);
   await accordionLink.click();
   await page.locator('[data-reference-ready="true"]').waitFor();
@@ -395,13 +420,6 @@ try {
   await assertDiscovery(page, 'components/Accordion/');
   assert.equal(await page.evaluate(() => globalThis.performance.timeOrigin), timeOrigin);
   assert.equal(await accordionLink.getAttribute('aria-current'), 'page');
-  const [newTab] = await Promise.all([
-    context.waitForEvent('page'),
-    accordionLink.click({ modifiers: ['ControlOrMeta'] }),
-  ]);
-  await newTab.waitForLoadState('domcontentloaded');
-  assert.equal(newTab.url(), componentPage('Accordion'));
-  await newTab.close();
   await page.getByRole('searchbox', { name: 'Search navigation' }).fill('Button');
   const result = navigation.locator('a.app-search-result').first();
   assert.ok(navigationPathSet.has(new URL(await result.getAttribute('href'), root).pathname));

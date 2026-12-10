@@ -7,6 +7,16 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Preserve documentation deployment artifacts - 2026-12-07
+
+- Maintenance only: update the Pages artifact uploader while preserving hidden
+  site files, including `.nojekyll`. No component or package version change.
+
+## Stabilize browser checks - 2026-12-02
+
+- Maintenance only: wait for router link state to update and verify that the
+  docsite leaves modified clicks to the browser. No product or release workflow changes.
+
 ## Document the Illicon package release - 2026-12-01
 
 - Update the documented component package version to `0.12.1` and show the
