@@ -12,6 +12,11 @@ meaningful changes, not documentation snapshots or npm package releases.
 - Fix Aptos loading in the published docs and clarify the font fallbacks on the
   Typography page.
 
+## Preserve documentation deployment artifacts - 2026-12-07
+
+- Maintenance only: update the Pages artifact uploader while preserving hidden
+  site files, including `.nojekyll`. No component or package version change.
+
 ## Stabilize browser checks - 2026-12-02
 
 - Maintenance only: wait for router link state to update and verify that the
