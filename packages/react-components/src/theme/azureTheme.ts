@@ -50,8 +50,8 @@ const lightOverrides: Partial<ColorTokens> = {
 
 /**
  * Dark-theme overrides sourced from the live Coherence dark theme via CDP.
- * Brand colors are from Azure/Coherence; neutral colors use the CoreAI palette
- * for consistency across themes.
+ * Brand colors are from Azure/Coherence, with foreground adjustments for WCAG AA
+ * text contrast. Neutral colors use the CoreAI palette for consistency across themes.
  */
 const darkOverrides: Partial<ColorTokens> = {
   // Actual Azure Portal dark mode button background (user-verified)
@@ -62,11 +62,11 @@ const darkOverrides: Partial<ColorTokens> = {
 
   // Brand foreground
   colorBrandForeground1: azureBrandVariants[100], // --brand-foreground1: brand-100 (#479ef5)
-  colorBrandForeground2: azureBrandVariants[90], // --brand-foreground2: brand-90 (#2886de)
-  colorBrandForegroundLink: azureBrandVariants[100], // brand-100 (#479ef5) — brand-90 fails AA (4.36:1 on #1f1f1f)
+  colorBrandForeground2: azureBrandVariants[100], // Matches foreground1 for AA contrast on colorBrandBackground2
+  colorBrandForegroundLink: azureBrandVariants[110], // AA text contrast on subtle hover/selected backgrounds
   colorBrandForegroundLinkHover: azureBrandVariants[120], // brand-120 (#77b7f7) — shifted up to maintain visual step
-  colorBrandForegroundLinkPressed: azureBrandVariants[100], // brand-100 (#479ef5)
-  colorBrandForegroundLinkSelected: azureBrandVariants[100], // brand-100 (#479ef5)
+  colorBrandForegroundLinkPressed: azureBrandVariants[110],
+  colorBrandForegroundLinkSelected: azureBrandVariants[110],
   colorBrandForegroundInverted: azureBrandVariants[80], // --brand-foreground-inverted: brand-80
   colorBrandForegroundOnLight: azureBrandVariants[100], // --brand-foreground-on-light: brand-100
 
@@ -83,7 +83,7 @@ const darkOverrides: Partial<ColorTokens> = {
 
   // Neutral foreground with brand
   colorNeutralForeground2BrandHover: azureBrandVariants[100], // brand-100
-  colorNeutralForeground2BrandPressed: azureBrandVariants[90], // brand-90
+  colorNeutralForeground2BrandPressed: azureBrandVariants[110],
   colorNeutralForeground2BrandSelected: azureBrandVariants[100], // brand-100
   colorNeutralForeground3BrandHover: azureBrandVariants[100], // brand-100
   colorNeutralForeground3BrandPressed: azureBrandVariants[90], // brand-90

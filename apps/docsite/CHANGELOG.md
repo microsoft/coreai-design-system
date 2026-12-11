@@ -12,6 +12,11 @@ meaningful changes, not documentation snapshots or npm package releases.
 - Fix Aptos loading in the published docs and clarify the font fallbacks on the
   Typography page.
 
+## Improve Azure dark theme text contrast - 2026-12-07
+
+- Adjust specific Azure dark-theme link and brand text/background pairs to meet
+  WCAG AA contrast. The light theme is unchanged.
+
 ## Preserve documentation deployment artifacts - 2026-12-07
 
 - Maintenance only: update the Pages artifact uploader while preserving hidden
