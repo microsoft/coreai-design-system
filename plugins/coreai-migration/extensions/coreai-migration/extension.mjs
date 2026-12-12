@@ -114,6 +114,19 @@ await joinSession({
             },
           },
           {
+            name: 'get_upgrade',
+            description:
+              'Read the installed and latest stable CoreAI versions, upgrade availability, and pending request. Does not create an issue or PR.',
+            handler: async ({ instanceId }) => {
+              const report = await serviceFor(panelFor(instanceId).root).report();
+              return {
+                versions: report.versions,
+                upgrade: report.upgrade,
+                freshness: report.freshness.code,
+              };
+            },
+          },
+          {
             name: 'get_component',
             description:
               'Return one component’s migration status, scanned locations, style flags, pull requests, migration availability, and scan freshness.',

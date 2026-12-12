@@ -105,15 +105,24 @@ export function migrationBrief({ component, manifest, code, request, skillsDir }
 }
 
 /** Message to the dashboard's conversation asking it to create the worktree session. */
-export function coordinatorPrompt({ component, repoRoot, repository, targetBranch, brief }) {
+export function coordinatorPrompt({
+  component,
+  repoRoot,
+  repository,
+  targetBranch,
+  brief,
+  upgradeVersion,
+}) {
   const project = repository
     ? `the configured repository for ${repository} (local checkout ${repoRoot}, which may be a worktree of it)`
     : `the configured repository whose local checkout is ${repoRoot}`;
   return [
-    `The user started a CoreAI migration for ${component.name} from the CoreAI migration dashboard and confirmed it there.`,
-    'Create one new worktree session for it with create_session. Do not do the migration in this conversation.',
+    upgradeVersion
+      ? `The user confirmed upgrading CoreAI to ${upgradeVersion}, creating or reusing a tracking issue, and opening a linked draft PR from the CoreAI migration dashboard.`
+      : `The user started a CoreAI migration for ${component.name} from the CoreAI migration dashboard and confirmed it there.`,
+    `Create one new worktree session for it with create_session. Do not do the ${upgradeVersion ? 'upgrade' : 'migration'} in this conversation.`,
     `- Project: ${project}. Find it with list_repositories; if none matches, tell the user instead of guessing.`,
-    `- Name: Migrate ${component.name} to CoreAI`,
+    `- Name: ${upgradeVersion ? `Upgrade CoreAI to ${upgradeVersion}` : `Migrate ${component.name} to CoreAI`}`,
     `- Leave base_branch unset unless the project's default branch isn't "${targetBranch}"; then set it to "${targetBranch}".`,
     '- kickoff.prompt: the text between the markers below, unchanged.',
     'After creating it, reply briefly with a link to the new session.',

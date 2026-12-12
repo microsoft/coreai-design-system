@@ -19,6 +19,9 @@ meaningful changes, not documentation snapshots or npm package releases.
 - Support component-specific status and scope review from natural-language
   requests. The focused dashboard expands scanned locations and style flags;
   starting a migration still requires confirmation.
+- Add a confirmed CoreAI package-upgrade handoff that checks npm's latest stable
+  release and requests an isolated worktree session to reuse or create a tracking
+  issue, update dependencies, validate, and open a linked draft PR.
 
 ## Improve docsite typography - 2026-12-10
 

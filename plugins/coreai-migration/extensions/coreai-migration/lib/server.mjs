@@ -137,6 +137,29 @@ export async function startDashboardServer({ service, requestAi, startMigration 
         const report = await service.cancelMigration(String(body.component));
         broadcast({ type: 'changed' });
         send(res, 200, report);
+      } else if (url.pathname === '/api/upgrades/start') {
+        const prompt = await service.requestUpgrade(body.targetVersion);
+        // A failed send can have unknown delivery. Retain the request to prevent
+        // an automatic duplicate; a person can inspect their sessions and clear it.
+        try {
+          await startMigration(prompt);
+        } catch (error) {
+          throw new Error(
+            `Upgrade handoff could not be confirmed. Check your sessions before clearing the request: ${error.message}`,
+            { cause: error },
+          );
+        } finally {
+          broadcast({ type: 'changed' });
+        }
+        send(res, 200, {
+          report: await service.report(),
+          message:
+            'Asked Copilot to start an upgrade worktree session. The issue and draft PR are created there; their creation is not yet confirmed.',
+        });
+      } else if (url.pathname === '/api/upgrades/clear') {
+        const report = await service.clearUpgrade();
+        broadcast({ type: 'changed' });
+        send(res, 200, report);
       } else {
         send(res, 404, { error: 'Not found.' });
       }

@@ -21,8 +21,13 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
   `coreai-ui-migration`. The component shows **Migration requested** until a pull request is
   linked in the manifest. Components that are complete, excepted, or covered by an open pull
   request can't be started.
-- **Migration skills.** `coreai-ui-migration` migrates one component family; three
-  migration-only skills add dashboard, pull request, and verification steps. They have unique
+- **Upgrade CoreAI with an issue and draft PR.** In **Package versions**, choose **Upgrade CoreAI**
+  to review installed versions and the latest stable npm release. After confirmation, a separate
+  worktree session reuses or creates a tracking issue, updates CoreAI declarations and lockfiles,
+  runs the portal's checks, and opens a linked draft PR only if they pass. It stops for compatibility
+  decisions; component migrations and unrelated dependency upgrades are out of scope.
+- **Migration skills.** `coreai-ui-migration` migrates one component family; four
+  migration-only skills add dashboard, pull request, verification, and package-upgrade steps. They have unique
   names, so they never replace skills already in your repository.
 
 ## Prerequisites
@@ -30,6 +35,8 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
 - GitHub Copilot with plugin and canvas support
 - Git, and the [GitHub CLI](https://cli.github.com/) signed in for pull request status
 - A portal repository hosted on GitHub or GitHub Enterprise Cloud (`*.ghe.com`)
+- Access to npm's public registry for upgrade version checks. If the check fails, upgrading is
+  disabled rather than falling back to an unverified version.
 
 ## Quickstart
 
@@ -53,6 +60,12 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
    component, or `Start migrating Label` to review its scanned uses and flags before confirming
    a separate migration session. The scanner shows observed imports and JSX uses; it does not
    predict runtime or behavior impact.
+
+   Ask `Upgrade CoreAI to the current version` to open the package-upgrade preview. The initial
+   prompt does not publish an issue or PR: confirm **Create issue and draft PR** in the canvas.
+   The plugin uses npm's stable `latest` tag, not the documentation version, and rechecks the
+   confirmed target before requesting a session. A pending request stays visible until the
+   target branch uses that version, or you clear it after inspecting the existing session.
 
 3. Select **Create manifest** to add `.github/coreai-migration.json`, then commit it. Add owners
    and priorities under `components`, and label migration pull requests `coreai-migration`.

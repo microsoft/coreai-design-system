@@ -11,6 +11,7 @@ import { buildReport, snapshotFromReport, statusReportMarkdown } from './report.
 import { scanCommit } from './scan.mjs';
 import { createStore } from './store.mjs';
 import { aiContext, applyApproval, prepareSuggestions } from './suggestions.mjs';
+import { fetchLatestVersion, upgradeBrief } from './upgrades.mjs';
 
 export const VERSION_URL = 'https://microsoft.github.io/coreai-design-system/version.json';
 const HISTORY_LIMIT = 100;
@@ -37,12 +38,14 @@ export function createMigrationService(
     store = createStore(root),
     runGh,
     fetchDocumented = fetchDocumentedVersion,
+    fetchLatest = fetchLatestVersion,
     skillsDir = fileURLToPath(new URL('../../../skills', import.meta.url)),
   } = {},
 ) {
   const portal = path.basename(root);
   let refreshing = null;
   const starting = new Set();
+  let startingUpgrade = false;
 
   async function loadManifest() {
     const defaultBranch = await detectDefaultBranch(root);
@@ -56,16 +59,27 @@ export function createMigrationService(
 
   async function report() {
     const manifestInfo = await loadManifest();
-    const [scan, scanStatus, prs, suggestions, history, documented, migrationRequests] =
-      await Promise.all([
-        store.read('scan-latest.json'),
-        store.read('scan-status.json', {}),
-        store.read('prs-latest.json'),
-        store.read('suggestions.json', []),
-        store.read('history.json', []),
-        store.read('documented-version.json'),
-        store.read('migration-requests.json', {}),
-      ]);
+    const [
+      scan,
+      scanStatus,
+      prs,
+      suggestions,
+      history,
+      documented,
+      migrationRequests,
+      latest,
+      upgradeRequest,
+    ] = await Promise.all([
+      store.read('scan-latest.json'),
+      store.read('scan-status.json', {}),
+      store.read('prs-latest.json'),
+      store.read('suggestions.json', []),
+      store.read('history.json', []),
+      store.read('documented-version.json'),
+      store.read('migration-requests.json', {}),
+      store.read('latest-version.json'),
+      store.read('upgrade-request.json'),
+    ]);
     return buildReport({
       repo: { root, name: portal },
       manifest: manifestInfo.manifest,
@@ -79,6 +93,8 @@ export function createMigrationService(
       history,
       documented,
       migrationRequests,
+      latest,
+      upgradeRequest,
     });
   }
 
@@ -116,7 +132,11 @@ export function createMigrationService(
       );
     }
 
-    await store.write('documented-version.json', await fetchDocumented());
+    const [documented, latest] = await Promise.all([fetchDocumented(), fetchLatest()]);
+    await Promise.all([
+      store.write('documented-version.json', documented),
+      store.write('latest-version.json', latest),
+    ]);
 
     const result = await report();
     if (scan) {
@@ -191,6 +211,39 @@ export function createMigrationService(
     },
     async statusReport() {
       return statusReportMarkdown(await report());
+    },
+    async requestUpgrade(targetVersion) {
+      if (startingUpgrade) throw new Error('A CoreAI upgrade is already starting.');
+      startingUpgrade = true;
+      try {
+        await store.write('latest-version.json', await fetchLatest());
+        const current = await report();
+        if (typeof targetVersion !== 'string' || targetVersion !== current.upgrade.targetVersion) {
+          throw new Error(
+            'The latest CoreAI version changed or is unavailable. Refresh and review the upgrade again.',
+          );
+        }
+        if (!current.upgrade.canStart) throw new Error(current.upgrade.reasons.join(' '));
+        const prompt = coordinatorPrompt({
+          repoRoot: root,
+          repository: await originRepository(root),
+          targetBranch: current.manifest.targetBranch,
+          upgradeVersion: targetVersion,
+          brief: upgradeBrief({ report: current, targetVersion, skillsDir }),
+        });
+        await store.write('upgrade-request.json', {
+          targetVersion,
+          requestedAt: new Date().toISOString(),
+          commit: current.freshness.code.commit,
+        });
+        return prompt;
+      } finally {
+        startingUpgrade = false;
+      }
+    },
+    async clearUpgrade() {
+      await store.write('upgrade-request.json', null);
+      return report();
     },
     /**
      * Records a migration request and returns the hand-off prompt. The caller

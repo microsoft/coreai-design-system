@@ -1,6 +1,6 @@
 ---
 name: coreai-migration-dashboard
-description: Use only for CoreAI design-system migration tracking - opening the dashboard, answering portal or component migration-status and scanned-impact questions, guiding a user to start a migration after reviewing its scope, or completing a mapping, triage, or confirmed start-migration request from that dashboard.
+description: Use only for CoreAI design-system migration tracking - opening the dashboard, answering migration-status and scanned-impact questions, previewing a CoreAI package upgrade, guiding a confirmed migration or upgrade into a worktree session, or completing a mapping or triage request.
 ---
 
 # CoreAI migration dashboard
@@ -50,10 +50,19 @@ The dashboard sends a request naming the canvas instance and a `kind` (`mapping`
    evidence as `{ path, line }` from the scanned commit. Skip candidates you cannot support.
 5. Report how many were saved and any the dashboard rejected, with its reasons.
 
-## Hand off a migration request
+## Preview a package upgrade
 
-The dashboard sends a request when a person confirms **Start migration**. It names the component
-and includes a migration brief between `<<<MIGRATION_BRIEF` and `MIGRATION_BRIEF>>>`.
+For "upgrade CoreAI" or "create an issue and PR to update CoreAI," open the dashboard overview
+and call `get_upgrade`. Follow `coreai-migration-upgrade` for the preview and confirmed work.
+Do not create an issue, PR or session from the initial prompt; the user confirms publication in
+the canvas's **Upgrade CoreAI** dialog.
+
+## Hand off a migration or upgrade request
+
+The dashboard sends a request when a person confirms **Start migration** or **Create issue and
+draft PR** for a package upgrade. It includes a brief between `<<<MIGRATION_BRIEF` and
+`MIGRATION_BRIEF>>>`. An upgrade brief explicitly authorizes creating/reusing an issue and
+opening a draft PR after successful checks; an ordinary component brief does not.
 
 1. Find the named project with `list_repositories`. If none matches, report that instead of
    guessing.
@@ -64,9 +73,10 @@ and includes a migration brief between `<<<MIGRATION_BRIEF` and `MIGRATION_BRIEF
 
 ## Boundaries
 
-- Do not edit files, approve suggestions, change the manifest, or open pull requests while
-  completing a suggestion request or handing off a migration. A person approves suggestions in
-  the dashboard, and the migration session asks before opening a pull request.
+- Do not edit files, approve suggestions, change the manifest, create issues or open pull requests while
+  completing a suggestion request or handing off work. A person approves suggestions in
+  the dashboard. A component-migration session asks before opening a pull request; a confirmed
+  upgrade session is already authorized to open a linked draft PR after successful checks.
 - If this repository has its own migration-tracking guidance, follow it first and report
   conflicts rather than overriding it.
 - Do not claim a complete blast-radius or breakage analysis: the scanner does not model runtime

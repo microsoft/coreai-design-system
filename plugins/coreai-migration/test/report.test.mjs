@@ -264,6 +264,8 @@ test('component details return exact status, locations, migration availability, 
 test('reports a missing scan as stale instead of complete', () => {
   const result = report(undefined, {}, { scanError: 'Branch "main" was not found.' });
   assert.equal(result.freshness.code.stale, true);
+  assert.deepEqual(result.freshness.prs.errors, []);
+  assert.equal(result.upgrade.canStart, false);
   assert.equal(result.totals.tracked, 0);
   assert.ok(result.warnings.some((warning) => warning.includes('Branch "main"')));
 });

@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 import { migrationAvailability } from './migrations.mjs';
+import { upgradeAvailability } from './upgrades.mjs';
 import {
   COREAI_PACKAGE,
   LEGACY_KIND_LABELS,
@@ -125,6 +126,8 @@ export function buildReport({
   suggestions = [],
   history = [],
   documented,
+  latest,
+  upgradeRequest,
   migrationRequests = {},
   now = new Date(),
 }) {
@@ -322,6 +325,7 @@ export function buildReport({
     for (const color of findings.colors) colorFindings.push({ path, ...color });
   }
   colorFindings.sort(byPath);
+  const versions = versionSummary(scan?.installed, documented);
 
   return {
     repo,
@@ -357,7 +361,7 @@ export function buildReport({
             error: prs.error,
             errors: prs.errors ?? [],
           }
-        : { available: false, error: 'Not checked yet.' },
+        : { available: false, error: 'Not checked yet.', errors: [] },
     },
     warnings,
     totals: {
@@ -409,7 +413,15 @@ export function buildReport({
           items: [...renames].sort(byPath).slice(0, 200),
         }
       : undefined,
-    versions: versionSummary(scan?.installed, documented),
+    versions,
+    upgrade: upgradeAvailability({
+      versions,
+      latest,
+      codeStale,
+      manifestErrors: manifestInfo.errors,
+      request: upgradeRequest,
+      now,
+    }),
     history: history.map((snapshot) => ({
       commit: snapshot.commit.slice(0, 7),
       commitDate: snapshot.commitDate,

@@ -484,6 +484,183 @@ function migrationControl(component) {
   );
 }
 
+function confirmUpgrade() {
+  const { upgrade, versions } = report;
+  if (!upgrade.canStart) return;
+  const targetVersion = upgrade.targetVersion;
+  openDialog(
+    `Upgrade CoreAI to ${targetVersion}`,
+    [
+      h(
+        'p',
+        {},
+        'Copilot starts a separate worktree session for this package upgrade. Confirming authorizes it to:',
+      ),
+      h(
+        'ul',
+        {},
+        h(
+          'li',
+          {},
+          'Find an existing upgrade issue and PR, or create one tracking issue if needed.',
+        ),
+        h(
+          'li',
+          {},
+          'Update only the CoreAI dependency declarations and lockfile using this portal’s package manager.',
+        ),
+        h(
+          'li',
+          {},
+          'Run the portal’s checks, then commit, push, and open a linked draft PR if they pass.',
+        ),
+      ),
+      h(
+        'dl',
+        { class: 'Facts' },
+        h('dt', {}, 'Installed'),
+        h('dd', {}, versions.installed.join(', ')),
+        h('dt', {}, 'Latest stable on npm'),
+        h('dd', {}, targetVersion),
+        h('dt', {}, 'Version checked'),
+        h('dd', {}, timeEl(upgrade.latest.checkedAt)),
+        h('dt', {}, 'Code scanned'),
+        h('dd', {}, `Commit ${report.freshness.code.shortCommit} on ${report.freshness.code.ref}`),
+      ),
+      upgrade.warnings.length
+        ? h(
+            'div',
+            { class: 'Flash Flash--warn' },
+            h(
+              'div',
+              { class: 'Flash-body' },
+              upgrade.warnings.map((warning) => h('p', {}, warning)),
+            ),
+          )
+        : null,
+      h(
+        'p',
+        { class: 'color-fg-muted' },
+        'No component migrations or import renames are included. Copilot stops for compatibility decisions and reports failed checks instead of opening the PR. It will not merge.',
+      ),
+    ],
+    [
+      h('button', { class: 'btn', type: 'button', onclick: closeDialog }, 'Cancel'),
+      h(
+        'button',
+        {
+          class: 'btn btn-primary',
+          type: 'button',
+          onclick: async (event) => {
+            const button = event.currentTarget;
+            button.disabled = true;
+            button.textContent = 'Requesting upgrade...';
+            button.setAttribute('aria-busy', 'true');
+            try {
+              const result = await api('/api/upgrades/start', {
+                method: 'POST',
+                body: { targetVersion },
+              });
+              report = result.report;
+              ui.notice = result.message;
+              announce(result.message);
+              closeDialog();
+              render();
+            } catch (error) {
+              closeDialog();
+              await load();
+              ui.error = error.message;
+              announce(error.message);
+              render();
+            }
+          },
+        },
+        'Create issue and draft PR',
+      ),
+    ],
+  );
+}
+
+function upgradeControl() {
+  const upgrade = report.upgrade;
+  if (upgrade.pending) {
+    return h(
+      'div',
+      {},
+      h(
+        'p',
+        { class: 'f6' },
+        `Upgrade to ${upgrade.pending.targetVersion} requested `,
+        timeEl(upgrade.pending.requestedAt),
+      ),
+      h(
+        'p',
+        { class: 'f6 color-fg-muted' },
+        'Check its worktree session for issue and PR links. This is a request, not confirmation that either was created.',
+      ),
+      h(
+        'button',
+        {
+          class: 'btn btn-sm',
+          type: 'button',
+          onclick: () =>
+            openDialog(
+              'Clear upgrade request?',
+              h(
+                'p',
+                {},
+                'Check your sessions and existing upgrade issues and PRs first. Clearing this request does not stop a running session or close an issue or PR.',
+              ),
+              [
+                h('button', { class: 'btn', type: 'button', onclick: closeDialog }, 'Cancel'),
+                h(
+                  'button',
+                  {
+                    class: 'btn',
+                    type: 'button',
+                    onclick: async () => {
+                      closeDialog();
+                      try {
+                        report = await api('/api/upgrades/clear', { method: 'POST' });
+                        announce(
+                          'Upgrade request cleared. Existing sessions, issues, and PRs are unchanged.',
+                        );
+                      } catch (error) {
+                        ui.error = error.message;
+                      }
+                      render();
+                    },
+                  },
+                  'Clear request',
+                ),
+              ],
+            ),
+        },
+        'Clear request',
+      ),
+    );
+  }
+  return [
+    h(
+      'button',
+      {
+        class: 'btn btn-sm',
+        type: 'button',
+        disabled: !upgrade.canStart || ui.refreshing,
+        onclick: confirmUpgrade,
+      },
+      'Upgrade CoreAI',
+    ),
+    upgrade.reasons.length
+      ? h(
+          'ul',
+          { class: 'f6 color-fg-muted' },
+          upgrade.reasons.map((reason) => h('li', {}, reason)),
+        )
+      : null,
+  ];
+}
+
 function statusLabel(component) {
   const style = component.awaitingVerification ? 'Label--accent' : STATUS_STYLE[component.status];
   return h('span', { class: `Label ${style ?? ''}` }, component.statusLabel);
@@ -850,6 +1027,10 @@ function overview() {
             h('dd', {}, versions.installed.join(', ') || 'Not installed'),
             h('dt', {}, 'Documented'),
             h('dd', {}, versions.documented ?? 'Unknown'),
+            h('dt', {}, 'Latest stable on npm'),
+            h('dd', {}, report.upgrade.targetVersion ?? 'Unknown'),
+            h('dt', {}, 'npm checked'),
+            h('dd', {}, timeEl(report.upgrade.latest?.checkedAt)),
             h('dt', {}, 'Status'),
             h(
               'dd',
@@ -872,6 +1053,7 @@ function overview() {
           versions.documentedError
             ? h('p', { class: 'f6 color-fg-muted' }, versions.documentedError)
             : null,
+          upgradeControl(),
         ),
       ),
       h(
