@@ -137,6 +137,26 @@ export async function startDashboardServer({ service, requestAi, startMigration 
         const report = await service.cancelMigration(String(body.component));
         broadcast({ type: 'changed' });
         send(res, 200, report);
+      } else if (url.pathname === '/api/patterns/align') {
+        const name = String(body.pattern);
+        const prompt = await service.requestPatternAlignment(name);
+        try {
+          await startMigration(prompt);
+        } catch (error) {
+          await service.cancelPatternAlignment(name);
+          throw new Error(`Could not hand the alignment to Copilot: ${error.message}`, {
+            cause: error,
+          });
+        }
+        broadcast({ type: 'changed' });
+        send(res, 200, {
+          report: await service.report(),
+          message: `Asked Copilot to start a worktree session to align ${name}. It appears in your sessions list.`,
+        });
+      } else if (url.pathname === '/api/patterns/cancel') {
+        const report = await service.cancelPatternAlignment(String(body.pattern));
+        broadcast({ type: 'changed' });
+        send(res, 200, report);
       } else if (url.pathname === '/api/upgrades/start') {
         const prompt = await service.requestUpgrade(body.targetVersion);
         // A failed send can have unknown delivery. Retain the request to prevent

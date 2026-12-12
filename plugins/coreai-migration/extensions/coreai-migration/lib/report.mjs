@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 import { migrationAvailability } from './migrations.mjs';
+import { buildPatterns } from './patterns.mjs';
 import { upgradeAvailability } from './upgrades.mjs';
 import {
   COREAI_PACKAGE,
@@ -129,6 +130,8 @@ export function buildReport({
   latest,
   upgradeRequest,
   migrationRequests = {},
+  patternCatalog,
+  patternRequests = {},
   now = new Date(),
 }) {
   const today = now.toISOString().slice(0, 10);
@@ -421,6 +424,12 @@ export function buildReport({
       manifestErrors: manifestInfo.errors,
       request: upgradeRequest,
       now,
+    }),
+    patterns: buildPatterns({
+      scan,
+      catalog: patternCatalog,
+      requests: patternRequests,
+      codeStale,
     }),
     history: history.map((snapshot) => ({
       commit: snapshot.commit.slice(0, 7),

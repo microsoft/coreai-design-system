@@ -4,6 +4,7 @@
 import { CanvasError, createCanvas, joinSession } from '@microsoft/copilot-sdk/extension';
 import path from 'node:path';
 import { findRepoRoot } from './lib/git.mjs';
+import { patternDetails } from './lib/patterns.mjs';
 import { componentDetails } from './lib/report.mjs';
 import { startDashboardServer } from './lib/server.mjs';
 import { createMigrationService } from './lib/service.mjs';
@@ -38,10 +39,11 @@ function panelFor(instanceId) {
   return panel;
 }
 
-function dashboardUrl(server, component) {
+function dashboardUrl(server, input) {
   const url = new URL(server.url);
-  if (typeof component === 'string' && component.trim()) {
-    url.searchParams.set('component', component.trim());
+  for (const name of ['component', 'pattern']) {
+    const value = input?.[name];
+    if (typeof value === 'string' && value.trim()) url.searchParams.set(name, value.trim());
   }
   return url.toString();
 }
@@ -77,6 +79,11 @@ await joinSession({
             component: {
               type: 'string',
               description: 'Optional component to find, expand, and focus in the dashboard.',
+            },
+            pattern: {
+              type: 'string',
+              description:
+                'Optional documented pattern (for example EmptyState or React Router) to open and focus in the Patterns view.',
             },
           },
           additionalProperties: false,
@@ -125,6 +132,43 @@ await joinSession({
                 freshness: report.freshness.code,
               };
             },
+          },
+          {
+            name: 'get_patterns',
+            description:
+              'List every documented CoreAI pattern from the published agent index (llms.txt) with its match status, counts, and alignment availability. Uses no AI.',
+            handler: async ({ instanceId }) => {
+              const report = await serviceFor(panelFor(instanceId).root).report();
+              return {
+                catalog: report.patterns.source,
+                freshness: report.freshness.code,
+                patterns: report.patterns.items.map(
+                  ({ name, url, status, statusLabel, check, counts, alignment }) => ({
+                    name,
+                    url,
+                    status,
+                    statusLabel,
+                    check,
+                    counts,
+                    canAlign: alignment.canStart,
+                    reasons: alignment.reasons,
+                  }),
+                ),
+              };
+            },
+          },
+          {
+            name: 'get_pattern',
+            description:
+              'Return one documented pattern’s match status, scanned locations, check description, and alignment availability.',
+            inputSchema: {
+              type: 'object',
+              properties: { pattern: { type: 'string' } },
+              required: ['pattern'],
+              additionalProperties: false,
+            },
+            handler: async ({ instanceId, input }) =>
+              patternDetails(await serviceFor(panelFor(instanceId).root).report(), input.pattern),
           },
           {
             name: 'get_component',
@@ -215,7 +259,7 @@ await joinSession({
           if (existing?.root === root) {
             return {
               title: `CoreAI migration: ${path.basename(root)}`,
-              url: dashboardUrl(existing.server, input?.component),
+              url: dashboardUrl(existing.server, input),
             };
           }
           if (existing) await existing.server.close();
@@ -228,7 +272,7 @@ await joinSession({
           panels.set(instanceId, { root, server });
           return {
             title: `CoreAI migration: ${path.basename(root)}`,
-            url: dashboardUrl(server, input?.component),
+            url: dashboardUrl(server, input),
           };
         },
         onClose: async ({ instanceId }) => {

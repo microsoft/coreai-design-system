@@ -5,7 +5,7 @@
 // RULES_VERSION always produce the same findings. Bump RULES_VERSION whenever
 // any rule below changes so cached findings are recomputed.
 
-export const RULES_VERSION = '4';
+export const RULES_VERSION = '5';
 export const COREAI_PACKAGE = '@coreai-ds/react-components';
 export const LEGACY_PACKAGE = '@coreai/fluentui-react';
 export const NON_COMPONENT_FAMILY = 'Styling and utility imports';
@@ -204,6 +204,7 @@ export function scanSource(path, text) {
       usages: [],
       customUsages: [],
       definitions: [],
+      patternSignals: [],
       colors: findColors(css, lineIndex(css)),
     };
   }
@@ -231,6 +232,17 @@ export function scanSource(path, text) {
     }
     if (namespace) namespaces.set(namespace, { kind, line });
   }
+
+  // React Router imports feed the React Router pattern check.
+  const routerLocals = new Map();
+  const routerImport = /\bimport\s+(type\s+)?([^'";]+?)\s+from\s+['"]react-router(?:-dom)?['"]/g;
+  while ((match = routerImport.exec(code))) {
+    if (match[1]) continue;
+    for (const name of parseImportClause(match[2]).names) {
+      if (name.imported !== 'default') routerLocals.set(name.local, name.imported);
+    }
+  }
+  const patternSignals = [];
 
   const reexportPattern = /\bexport\s+(type\s+)?\{([^}]*)\}\s*from\s+['"]([^'"]+)['"]/g;
   while ((match = reexportPattern.exec(code))) {
@@ -268,6 +280,14 @@ export function scanSource(path, text) {
         local.used = true;
         usages.push({ family: local.family, kind: local.kind, line, via: 'jsx', attrs });
       } else if (!rest.length) {
+        if (routerLocals.get(name) === 'Link') {
+          patternSignals.push({
+            pattern: 'React Router',
+            type: 'mismatch',
+            line,
+            label: 'React Router Link rendered without CoreAI link styling',
+          });
+        }
         const entry = customCounts.get(name) ?? { name, lines: [] };
         entry.lines.push(line);
         customCounts.set(name, entry);
@@ -290,8 +310,46 @@ export function scanSource(path, text) {
     }
   }
 
+  const navigateHook = [...routerLocals].find(([, imported]) => imported === 'useNavigate')?.[0];
+  if (navigateHook) {
+    const hookCall = new RegExp(
+      `\\b(?:const|let)\\s+([\\w$]+)\\s*=\\s*${escapeRegExp(navigateHook)}\\s*\\(`,
+      'g',
+    );
+    while ((match = hookCall.exec(code))) {
+      const clickNavigates = new RegExp(
+        `\\bonClick\\s*=\\s*\\{\\s*(?:async\\s+)?(?:\\([^)]*\\)|[\\w$]+)\\s*=>\\s*\\{?\\s*(?:void\\s+)?${escapeRegExp(match[1])}\\s*\\(`,
+        'g',
+      );
+      let click;
+      while ((click = clickNavigates.exec(code))) {
+        patternSignals.push({
+          pattern: 'React Router',
+          type: 'mismatch',
+          line: lineOf(click.index),
+          label: 'Click handler navigates instead of rendering a real link',
+        });
+      }
+    }
+  }
+  const adapter = /\b(?:useRouterLinkSlot|useRouterNavLinkSlot)\s*\(/.exec(code);
+  const hrefHook = [...routerLocals].find(([, imported]) => imported === 'useHref')?.[0];
+  const usesHref = hrefHook && new RegExp(`\\b${escapeRegExp(hrefHook)}\\s*\\(`).exec(code);
+  const aligned =
+    adapter ?? (usesHref && imports.some((item) => item.kind === 'coreai') ? usesHref : null);
+  if (aligned) {
+    patternSignals.push({
+      pattern: 'React Router',
+      type: 'aligned',
+      line: lineOf(aligned.index),
+      label: 'CoreAI router link adapter',
+    });
+  }
+
   usages.sort((a, b) => a.line - b.line || a.family.localeCompare(b.family));
+  patternSignals.sort((a, b) => a.line - b.line || a.label.localeCompare(b.label));
   return {
+    patternSignals,
     lineCount,
     imports,
     usages,

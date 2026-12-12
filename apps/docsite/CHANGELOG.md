@@ -22,6 +22,8 @@ meaningful changes, not documentation snapshots or npm package releases.
 - Add a confirmed CoreAI package-upgrade handoff that checks npm's latest stable
   release and requests an isolated worktree session to reuse or create a tracking
   issue, update dependencies, validate, and open a linked draft PR.
+- Add a Patterns tab that checks the portal against every template listed in the
+  published `llms.txt` and can start a confirmed pattern-alignment session.
 
 ## Improve docsite typography - 2026-12-10
 

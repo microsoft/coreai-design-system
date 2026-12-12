@@ -21,6 +21,11 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
   `coreai-ui-migration`. The component shows **Migration requested** until a pull request is
   linked in the manifest. Components that are complete, excepted, or covered by an open pull
   request can't be started.
+- **Check design-system patterns.** The **Patterns** tab lists every template from the published
+  CoreAI `llms.txt` and reports whether the portal needs alignment, needs review, matches, or
+  isn't checked automatically. React Router links and navigation handlers are checked from code;
+  other patterns list name and composition matches for a person to review. **Align to pattern**
+  confirms the guidance and locations, then starts a separate worktree session.
 - **Upgrade CoreAI with an issue and draft PR.** In **Package versions**, choose **Upgrade CoreAI**
   to review installed versions and the latest stable npm release. After confirmation, a separate
   worktree session reuses or creates a tracking issue, updates CoreAI declarations and lockfiles,
@@ -60,6 +65,10 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
    component, or `Start migrating Label` to review its scanned uses and flags before confirming
    a separate migration session. The scanner shows observed imports and JSX uses; it does not
    predict runtime or behavior impact.
+
+   Ask `Which CoreAI patterns do we match?`, `Check our empty states`, or
+   `Align our navigation with ShellAndNavigation` to open the **Patterns** tab. Alignment starts
+   only after you confirm it in the canvas.
 
    Ask `Upgrade CoreAI to the current version` to open the package-upgrade preview. The initial
    prompt does not publish an issue or PR: confirm **Create issue and draft PR** in the canvas.

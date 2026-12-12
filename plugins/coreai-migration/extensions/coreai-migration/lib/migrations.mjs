@@ -112,17 +112,33 @@ export function coordinatorPrompt({
   targetBranch,
   brief,
   upgradeVersion,
+  pattern,
 }) {
   const project = repository
     ? `the configured repository for ${repository} (local checkout ${repoRoot}, which may be a worktree of it)`
     : `the configured repository whose local checkout is ${repoRoot}`;
+  const [opening, work, name] = upgradeVersion
+    ? [
+        `The user confirmed upgrading CoreAI to ${upgradeVersion}, creating or reusing a tracking issue, and opening a linked draft PR from the CoreAI migration dashboard.`,
+        'upgrade',
+        `Upgrade CoreAI to ${upgradeVersion}`,
+      ]
+    : pattern
+      ? [
+          `The user started aligning the ${pattern} pattern with CoreAI from the CoreAI migration dashboard and confirmed it there.`,
+          'alignment',
+          `Align ${pattern} with CoreAI`,
+        ]
+      : [
+          `The user started a CoreAI migration for ${component.name} from the CoreAI migration dashboard and confirmed it there.`,
+          'migration',
+          `Migrate ${component.name} to CoreAI`,
+        ];
   return [
-    upgradeVersion
-      ? `The user confirmed upgrading CoreAI to ${upgradeVersion}, creating or reusing a tracking issue, and opening a linked draft PR from the CoreAI migration dashboard.`
-      : `The user started a CoreAI migration for ${component.name} from the CoreAI migration dashboard and confirmed it there.`,
-    `Create one new worktree session for it with create_session. Do not do the ${upgradeVersion ? 'upgrade' : 'migration'} in this conversation.`,
+    opening,
+    `Create one new worktree session for it with create_session. Do not do the ${work} in this conversation.`,
     `- Project: ${project}. Find it with list_repositories; if none matches, tell the user instead of guessing.`,
-    `- Name: ${upgradeVersion ? `Upgrade CoreAI to ${upgradeVersion}` : `Migrate ${component.name} to CoreAI`}`,
+    `- Name: ${name}`,
     `- Leave base_branch unset unless the project's default branch isn't "${targetBranch}"; then set it to "${targetBranch}".`,
     '- kickoff.prompt: the text between the markers below, unchanged.',
     'After creating it, reply briefly with a link to the new session.',

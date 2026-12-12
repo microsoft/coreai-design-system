@@ -1,6 +1,6 @@
 ---
 name: coreai-migration-dashboard
-description: Use only for CoreAI design-system migration tracking - opening the dashboard, answering migration-status and scanned-impact questions, previewing a CoreAI package upgrade, guiding a confirmed migration or upgrade into a worktree session, or completing a mapping or triage request.
+description: Use only for CoreAI design-system migration tracking - opening the dashboard, answering migration-status, scanned-impact, and design-system pattern-match questions, previewing a CoreAI package upgrade, guiding a confirmed migration, pattern alignment, or upgrade into a worktree session, or completing a mapping or triage request.
 ---
 
 # CoreAI migration dashboard
@@ -50,6 +50,23 @@ The dashboard sends a request naming the canvas instance and a `kind` (`mapping`
    evidence as `{ path, line }` from the scanned commit. Skip candidates you cannot support.
 5. Report how many were saved and any the dashboard rejected, with its reasons.
 
+## Check or align a design-system pattern
+
+Patterns are the templates listed in the published CoreAI `llms.txt`, such as EmptyState,
+FilterableList, React Router, and ShellAndNavigation.
+
+1. For "which patterns do we match?", open the canvas with no `pattern` input and call
+   `get_patterns`. For one pattern, open it with `{ "pattern": "<name>" }` and call
+   `get_pattern`. If the name isn't documented, say so and list the documented patterns.
+2. Report each status with its check type. Only mismatches come from reliable code signals;
+   review items are name or composition matches a person must confirm, and "Not checked
+   automatically" means the plugin has no rules for it. Say when the catalog is the bundled
+   fallback or the scan is stale.
+3. For "align our empty states" or similar, don't edit files or create a session in this
+   conversation. Show the focused canvas and explain that **Align to pattern** opens a
+   confirmation with the guidance and locations; a session is handed off only after the person
+   confirms.
+
 ## Preview a package upgrade
 
 For "upgrade CoreAI" or "create an issue and PR to update CoreAI," open the dashboard overview
@@ -57,9 +74,10 @@ and call `get_upgrade`. Follow `coreai-migration-upgrade` for the preview and co
 Do not create an issue, PR or session from the initial prompt; the user confirms publication in
 the canvas's **Upgrade CoreAI** dialog.
 
-## Hand off a migration or upgrade request
+## Hand off a migration, alignment, or upgrade request
 
-The dashboard sends a request when a person confirms **Start migration** or **Create issue and
+The dashboard sends a request when a person confirms **Start migration**, **Start alignment**,
+or **Create issue and
 draft PR** for a package upgrade. It includes a brief between `<<<MIGRATION_BRIEF` and
 `MIGRATION_BRIEF>>>`. An upgrade brief explicitly authorizes creating/reusing an issue and
 opening a draft PR after successful checks; an ordinary component brief does not.

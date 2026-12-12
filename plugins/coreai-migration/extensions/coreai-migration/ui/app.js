@@ -53,22 +53,40 @@ const FILTERS = [
 const TABS = [
   ['overview', 'Overview'],
   ['components', 'Components'],
+  ['patterns', 'Patterns'],
   ['next', 'Next up'],
   ['prs', 'Pull requests'],
   ['decisions', 'Decisions'],
 ];
+const PATTERN_STATUS_STYLE = {
+  'needs-alignment': 'Label--danger',
+  review: 'Label--attention',
+  aligned: 'Label--success',
+  'not-found': '',
+  'not-checked': '',
+};
+const PATTERN_LOCATION = {
+  mismatch: ['Label--danger', 'Align'],
+  review: ['Label--attention', 'Review'],
+  match: ['Label--success', 'Matches'],
+};
 
 const token = document.querySelector('meta[name="dashboard-token"]').content;
 const app = document.getElementById('app');
 const announcer = document.getElementById('announcer');
 const dialog = document.getElementById('dialog');
-const requestedComponent = new URLSearchParams(location.search).get('component')?.trim() ?? '';
+const params = new URLSearchParams(location.search);
+const requestedComponent = params.get('component')?.trim() ?? '';
+const requestedPattern = params.get('pattern')?.trim() ?? '';
+const patternKey = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
 const ui = {
-  tab: requestedComponent ? 'components' : 'overview',
+  tab: requestedPattern ? 'patterns' : requestedComponent ? 'components' : 'overview',
   filter: 'all',
   query: requestedComponent,
   focusComponent: requestedComponent,
   focusPending: Boolean(requestedComponent),
+  focusPattern: requestedPattern,
+  focusPatternPending: Boolean(requestedPattern),
   refreshing: false,
   error: null,
 };
@@ -844,6 +862,9 @@ function banners() {
 function tabs() {
   const counts = {
     components: report?.totals.tracked,
+    patterns: report?.patterns.items.filter((item) =>
+      ['needs-alignment', 'review'].includes(item.status),
+    ).length,
     next: report?.queue.length,
     prs: report?.pullRequests.inProgress.length,
     decisions: report?.decisions.suggestions.pending.length,
@@ -1814,10 +1835,260 @@ function decisions() {
   ];
 }
 
+function patternLocationList(locations) {
+  return h(
+    'ul',
+    { class: 'Details-list' },
+    locations.map((location) => {
+      const [style, text] = PATTERN_LOCATION[location.state];
+      return h(
+        'li',
+        {},
+        h('span', { class: `Label ${style}` }, text),
+        h('code', {}, `${location.path}:${location.line}`),
+        h('span', { class: 'color-fg-muted' }, location.label),
+      );
+    }),
+  );
+}
+
+function confirmPatternAlignment(name) {
+  const pattern = report.patterns.items.find((item) => item.name === name);
+  if (!pattern) return;
+  const code = report.freshness.code;
+  const toAlign = pattern.locations.filter((location) => location.state !== 'match');
+  const facts = [
+    ['Mismatches', String(pattern.counts.mismatches)],
+    ['To review', String(pattern.counts.candidates)],
+    ['Check', pattern.checkDescription],
+    ['Evidence', `Commit ${code.shortCommit} on ${code.ref}`],
+  ];
+  openDialog(
+    `Align ${name} with CoreAI`,
+    [
+      h(
+        'p',
+        {},
+        `Copilot creates a separate worktree session and branch, confirms which locations really are ${name} instances, then aligns them with the documented pattern.`,
+      ),
+      h(
+        'dl',
+        { class: 'Facts' },
+        facts.map(([term, value]) => [h('dt', {}, term), h('dd', {}, value)]),
+        h('dt', {}, 'Guidance'),
+        h('dd', {}, h('a', { href: pattern.url, target: '_blank', rel: 'noreferrer' }, 'Open')),
+      ),
+      toAlign.length
+        ? h(
+            'details',
+            { open: true },
+            h(
+              'summary',
+              { class: 'f6 color-fg-muted' },
+              `Show ${plural(toAlign.length, 'scanned location')}`,
+            ),
+            patternLocationList(toAlign),
+          )
+        : h(
+            'p',
+            { class: 'color-fg-muted' },
+            'There is no automatic check for this pattern, so the session finds and lists implementations before editing.',
+          ),
+      h(
+        'p',
+        { class: 'color-fg-muted' },
+        'Review items are name and composition matches, not confirmed instances. The session lists planned changes and asks before changing behavior or copy, and won’t open a pull request until you ask.',
+      ),
+    ],
+    [
+      h('button', { class: 'btn', type: 'button', onclick: closeDialog }, 'Cancel'),
+      h(
+        'button',
+        {
+          class: 'btn btn-primary',
+          type: 'button',
+          onclick: async (event) => {
+            event.currentTarget.disabled = true;
+            try {
+              const result = await api('/api/patterns/align', {
+                method: 'POST',
+                body: { pattern: name },
+              });
+              report = result.report;
+              ui.notice = result.message;
+              ui.error = null;
+              announce(result.message);
+            } catch (error) {
+              ui.error = error.message;
+              announce(error.message);
+            }
+            closeDialog();
+            render();
+          },
+        },
+        'Start alignment',
+      ),
+    ],
+  );
+}
+
+async function cancelPatternAlignment(name) {
+  try {
+    report = await api('/api/patterns/cancel', { method: 'POST', body: { pattern: name } });
+    announce(`Cleared the alignment request for ${name}.`);
+  } catch (error) {
+    ui.error = error.message;
+  }
+  render();
+}
+
+function patternControl(pattern) {
+  const { alignment } = pattern;
+  if (alignment.pending) {
+    return h(
+      'div',
+      { class: 'MigrationRequest' },
+      h(
+        'span',
+        { class: 'Label Label--accent' },
+        'Alignment requested ',
+        timeEl(alignment.pending.requestedAt),
+      ),
+      h(
+        'button',
+        {
+          class: 'btn btn-sm btn-invisible',
+          type: 'button',
+          'aria-label': `Clear the alignment request for ${pattern.name}`,
+          title: 'Clear this request if the session was abandoned',
+          onclick: () => cancelPatternAlignment(pattern.name),
+        },
+        'Clear',
+      ),
+    );
+  }
+  if (!alignment.canStart) return null;
+  return h(
+    'button',
+    {
+      class: 'btn btn-sm',
+      type: 'button',
+      'aria-label': `Align ${pattern.name} with CoreAI`,
+      onclick: () => confirmPatternAlignment(pattern.name),
+    },
+    'Align to pattern',
+  );
+}
+
+function patternRow(pattern) {
+  const focused =
+    Boolean(ui.focusPattern) && patternKey(ui.focusPattern) === patternKey(pattern.name);
+  const counts = [
+    pattern.counts.mismatches ? plural(pattern.counts.mismatches, 'mismatch') : null,
+    pattern.counts.candidates ? `${pattern.counts.candidates} to review` : null,
+    pattern.counts.matches ? `${pattern.counts.matches} matching` : null,
+  ].filter(Boolean);
+  return h(
+    'div',
+    {
+      class: `Box-row${focused ? ' ComponentRow--focused' : ''}`,
+      'data-pattern-name': pattern.name,
+      tabindex: focused ? '-1' : undefined,
+    },
+    h(
+      'div',
+      { class: 'Box-row-main' },
+      h(
+        'div',
+        { style: 'display:flex;flex-wrap:wrap;gap:8px;align-items:center' },
+        h(
+          'a',
+          { class: 'Box-row-title', href: pattern.url, target: '_blank', rel: 'noreferrer' },
+          pattern.name,
+        ),
+        h(
+          'span',
+          { class: `Label ${PATTERN_STATUS_STYLE[pattern.status] ?? ''}` },
+          pattern.statusLabel,
+        ),
+        pattern.reference ? h('span', { class: 'Label' }, 'Figma reference') : null,
+      ),
+      pattern.summary ? h('div', { class: 'Box-row-meta' }, pattern.summary) : null,
+      h(
+        'div',
+        { class: 'Box-row-meta' },
+        [...counts, pattern.checkDescription].map((item) => h('span', {}, item)),
+      ),
+      pattern.locations.length
+        ? h(
+            'details',
+            { style: 'margin-top:8px', open: focused },
+            h(
+              'summary',
+              { class: 'f6 color-fg-muted' },
+              `Show ${plural(pattern.locations.length, 'location')}`,
+            ),
+            patternLocationList(pattern.locations),
+          )
+        : null,
+      !pattern.alignment.canStart && !pattern.alignment.pending && pattern.alignment.reasons.length
+        ? h('div', { class: 'Box-row-meta' }, pattern.alignment.reasons.join(' '))
+        : null,
+    ),
+    h('div', { class: 'Box-row-actions' }, patternControl(pattern)),
+  );
+}
+
+function patternsView() {
+  const { source, items } = report.patterns;
+  const sourceText =
+    source.from === 'llms.txt'
+      ? [
+          'Patterns from the published ',
+          h('code', {}, 'llms.txt'),
+          ', checked ',
+          timeEl(source.checkedAt),
+          '.',
+        ]
+      : [
+          'Showing the bundled pattern list because the published ',
+          h('code', {}, 'llms.txt'),
+          ' hasn’t been read yet.',
+        ];
+  return [
+    h(
+      'div',
+      { class: 'Subhead' },
+      h('h2', { class: 'Subhead-heading' }, 'Design-system patterns'),
+      h('span', { class: 'f6 color-fg-muted' }, sourceText),
+    ),
+    source.error
+      ? h(
+          'div',
+          { class: 'Flash Flash--warn' },
+          icon('alert'),
+          h(
+            'div',
+            { class: 'Flash-body' },
+            `The latest pattern list check failed: ${source.error}`,
+          ),
+        )
+      : null,
+    h(
+      'p',
+      { class: 'color-fg-muted f6' },
+      'Mismatches come from reliable code signals. Review items match names or component combinations and need a person to confirm them. Templates are copy-and-adapt source, so a portal’s own copy also appears for review.',
+    ),
+    h('section', { class: 'Box', 'aria-label': 'Patterns' }, items.map(patternRow)),
+  ];
+}
+
 function panelContent() {
   switch (ui.tab) {
     case 'components':
       return components();
+    case 'patterns':
+      return patternsView();
     case 'next':
       return nextUp();
     case 'prs':
@@ -1844,6 +2115,19 @@ function renderPanel() {
       row.focus({ preventScroll: true });
     }
     if (row || report.components.length) ui.focusPending = false;
+  }
+  if (ui.focusPatternPending && ui.tab === 'patterns') {
+    const row = [...panel.querySelectorAll('[data-pattern-name]')].find(
+      (item) => patternKey(item.dataset.patternName) === patternKey(ui.focusPattern),
+    );
+    if (row) {
+      row.scrollIntoView({ block: 'center' });
+      row.focus({ preventScroll: true });
+    } else {
+      ui.notice = `${ui.focusPattern} isn’t in the documented pattern list.`;
+      queueMicrotask(render);
+    }
+    ui.focusPatternPending = false;
   }
   if (restoreSearch) {
     const input = panel.querySelector('input[type="search"]');

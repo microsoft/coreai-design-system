@@ -8,6 +8,7 @@ import { MANIFEST_PATH, readManifest, starterManifest, writeManifest } from './m
 import { coordinatorPrompt, migrationBrief } from './migrations.mjs';
 import { fetchPullRequests } from './prs.mjs';
 import { buildReport, snapshotFromReport, statusReportMarkdown } from './report.mjs';
+import { fetchPatternCatalog, patternBrief } from './patterns.mjs';
 import { scanCommit } from './scan.mjs';
 import { createStore } from './store.mjs';
 import { aiContext, applyApproval, prepareSuggestions } from './suggestions.mjs';
@@ -39,6 +40,7 @@ export function createMigrationService(
     runGh,
     fetchDocumented = fetchDocumentedVersion,
     fetchLatest = fetchLatestVersion,
+    fetchPatterns = fetchPatternCatalog,
     skillsDir = fileURLToPath(new URL('../../../skills', import.meta.url)),
   } = {},
 ) {
@@ -69,6 +71,8 @@ export function createMigrationService(
       migrationRequests,
       latest,
       upgradeRequest,
+      patternCatalog,
+      patternRequests,
     ] = await Promise.all([
       store.read('scan-latest.json'),
       store.read('scan-status.json', {}),
@@ -79,6 +83,8 @@ export function createMigrationService(
       store.read('migration-requests.json', {}),
       store.read('latest-version.json'),
       store.read('upgrade-request.json'),
+      store.read('pattern-catalog.json'),
+      store.read('pattern-requests.json', {}),
     ]);
     return buildReport({
       repo: { root, name: portal },
@@ -95,6 +101,8 @@ export function createMigrationService(
       migrationRequests,
       latest,
       upgradeRequest,
+      patternCatalog,
+      patternRequests,
     });
   }
 
@@ -132,10 +140,24 @@ export function createMigrationService(
       );
     }
 
-    const [documented, latest] = await Promise.all([fetchDocumented(), fetchLatest({ root })]);
+    const [documented, latest, catalog] = await Promise.all([
+      fetchDocumented(),
+      fetchLatest({ root }),
+      fetchPatterns(),
+    ]);
+    const previousCatalog = await store.read('pattern-catalog.json');
     await Promise.all([
       store.write('documented-version.json', documented),
       store.write('latest-version.json', latest),
+      // Keep the last good catalog when a check fails, and record the failure.
+      store.write(
+        'pattern-catalog.json',
+        catalog.patterns
+          ? catalog
+          : previousCatalog?.patterns
+            ? { ...previousCatalog, error: catalog.error, lastAttemptAt: catalog.checkedAt }
+            : catalog,
+      ),
     ]);
 
     const result = await report();
@@ -293,6 +315,52 @@ export function createMigrationService(
       const requests = await store.read('migration-requests.json', {});
       delete requests[name];
       await store.write('migration-requests.json', requests);
+      return report();
+    },
+    /**
+     * Records a pattern alignment request and returns the hand-off prompt. The
+     * caller must call cancelPatternAlignment if delivering the prompt fails.
+     */
+    async requestPatternAlignment(name) {
+      const startKey = `pattern:${name}`;
+      if (starting.has(startKey)) throw new Error(`An alignment for ${name} is already starting.`);
+      starting.add(startKey);
+      try {
+        const current = await report();
+        const pattern = current.patterns.items.find((item) => item.name === name);
+        if (!pattern) throw new Error(`${name} is not a documented pattern.`);
+        if (!pattern.alignment.canStart) {
+          throw new Error(`Can't align ${name}: ${pattern.alignment.reasons.join(' ')}`);
+        }
+        const request = {
+          requestedAt: new Date().toISOString(),
+          requestedBy: await gitUserName(root),
+          commit: current.freshness.code.commit,
+        };
+        const brief = patternBrief({
+          pattern,
+          manifest: current.manifest,
+          code: current.freshness.code,
+          request,
+          skillsDir: skillsDir.replaceAll('\\', '/'),
+        });
+        const requests = await store.read('pattern-requests.json', {});
+        await store.write('pattern-requests.json', { ...requests, [name]: request });
+        return coordinatorPrompt({
+          pattern: name,
+          repoRoot: root,
+          repository: await originRepository(root),
+          targetBranch: current.manifest.targetBranch,
+          brief,
+        });
+      } finally {
+        starting.delete(startKey);
+      }
+    },
+    async cancelPatternAlignment(name) {
+      const requests = await store.read('pattern-requests.json', {});
+      delete requests[name];
+      await store.write('pattern-requests.json', requests);
       return report();
     },
   };
