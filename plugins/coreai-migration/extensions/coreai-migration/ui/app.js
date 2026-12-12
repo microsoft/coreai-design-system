@@ -1124,16 +1124,44 @@ function overview() {
       h('button', { class: 'btn btn-primary', type: 'button', onclick: refresh }, 'Refresh now'),
     );
   }
-  const segments = [
-    ['Complete', totals.done, 'var(--cm-success)'],
-    ['Awaiting verification', totals.awaitingVerification, 'var(--cm-accent)'],
-    ['In progress', totals.inProgress, 'var(--cm-done)'],
+  // Each tracked component counts once, in its most advanced state, so the bar adds up.
+  const PROGRESS_STATES = [
+    ['complete', 'Complete', (c) => c.done && c.status !== 'exception', 'var(--cm-success)'],
     [
-      'Remaining',
-      totals.tracked - totals.done - totals.awaitingVerification - totals.inProgress,
-      'var(--cm-border)',
+      'exceptions',
+      'Approved exception',
+      (c) => c.status === 'exception',
+      'color-mix(in srgb, var(--cm-success) 45%, var(--cm-bg))',
     ],
-  ].filter(([, value]) => value > 0);
+    [
+      'awaiting-verification',
+      'Awaiting verification',
+      (c) => c.awaitingVerification,
+      'var(--cm-accent)',
+    ],
+    ['in-progress', 'In progress', (c) => c.inProgress, 'var(--cm-done)'],
+    [
+      'requested',
+      'Migration requested',
+      (c) => Boolean(c.migration?.pending),
+      'color-mix(in srgb, var(--cm-done) 40%, var(--cm-bg))',
+    ],
+    ['needs-review', 'Needs review', (c) => c.status === 'needs-review', 'var(--cm-attention)'],
+    [
+      'partial',
+      'Partially migrated',
+      (c) => c.status === 'partial',
+      'color-mix(in srgb, var(--cm-attention) 45%, var(--cm-bg))',
+    ],
+    ['not-started', 'Not started', (c) => c.status === 'remaining', 'var(--cm-border)'],
+  ];
+  const tracked = report.components.filter((c) => c.status !== 'not-found');
+  const segments = PROGRESS_STATES.map(([filter, label, , color]) => [label, 0, color, filter]);
+  for (const component of tracked) {
+    const index = PROGRESS_STATES.findIndex(([, , matches]) => matches(component));
+    if (index >= 0) segments[index][1] += 1;
+  }
+  const shown = segments.filter(([, value]) => value > 0);
   const stats = [
     ['Partially migrated', totals.partial, 'partial'],
     ['Not started', totals.remaining, 'not-started'],
@@ -1182,25 +1210,37 @@ function overview() {
             {
               class: 'Progress',
               role: 'img',
-              'aria-label': segments.map(([label, value]) => `${label}: ${value}`).join(', '),
+              'aria-label': shown.map(([label, value]) => `${label}: ${value}`).join(', '),
             },
-            segments.map(([label, value, color]) =>
+            shown.map(([label, value, color]) =>
               h('span', {
                 class: 'Progress-item',
                 title: `${label}: ${value}`,
-                style: `width:${(value / Math.max(totals.tracked, 1)) * 100}%;background:${color}`,
+                style: `width:${(value / Math.max(tracked.length, 1)) * 100}%;background:${color}`,
               }),
             ),
           ),
           h(
             'ul',
             { class: 'Legend' },
-            segments.map(([label, value, color]) =>
+            segments.map(([label, value, color, filter]) =>
               h(
                 'li',
                 {},
-                h('span', { class: 'Legend-swatch', style: `background:${color}` }),
-                `${label} ${value}`,
+                h(
+                  'button',
+                  {
+                    class: 'Legend-button',
+                    type: 'button',
+                    disabled: value === 0,
+                    title: value
+                      ? `Show ${label.toLowerCase()} components`
+                      : `No ${label.toLowerCase()} components`,
+                    onclick: () => goTo('components', filter),
+                  },
+                  h('span', { class: 'Legend-swatch', style: `background:${color}` }),
+                  `${label} ${value}`,
+                ),
               ),
             ),
           ),

@@ -524,6 +524,35 @@ code,
   font-size: 12px;
 }
 
+.Legend-button {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 4px;
+  margin: -2px -4px;
+  border: 0;
+  border-radius: var(--cm-radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.Legend-button:focus-visible {
+  outline: 2px solid var(--cm-focus);
+  outline-offset: 0;
+}
+
+.Legend-button:disabled {
+  color: var(--cm-fg-muted);
+  cursor: default;
+  opacity: 0.6;
+}
+
+.Legend-button:hover:not(:disabled) {
+  background: var(--cm-bg-hover);
+  color: var(--cm-fg);
+}
+
 .Legend-swatch {
   display: inline-block;
   width: 8px;
