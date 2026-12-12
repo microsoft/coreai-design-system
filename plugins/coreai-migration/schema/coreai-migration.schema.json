@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/microsoft/coreai-design-system/main/plugins/coreai-migration/schema/coreai-migration.schema.json",
+  "title": "CoreAI migration manifest",
+  "description": "Shared migration decisions for one portal repository. Stored at .github/coreai-migration.json.",
+  "type": "object",
+  "required": ["version"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "portal": { "type": "string", "description": "Display name for the portal." },
+    "targetBranch": {
+      "type": "string",
+      "description": "Branch whose latest commit defines completed work. Defaults to the repository's default branch."
+    },
+    "definitionOfDone": {
+      "enum": ["merged", "merged-and-verified"],
+      "default": "merged-and-verified",
+      "description": "Whether completion also requires recorded design verification."
+    },
+    "prLabel": {
+      "type": "string",
+      "default": "coreai-migration",
+      "description": "Label that identifies migration pull requests."
+    },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "include": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Paths or globs to scan. Empty scans the whole repository."
+        },
+        "exclude": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Paths or globs to skip. Omit to use the defaults (dependencies, builds, tests, and stories)."
+        }
+      },
+      "additionalProperties": false
+    },
+    "components": {
+      "type": "object",
+      "description": "Decisions keyed by CoreAI component name, such as Button.",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "owner": { "type": "string" },
+          "priority": { "type": "number", "description": "Lower numbers are migrated first." },
+          "workItem": { "type": "string", "format": "uri" },
+          "notes": { "type": "string" },
+          "prs": { "type": "array", "items": { "type": "integer" } },
+          "blockedBy": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["reason"],
+              "properties": {
+                "reason": { "type": "string" },
+                "url": { "type": "string", "format": "uri" }
+              }
+            }
+          },
+          "verified": {
+            "type": "object",
+            "required": ["by", "date"],
+            "properties": {
+              "by": { "type": "string" },
+              "date": { "type": "string", "format": "date" }
+            }
+          },
+          "reviewNotes": { "type": "array", "items": { "type": "object" } }
+        }
+      }
+    },
+    "mappings": {
+      "type": "object",
+      "description": "Custom components that should be replaced by a CoreAI component.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["coreai"],
+        "properties": {
+          "coreai": { "type": "string" },
+          "rationale": { "type": "string" },
+          "approvedBy": { "type": "string" },
+          "approvedAt": { "type": "string", "format": "date" },
+          "evidence": { "type": "array", "items": { "type": "object" } }
+        }
+      }
+    },
+    "exceptions": {
+      "type": "array",
+      "description": "Approved product-specific differences that do not count as remaining work.",
+      "items": {
+        "type": "object",
+        "required": ["component", "reason"],
+        "properties": {
+          "component": { "type": "string" },
+          "files": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "Files the exception covers. Empty covers every file."
+          },
+          "reason": { "type": "string" },
+          "owner": { "type": "string" },
+          "reviewBy": { "type": "string", "format": "date" },
+          "issue": { "type": "string", "format": "uri" },
+          "approvedAt": { "type": "string", "format": "date" }
+        }
+      }
+    }
+  }
+}

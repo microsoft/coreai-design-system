@@ -1,0 +1,195 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+import { CanvasError, createCanvas, joinSession } from '@microsoft/copilot-sdk/extension';
+import path from 'node:path';
+import { findRepoRoot } from './lib/git.mjs';
+import { startDashboardServer } from './lib/server.mjs';
+import { createMigrationService } from './lib/service.mjs';
+import { SUGGESTION_KINDS, TRIAGE_CLASSIFICATIONS } from './lib/suggestions.mjs';
+
+const CANVAS_ID = 'coreai-migration';
+const panels = new Map();
+const services = new Map();
+
+function serviceFor(root) {
+  if (!services.has(root)) services.set(root, createMigrationService(root));
+  return services.get(root);
+}
+
+function notifyRepository(root) {
+  for (const panel of panels.values()) if (panel.root === root) panel.server.notifyChanged();
+}
+
+async function resolveRoot(input, workingDirectory) {
+  const requested = input?.repoPath ?? workingDirectory;
+  if (!requested) throw new CanvasError('repo_required', 'Pass repoPath to choose a repository.');
+  try {
+    return path.resolve(await findRepoRoot(requested));
+  } catch {
+    throw new CanvasError('not_a_repository', `${requested} is not inside a Git repository.`);
+  }
+}
+
+function panelFor(instanceId) {
+  const panel = panels.get(instanceId);
+  if (!panel) throw new CanvasError('not_open', 'Open the CoreAI migration canvas first.');
+  return panel;
+}
+
+function aiPrompt(kind, instanceId, count) {
+  const task =
+    kind === 'mapping'
+      ? 'propose CoreAI replacements for custom components'
+      : 'triage style overrides on CoreAI components';
+  return [
+    `Use the coreai-migration-dashboard skill to ${task} (${count} candidates).`,
+    `Call invoke_canvas_action on instance "${instanceId}" with action "get_ai_context" and input {"kind":"${kind}"}.`,
+    'Read only the cited files you need, then call "save_suggestions" with evidence for each suggestion.',
+    'Do not edit files, open pull requests, or approve suggestions. A person reviews them in the dashboard.',
+  ].join('\n');
+}
+
+await joinSession({
+  canvases: {
+    definitions: [
+      createCanvas({
+        id: CANVAS_ID,
+        displayName: 'CoreAI migration',
+        description:
+          'Dashboard of CoreAI design-system migration status for a portal repository: migrated components, next work, blockers, decisions, and unmerged PRs.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            repoPath: {
+              type: 'string',
+              description: 'Repository to report on. Defaults to the session working directory.',
+            },
+          },
+          additionalProperties: false,
+        },
+        actions: [
+          {
+            name: 'refresh',
+            description:
+              'Rescan the target branch commit, recheck PR status, and return a compact summary. Uses no AI.',
+            handler: async ({ instanceId }) => {
+              const panel = panelFor(instanceId);
+              const report = await serviceFor(panel.root).refresh();
+              notifyRepository(panel.root);
+              return {
+                totals: report.totals,
+                freshness: report.freshness,
+                warnings: report.warnings,
+              };
+            },
+          },
+          {
+            name: 'get_summary',
+            description: 'Return the current totals, next-up queue, and in-progress PRs.',
+            handler: async ({ instanceId }) => {
+              const report = await serviceFor(panelFor(instanceId).root).report();
+              return {
+                portal: report.manifest.portal,
+                totals: report.totals,
+                freshness: report.freshness,
+                queue: report.queue.slice(0, 15),
+                inProgress: report.pullRequests.inProgress,
+                closedUnmerged: report.pullRequests.closedUnmerged,
+                warnings: report.warnings,
+              };
+            },
+          },
+          {
+            name: 'status_report',
+            description: 'Return a Markdown status report suitable for sharing.',
+            handler: async ({ instanceId }) => serviceFor(panelFor(instanceId).root).statusReport(),
+          },
+          {
+            name: 'get_ai_context',
+            description:
+              'Return deterministic candidates for an on-demand AI suggestion task (mapping or triage).',
+            inputSchema: {
+              type: 'object',
+              properties: { kind: { type: 'string', enum: SUGGESTION_KINDS } },
+              required: ['kind'],
+              additionalProperties: false,
+            },
+            handler: async ({ instanceId, input }) =>
+              serviceFor(panelFor(instanceId).root).aiContext(input.kind),
+          },
+          {
+            name: 'save_suggestions',
+            description:
+              'Save evidence-backed suggestions for human approval. Invalid evidence is rejected; nothing is approved automatically.',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                kind: { type: 'string', enum: SUGGESTION_KINDS },
+                model: { type: 'string' },
+                items: {
+                  type: 'array',
+                  minItems: 1,
+                  maxItems: 40,
+                  items: {
+                    type: 'object',
+                    properties: {
+                      customComponent: { type: 'string' },
+                      coreaiComponent: { type: 'string' },
+                      component: { type: 'string' },
+                      path: { type: 'string' },
+                      line: { type: 'integer' },
+                      classification: { type: 'string', enum: TRIAGE_CLASSIFICATIONS },
+                      rationale: { type: 'string' },
+                      confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+                      evidence: {
+                        type: 'array',
+                        minItems: 1,
+                        items: {
+                          type: 'object',
+                          properties: { path: { type: 'string' }, line: { type: 'integer' } },
+                          required: ['path', 'line'],
+                        },
+                      },
+                    },
+                    required: ['rationale', 'evidence'],
+                  },
+                },
+              },
+              required: ['kind', 'items'],
+              additionalProperties: false,
+            },
+            handler: async ({ instanceId, input }) => {
+              const panel = panelFor(instanceId);
+              const result = await serviceFor(panel.root).saveSuggestions(input);
+              notifyRepository(panel.root);
+              return result;
+            },
+          },
+        ],
+        open: async ({ instanceId, input, workingDirectory, session }) => {
+          const root = await resolveRoot(input, workingDirectory);
+          const existing = panels.get(instanceId);
+          if (existing?.root === root) {
+            return { title: `CoreAI migration: ${path.basename(root)}`, url: existing.server.url };
+          }
+          if (existing) await existing.server.close();
+          const service = serviceFor(root);
+          const server = await startDashboardServer({
+            service,
+            requestAi: (kind, count) => session.send({ prompt: aiPrompt(kind, instanceId, count) }),
+            startMigration: (prompt) => session.send({ prompt }),
+          });
+          panels.set(instanceId, { root, server });
+          return { title: `CoreAI migration: ${path.basename(root)}`, url: server.url };
+        },
+        onClose: async ({ instanceId }) => {
+          const panel = panels.get(instanceId);
+          if (!panel) return;
+          panels.delete(instanceId);
+          await panel.server.close();
+        },
+      }),
+    ],
+  },
+});

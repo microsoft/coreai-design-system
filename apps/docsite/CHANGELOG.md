@@ -7,6 +7,16 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Add the CoreAI migration plugin - 2026-12-12
+
+- Add a Copilot plugin under `plugins/coreai-migration` with a migration dashboard
+  canvas for portal repositories. It reports migrated and remaining components,
+  a prioritized queue, blockers, exceptions, and migration pull requests from
+  deterministic scans. It can also start a component migration in a separate
+  worktree session.
+- Bundle the `coreai-ui-migration` skill and three migration-only skills. No
+  documentation site or component package change.
+
 ## Improve docsite typography - 2026-12-10
 
 - Fix Aptos loading in the published docs and clarify the font fallbacks on the

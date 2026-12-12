@@ -1,0 +1,242 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { detectDefaultBranch, gitUserName, isPathModified, originRepository } from './git.mjs';
+import { MANIFEST_PATH, readManifest, starterManifest, writeManifest } from './manifest.mjs';
+import { coordinatorPrompt, migrationBrief } from './migrations.mjs';
+import { fetchPullRequests } from './prs.mjs';
+import { buildReport, snapshotFromReport, statusReportMarkdown } from './report.mjs';
+import { scanCommit } from './scan.mjs';
+import { createStore } from './store.mjs';
+import { aiContext, applyApproval, prepareSuggestions } from './suggestions.mjs';
+
+export const VERSION_URL = 'https://microsoft.github.io/coreai-design-system/version.json';
+const HISTORY_LIMIT = 100;
+
+export async function fetchDocumentedVersion(fetchImpl = globalThis.fetch) {
+  const checkedAt = new Date().toISOString();
+  try {
+    const response = await fetchImpl(VERSION_URL, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const body = await response.json();
+    if (typeof body.packageVersion !== 'string') throw new Error('packageVersion is missing.');
+    return { version: body.packageVersion, checkedAt };
+  } catch (error) {
+    return { checkedAt, error: `Could not read ${VERSION_URL}: ${error.message}` };
+  }
+}
+
+export function createMigrationService(
+  root,
+  {
+    store = createStore(root),
+    runGh,
+    fetchDocumented = fetchDocumentedVersion,
+    skillsDir = fileURLToPath(new URL('../../../skills', import.meta.url)),
+  } = {},
+) {
+  const portal = path.basename(root);
+  let refreshing = null;
+  const starting = new Set();
+
+  async function loadManifest() {
+    const defaultBranch = await detectDefaultBranch(root);
+    const info = await readManifest(root, { defaultBranch, portal });
+    return {
+      ...info,
+      path: MANIFEST_PATH,
+      modified: info.exists ? await isPathModified(root, MANIFEST_PATH) : false,
+    };
+  }
+
+  async function report() {
+    const manifestInfo = await loadManifest();
+    const [scan, scanStatus, prs, suggestions, history, documented, migrationRequests] =
+      await Promise.all([
+        store.read('scan-latest.json'),
+        store.read('scan-status.json', {}),
+        store.read('prs-latest.json'),
+        store.read('suggestions.json', []),
+        store.read('history.json', []),
+        store.read('documented-version.json'),
+        store.read('migration-requests.json', {}),
+      ]);
+    return buildReport({
+      repo: { root, name: portal },
+      manifest: manifestInfo.manifest,
+      manifestInfo,
+      scan: scan
+        ? { ...scan, warnings: scanStatus.warnings ?? [], checkedAt: scanStatus.checkedAt }
+        : undefined,
+      scanError: scanStatus.error,
+      prs,
+      suggestions,
+      history,
+      documented,
+      migrationRequests,
+    });
+  }
+
+  async function runRefresh({ fetch = true } = {}) {
+    const { manifest, errors, invalid } = await loadManifest();
+    if (invalid) throw new Error(errors.join(' '));
+
+    let scan;
+    try {
+      ({ scan } = await scanCommit({ root, manifest, store, fetch }));
+      await store.write('scan-status.json', {
+        warnings: scan.warnings ?? [],
+        checkedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      const previous = await store.read('scan-status.json', {});
+      await store.write('scan-status.json', {
+        error: error.message,
+        checkedAt: previous.checkedAt,
+        attemptedAt: new Date().toISOString(),
+      });
+    }
+
+    const linked = Object.values(manifest.components).flatMap((component) => component.prs);
+    const prs = await fetchPullRequests({ root, label: manifest.prLabel, linked, run: runGh });
+    if (prs.available) {
+      await store.write('prs-latest.json', prs);
+    } else {
+      const previous = await store.read('prs-latest.json');
+      await store.write(
+        'prs-latest.json',
+        previous?.available
+          ? { ...previous, stale: true, error: prs.error, lastAttemptAt: prs.checkedAt }
+          : prs,
+      );
+    }
+
+    await store.write('documented-version.json', await fetchDocumented());
+
+    const result = await report();
+    if (scan) {
+      const history = await store.read('history.json', []);
+      if (history.at(-1)?.commit !== scan.commit) {
+        history.push(snapshotFromReport(result));
+        await store.write('history.json', history.slice(-HISTORY_LIMIT));
+        return report();
+      }
+    }
+    return result;
+  }
+
+  return {
+    root,
+    report,
+    refresh(options) {
+      refreshing ??= runRefresh(options).finally(() => {
+        refreshing = null;
+      });
+      return refreshing;
+    },
+    async createManifest() {
+      const info = await loadManifest();
+      if (info.exists) throw new Error(`${MANIFEST_PATH} already exists.`);
+      await writeManifest(
+        root,
+        starterManifest({ portal, targetBranch: await detectDefaultBranch(root) }),
+      );
+      return report();
+    },
+    async aiContext(kind) {
+      const { manifest } = await loadManifest();
+      return aiContext(kind, {
+        scan: await store.read('scan-latest.json'),
+        manifest,
+        suggestions: await store.read('suggestions.json', []),
+      });
+    },
+    async saveSuggestions(input) {
+      const result = prepareSuggestions(input, {
+        scan: await store.read('scan-latest.json'),
+        existing: await store.read('suggestions.json', []),
+      });
+      await store.write('suggestions.json', result.suggestions);
+      return { saved: result.saved, rejected: result.rejected };
+    },
+    async decide(id, action) {
+      const suggestions = await store.read('suggestions.json', []);
+      const suggestion = suggestions.find((item) => item.id === id);
+      if (!suggestion) throw new Error('Suggestion not found.');
+      if (suggestion.status !== 'pending')
+        throw new Error(`Suggestion is already ${suggestion.status}.`);
+      const decidedBy = await gitUserName(root);
+      if (action === 'approve') {
+        const info = await loadManifest();
+        if (info.invalid) throw new Error(info.errors.join(' '));
+        const raw = info.exists
+          ? info.raw
+          : starterManifest({ portal, targetBranch: info.manifest.targetBranch });
+        await writeManifest(root, applyApproval(raw, suggestion, { approvedBy: decidedBy }));
+        suggestion.status = 'approved';
+      } else if (action === 'reject') {
+        suggestion.status = 'rejected';
+      } else {
+        throw new Error('Action must be "approve" or "reject".');
+      }
+      suggestion.decidedBy = decidedBy;
+      suggestion.decidedAt = new Date().toISOString();
+      await store.write('suggestions.json', suggestions);
+      return report();
+    },
+    async statusReport() {
+      return statusReportMarkdown(await report());
+    },
+    /**
+     * Records a migration request and returns the hand-off prompt. The caller
+     * must call cancelMigration if delivering the prompt fails.
+     */
+    async requestMigration(name) {
+      if (starting.has(name)) throw new Error(`A migration for ${name} is already starting.`);
+      starting.add(name);
+      try {
+        const current = await report();
+        const component = current.components.find((item) => item.name === name);
+        if (!component) throw new Error(`${name} is not in the dashboard.`);
+        if (!component.migration.canStart) {
+          throw new Error(`Can't start ${name}: ${component.migration.reasons.join(' ')}`);
+        }
+        const request = {
+          requestedAt: new Date().toISOString(),
+          requestedBy: await gitUserName(root),
+          commit: current.freshness.code.commit,
+          knownPrs: component.prs.map((pr) => pr.number),
+        };
+        const brief = migrationBrief({
+          component,
+          manifest: current.manifest,
+          code: current.freshness.code,
+          request,
+          skillsDir: skillsDir.replaceAll('\\', '/'),
+        });
+        const requests = await store.read('migration-requests.json', {});
+        await store.write('migration-requests.json', { ...requests, [name]: request });
+        return coordinatorPrompt({
+          component,
+          repoRoot: root,
+          repository: await originRepository(root),
+          targetBranch: current.manifest.targetBranch,
+          brief,
+        });
+      } finally {
+        starting.delete(name);
+      }
+    },
+    async cancelMigration(name) {
+      const requests = await store.read('migration-requests.json', {});
+      delete requests[name];
+      await store.write('migration-requests.json', requests);
+      return report();
+    },
+  };
+}

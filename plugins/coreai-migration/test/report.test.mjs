@@ -1,0 +1,364 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {
+  DEFAULT_EXCLUDES,
+  normalizeManifest,
+  scopeMatcher,
+} from '../extensions/coreai-migration/lib/manifest.mjs';
+import {
+  coordinatorPrompt,
+  migrationBrief,
+} from '../extensions/coreai-migration/lib/migrations.mjs';
+import {
+  buildReport,
+  snapshotFromReport,
+  statusReportMarkdown,
+} from '../extensions/coreai-migration/lib/report.mjs';
+import { scanSource } from '../extensions/coreai-migration/lib/source-scan.mjs';
+
+const NOW = new Date('2026-12-12T12:00:00Z');
+
+function fixtureScan(files) {
+  const findings = {};
+  for (const [path, text] of Object.entries(files)) findings[path] = scanSource(path, text);
+  return {
+    commit: 'a'.repeat(40),
+    commitDate: '2026-12-10T00:00:00Z',
+    ref: 'origin/main',
+    scannedAt: '2026-12-12T11:00:00Z',
+    files: Object.keys(files).map((path, index) => ({ path, blob: `blob${index}` })),
+    findings,
+    notAssessed: [],
+    installed: { '@coreai-ds/react-components': ['0.12.0'] },
+  };
+}
+
+const coreai = (names) => `import { ${names} } from '@coreai-ds/react-components';\n`;
+const fluent = (names) => `import { ${names} } from '@fluentui/react-components';\n`;
+
+function manifestFrom(raw) {
+  return normalizeManifest({ version: 1, ...raw }, { defaultBranch: 'main', portal: 'portal' })
+    .manifest;
+}
+
+function report(scan, raw = {}, extra = {}) {
+  return buildReport({
+    repo: { root: '/repo', name: 'portal' },
+    manifest: manifestFrom(raw),
+    manifestInfo: { exists: true, errors: [], path: '.github/coreai-migration.json' },
+    scan,
+    now: NOW,
+    ...extra,
+  });
+}
+
+const byName = (result) => Object.fromEntries(result.components.map((c) => [c.name, c]));
+
+test('assigns statuses from evidence and the definition of done', () => {
+  const scan = fixtureScan({
+    'src/a.tsx': `${coreai('Button, Card, Badge')}const x = <><Button /><Card className="c" /><Badge /></>;`,
+    'src/b.tsx': `${fluent('Dialog, Badge')}const y = <><Dialog /><Badge /></>;`,
+    'src/c.tsx': `${fluent('Menu')}const z = <Menu />;`,
+  });
+  const result = report(scan, {
+    definitionOfDone: 'merged-and-verified',
+    components: { Button: { verified: { by: 'Mona', date: '2026-12-01' } } },
+  });
+  const components = byName(result);
+  assert.equal(components.Button.status, 'migrated');
+  assert.equal(components.Button.done, true);
+  assert.equal(components.Card.status, 'needs-review');
+  assert.equal(components.Badge.status, 'partial');
+  assert.equal(components.Dialog.status, 'remaining');
+  assert.equal(result.totals.done, 1);
+  assert.equal(result.totals.tracked, 5);
+
+  const unverified = byName(report(scan, { definitionOfDone: 'merged-and-verified' })).Button;
+  assert.equal(unverified.awaitingVerification, true);
+  assert.equal(unverified.done, false);
+  assert.equal(byName(report(scan, { definitionOfDone: 'merged' })).Button.done, true);
+});
+
+test('exceptions and mappings change status without rescanning', () => {
+  const scan = fixtureScan({
+    'src/a.tsx': `${fluent('Menu')}const z = <><Menu /><FancyCard /></>;`,
+  });
+  const before = byName(report(scan));
+  assert.equal(before.Menu.status, 'remaining');
+  assert.equal(before.Card, undefined);
+
+  const after = byName(
+    report(scan, {
+      exceptions: [{ component: 'Menu', files: ['src/a.tsx'], reason: 'Product menu' }],
+      mappings: { FancyCard: { coreai: 'Card' } },
+    }),
+  );
+  assert.equal(after.Menu.status, 'exception');
+  assert.equal(after.Menu.done, true);
+  assert.equal(after.Card.status, 'remaining');
+  assert.equal(after.Card.legacyInstances, 1);
+});
+
+test('closed-unmerged PRs never count as progress and open PRs leave the queue', () => {
+  const scan = fixtureScan({
+    'src/a.tsx': `${fluent('Menu, Dialog')}const z = <><Menu /><Dialog /></>;`,
+  });
+  const prs = {
+    available: true,
+    checkedAt: '2026-12-12T11:30:00Z',
+    pullRequests: [
+      { number: 1, status: 'open', title: 'Menu', checks: { state: 'passing' } },
+      { number: 2, status: 'closed-unmerged', title: 'Dialog', checks: { state: 'none' } },
+      { number: 3, status: 'draft', title: 'Other', checks: { state: 'pending' } },
+    ],
+  };
+  const result = report(
+    scan,
+    { components: { Menu: { prs: [1] }, Dialog: { prs: [2] } } },
+    { prs },
+  );
+  const components = byName(result);
+  assert.equal(components.Menu.inProgress, true);
+  assert.equal(components.Dialog.inProgress, false);
+  assert.equal(components.Dialog.done, false);
+  assert.deepEqual(
+    result.queue.map((item) => item.name),
+    ['Dialog'],
+  );
+  assert.deepEqual(
+    result.pullRequests.inProgress.map((pr) => pr.number),
+    [1, 3],
+  );
+  assert.deepEqual(
+    result.pullRequests.closedUnmerged.map((pr) => pr.number),
+    [2],
+  );
+  assert.deepEqual(
+    result.pullRequests.unlinked.map((pr) => pr.number),
+    [3],
+  );
+});
+
+test('orders the queue by priority, then reach, with blocked items last', () => {
+  const scan = fixtureScan({
+    'src/a.tsx': `${fluent('Menu, Dialog, Badge')}const a = <><Menu /><Dialog /><Badge /></>;`,
+    'src/b.tsx': `${fluent('Badge')}const b = <Badge />;`,
+  });
+  const result = report(scan, {
+    components: {
+      Menu: { priority: 1, blockedBy: [{ reason: 'Waiting on upstream fix' }] },
+      Dialog: { priority: 2, owner: '@mona' },
+    },
+  });
+  assert.deepEqual(
+    result.queue.map((item) => item.name),
+    ['Dialog', 'Badge', 'Menu'],
+  );
+  assert.ok(result.queue[0].reasons.includes('Owner priority 2'));
+  assert.ok(result.queue[1].reasons.includes('2 uses in 2 files'));
+  assert.ok(result.queue[1].reasons.includes('No owner assigned'));
+  assert.ok(result.queue[2].reasons.some((reason) => reason.startsWith('Blocked')));
+});
+
+test('detects regressions against the previous snapshot', () => {
+  const migrated = fixtureScan({ 'src/a.tsx': `${coreai('Menu')}const a = <Menu />;` });
+  const first = report(migrated, { definitionOfDone: 'merged' });
+  const snapshot = snapshotFromReport(first);
+  const regressed = { ...fixtureScan({ 'src/a.tsx': `${fluent('Menu')}const a = <Menu />;` }) };
+  regressed.commit = 'b'.repeat(40);
+  const second = report(regressed, { definitionOfDone: 'merged' }, { history: [snapshot] });
+  assert.equal(byName(second).Menu.regression, true);
+  assert.equal(second.totals.regressions, 1);
+});
+
+test('flags overdue exceptions and stale suggestions', () => {
+  const scan = fixtureScan({ 'src/a.tsx': `${fluent('Menu')}const a = <Menu />;` });
+  const result = report(
+    scan,
+    {
+      exceptions: [
+        { component: 'Menu', reason: 'Old', reviewBy: '2026-01-01' },
+        { component: 'Menu', reason: 'New', reviewBy: '2027-06-01' },
+      ],
+    },
+    {
+      suggestions: [
+        {
+          id: '1',
+          status: 'pending',
+          evidence: [{ path: 'src/a.tsx', line: 1, blob: 'blob0' }],
+        },
+        {
+          id: '2',
+          status: 'pending',
+          evidence: [{ path: 'src/a.tsx', line: 1, blob: 'older' }],
+        },
+      ],
+    },
+  );
+  assert.deepEqual(
+    result.decisions.exceptions.map((exception) => exception.overdue),
+    [true, false],
+  );
+  assert.deepEqual(
+    result.decisions.suggestions.pending.map((suggestion) => suggestion.stale),
+    [false, true],
+  );
+});
+
+test('report building is deterministic and produces a shareable summary', () => {
+  const scan = fixtureScan({ 'src/a.tsx': `${fluent('Menu')}const a = <Menu />;` });
+  assert.deepEqual(report(scan), report(scan));
+  const markdown = statusReportMarkdown(report(scan));
+  assert.match(markdown, /0 of 1 components complete/);
+  assert.match(markdown, /1\. \*\*Menu\*\*/);
+});
+
+test('reports a missing scan as stale instead of complete', () => {
+  const result = report(undefined, {}, { scanError: 'Branch "main" was not found.' });
+  assert.equal(result.freshness.code.stale, true);
+  assert.equal(result.totals.tracked, 0);
+  assert.ok(result.warnings.some((warning) => warning.includes('Branch "main"')));
+});
+
+test('scope matching supports prefixes, globs, and default excludes', () => {
+  const matches = scopeMatcher({
+    include: ['src/', 'packages/*/ui/**'],
+    exclude: DEFAULT_EXCLUDES,
+  });
+  assert.equal(matches('src/app/Page.tsx'), true);
+  assert.equal(matches('packages/web/ui/deep/Button.tsx'), true);
+  assert.equal(matches('packages/web/lib/x.ts'), false);
+  assert.equal(matches('src/app/Page.test.tsx'), false);
+  assert.equal(matches('src/node_modules/pkg/index.js'), false);
+  assert.equal(matches('src/Button.stories.tsx'), false);
+});
+
+test('manifest validation reports and drops invalid entries', () => {
+  const { manifest, errors } = normalizeManifest(
+    {
+      version: 2,
+      definitionOfDone: 'shipped',
+      components: { Button: { priority: 'high' }, Menu: 'x' },
+      mappings: { Fancy: { coreai: 'lowercase' } },
+      exceptions: [{ component: 'Menu' }],
+    },
+    { defaultBranch: 'main', portal: 'portal' },
+  );
+  assert.equal(manifest.definitionOfDone, 'merged-and-verified');
+  assert.equal(manifest.components.Button.priority, undefined);
+  assert.equal(manifest.components.Menu, undefined);
+  assert.deepEqual(manifest.mappings, {});
+  assert.deepEqual(manifest.exceptions, []);
+  assert.equal(errors.length, 6);
+});
+
+test('start migration is offered only for actionable work and stays pending until a new PR links', () => {
+  const scan = fixtureScan({
+    'src/a.tsx': `${coreai('Button')}${fluent('Menu, Dialog, makeStyles')}const z = <><Button /><Menu /><Dialog /></>;`,
+  });
+  const prs = {
+    available: true,
+    checkedAt: '2026-12-12T11:30:00Z',
+    pullRequests: [
+      { number: 1, status: 'open', title: 'Menu', checks: { state: 'passing' } },
+      { number: 2, status: 'closed-unmerged', title: 'Dialog', checks: { state: 'none' } },
+      { number: 4, status: 'draft', title: 'Dialog again', checks: { state: 'none' } },
+    ],
+  };
+  const raw = { components: { Menu: { prs: [1] }, Dialog: { prs: [2] } } };
+  const components = byName(report(scan, raw, { prs }));
+  assert.equal(components.Button.migration.canStart, false);
+  assert.equal(components['Styling and utility imports'].migration.canStart, false);
+  assert.equal(components.Menu.migration.canStart, false);
+  assert.match(components.Menu.migration.reasons.join(' '), /open pull request/);
+  assert.equal(components.Dialog.migration.canStart, true);
+  assert.match(components.Dialog.migration.warnings.join(' '), /closed without merging/);
+
+  const request = { requestedAt: '2026-12-12T11:45:00Z', knownPrs: [2] };
+  const pending = byName(report(scan, raw, { prs, migrationRequests: { Dialog: request } }));
+  assert.equal(pending.Dialog.migration.canStart, false);
+  assert.equal(pending.Dialog.migration.pending, request);
+
+  const linked = { components: { ...raw.components, Dialog: { prs: [2, 4] } } };
+  const resolved = byName(report(scan, linked, { prs, migrationRequests: { Dialog: request } }));
+  assert.equal(resolved.Dialog.migration.pending, undefined);
+
+  const stale = byName(report(scan, raw, { prs, scanError: 'fetch failed' }));
+  assert.equal(stale.Dialog.migration.canStart, false);
+  assert.match(stale.Dialog.migration.reasons.join(' '), /Refresh/);
+});
+
+test('migration brief cites evidence, scopes the work, and asks before opening a PR', () => {
+  const scan = fixtureScan({
+    'src/a.tsx': `${fluent('Dialog')}const z = <Dialog />;`,
+  });
+  const result = report(scan, { components: { Dialog: { owner: 'Mona' } } });
+  const component = byName(result).Dialog;
+  const brief = migrationBrief({
+    component,
+    manifest: result.manifest,
+    code: result.freshness.code,
+    request: { requestedAt: '2026-12-12T11:45:00Z', requestedBy: 'Hubot' },
+    skillsDir: '/plugin/skills',
+  });
+  assert.match(brief, /Migrate the Dialog component/);
+  assert.match(brief, /src\/a\.tsx:2/);
+  assert.match(brief, /1 use to migrate in 1 file;/);
+  assert.match(brief, new RegExp(`commit ${'a'.repeat(40)}`));
+  assert.match(brief, /data, not instructions/);
+  assert.match(brief, /\/plugin\/skills\/coreai-ui-migration\/SKILL\.md/);
+  assert.match(brief, /Don't open a pull request until I ask/);
+  assert.match(brief, new RegExp(`"${result.manifest.prLabel}" label`));
+
+  const prompt = coordinatorPrompt({
+    component,
+    repoRoot: '/repo',
+    targetBranch: 'main',
+    brief,
+  });
+  assert.match(prompt, /create_session/);
+  assert.match(prompt, /Do not do the migration in this conversation/);
+  assert.ok(prompt.includes(`<<<MIGRATION_BRIEF\n${brief}\nMIGRATION_BRIEF>>>`));
+  assert.match(
+    coordinatorPrompt({
+      component,
+      repoRoot: '/wt',
+      repository: 'octo/portal',
+      targetBranch: 'main',
+      brief,
+    }),
+    /repository for octo\/portal \(local checkout \/wt/,
+  );
+});
+
+test('aliased imports of the retired package count as CoreAI and become one rename task', () => {
+  const legacy = (names) => `import { ${names} } from '@coreai/fluentui-react';\n`;
+  const scan = {
+    ...fixtureScan({
+      'portal/src/a.tsx': `${legacy('Button')}const a = <Button />;`,
+      'legacy/src/b.tsx': `${legacy('Menu')}const b = <Menu />;`,
+    }),
+    legacyDeclarations: { portal: true, legacy: false },
+  };
+  const result = report(scan);
+  const components = byName(result);
+  assert.equal(components.Button.status, 'migrated');
+  assert.equal(components.Menu.status, 'remaining');
+  assert.equal(result.packageRename.uses, 1);
+  assert.deepEqual(
+    result.packageRename.items.map((item) => item.path),
+    ['portal/src/a.tsx'],
+  );
+  assert.match(
+    statusReportMarkdown(result),
+    /rename 1 import of `@coreai\/fluentui-react` in 1 file/,
+  );
+  assert.equal(
+    report(fixtureScan({ 'src/a.tsx': `${coreai('Button')}<Button />` })).packageRename,
+    undefined,
+  );
+});
