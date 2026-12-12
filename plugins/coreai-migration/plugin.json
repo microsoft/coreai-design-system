@@ -1,0 +1,20 @@
+{
+  "name": "coreai-migration",
+  "description": "Track CoreAI design-system migration in a portal repository: a dashboard of migrated components, prioritized next work, blockers, decisions, and unmerged PRs, plus migration-only skills.",
+  "version": "0.1.0",
+  "author": {
+    "name": "CoreAI Design System",
+    "url": "https://github.com/microsoft/coreai-design-system"
+  },
+  "repository": "https://github.com/microsoft/coreai-design-system",
+  "license": "MIT",
+  "keywords": ["coreai", "design-system", "migration", "fluent-ui", "copilot-canvas"],
+  "extensions": "./extensions",
+  "skills": [
+    "./skills/coreai-ui-migration/",
+    "./skills/coreai-migration-dashboard/",
+    "./skills/coreai-migration-pr/",
+    "./skills/coreai-migration-verify/",
+    "./skills/coreai-migration-upgrade/"
+  ]
+}

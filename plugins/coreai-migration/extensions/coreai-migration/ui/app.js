@@ -1,0 +1,2539 @@
+// Copyright (c) Microsoft Corporation.
+// Licensed under the MIT license.
+
+// Octicon paths from GitHub's Octicons (MIT licensed).
+const ICONS = {
+  sync: 'M1.705 8.005a.75.75 0 0 1 .834.656 5.5 5.5 0 0 0 9.592 2.97l-1.204-1.204a.25.25 0 0 1 .177-.427h3.646a.25.25 0 0 1 .25.25v3.646a.25.25 0 0 1-.427.177l-1.38-1.38A7.002 7.002 0 0 1 1.05 8.84a.75.75 0 0 1 .656-.834ZM8 2.5a5.487 5.487 0 0 0-4.131 1.869l1.204 1.204A.25.25 0 0 1 4.896 6H1.25A.25.25 0 0 1 1 5.75V2.104a.25.25 0 0 1 .427-.177l1.38 1.38A7.002 7.002 0 0 1 14.95 7.16a.75.75 0 0 1-1.49.178A5.5 5.5 0 0 0 8 2.5Z',
+  copy: 'M0 6.75C0 5.784.784 5 1.75 5h1.5a.75.75 0 0 1 0 1.5h-1.5a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-1.5a.75.75 0 0 1 1.5 0v1.5A1.75 1.75 0 0 1 9.25 16h-7.5A1.75 1.75 0 0 1 0 14.25ZM5 1.75C5 .784 5.784 0 6.75 0h7.5C15.216 0 16 .784 16 1.75v7.5A1.75 1.75 0 0 1 14.25 11h-7.5A1.75 1.75 0 0 1 5 9.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h7.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z',
+  check:
+    'M13.78 4.22a.75.75 0 0 1 0 1.06l-7.25 7.25a.75.75 0 0 1-1.06 0L2.22 9.28a.751.751 0 0 1 .018-1.042.751.751 0 0 1 1.042-.018L6 10.94l6.72-6.72a.75.75 0 0 1 1.06 0Z',
+  x: 'M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z',
+  dot: 'M8 4a4 4 0 1 1 0 8 4 4 0 0 1 0-8Z',
+  alert:
+    'M6.457 1.047c.659-1.234 2.427-1.234 3.086 0l6.082 11.378A1.75 1.75 0 0 1 14.082 15H1.918a1.75 1.75 0 0 1-1.543-2.575Zm1.763.707a.25.25 0 0 0-.44 0L1.698 13.132a.25.25 0 0 0 .22.368h12.164a.25.25 0 0 0 .22-.368Zm.53 3.996v2.5a.75.75 0 0 1-1.5 0v-2.5a.75.75 0 0 1 1.5 0ZM9 11a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z',
+  blocked:
+    'M4.467.22a.749.749 0 0 1 .53-.22h6.006c.199 0 .389.079.53.22l4.247 4.247c.141.14.22.331.22.53v6.006a.749.749 0 0 1-.22.53l-4.247 4.247a.749.749 0 0 1-.53.22H4.997a.749.749 0 0 1-.53-.22L.22 11.533a.749.749 0 0 1-.22-.53V4.997c0-.199.079-.389.22-.53Zm.84 1.28L1.5 5.308v5.384L5.308 14.5h5.384l3.808-3.808V5.308L10.692 1.5ZM4 7.75A.75.75 0 0 1 4.75 7h6.5a.75.75 0 0 1 0 1.5h-6.5A.75.75 0 0 1 4 7.75Z',
+  pr: 'M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z',
+  draft:
+    'M3.25 1A2.25 2.25 0 0 1 4 5.372v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.251 2.251 0 0 1 3.25 1Zm9.5 14a2.25 2.25 0 1 1 0-4.5 2.25 2.25 0 0 1 0 4.5ZM2.5 3.25a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0ZM3.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm9.5 0a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM14 7.5a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Zm0-4.25a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Z',
+  branch:
+    'M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z',
+  merged:
+    'M5.45 5.154A4.25 4.25 0 0 0 9.25 7.5h1.378a2.251 2.251 0 1 1 0 1.5H9.25A5.734 5.734 0 0 1 5 7.123v3.505a2.25 2.25 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.95-.218ZM4.25 13.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm8.5-4.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5ZM5 3.25a.75.75 0 1 0 0 .005V3.25Z',
+  closed:
+    'M3.25 1A2.25 2.25 0 0 1 4 5.372v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.251 2.251 0 0 1 3.25 1Zm9.5 5.5a.75.75 0 0 1 .75.75v3.378a2.251 2.251 0 1 1-1.5 0V7.25a.75.75 0 0 1 .75-.75Zm-2.03-5.273a.75.75 0 0 1 1.06 0l.97.97.97-.97a.748.748 0 0 1 1.265.332.75.75 0 0 1-.205.729l-.97.97.97.97a.751.751 0 0 1-.018 1.042.751.751 0 0 1-1.042.018l-.97-.97-.97.97a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l.97-.97-.97-.97a.75.75 0 0 1 0-1.06ZM2.5 3.25a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0ZM3.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm9.5 0a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z',
+};
+
+const STATUS_STYLE = {
+  migrated: 'Label--success',
+  exception: 'Label--accent',
+  partial: 'Label--attention',
+  remaining: '',
+  'needs-review': 'Label--attention',
+  'not-found': '',
+};
+const PR_STATE = {
+  open: ['State--open', 'pr', 'Open'],
+  draft: ['State--draft', 'draft', 'Draft'],
+  merged: ['State--merged', 'merged', 'Merged'],
+  'closed-unmerged': ['State--closed', 'closed', 'Closed'],
+  unknown: ['State--draft', 'pr', 'Unknown'],
+};
+const CHECK_TEXT = {
+  failing: 'Checks failing',
+  pending: 'Checks pending',
+  passing: 'Checks passing',
+  none: 'No checks',
+};
+const isActive = (c) => c.inProgress || Boolean(c.migration?.pending);
+const FILTERS = [
+  ['all', 'All statuses', () => true],
+  ['not-started', 'Not started', (c) => c.status === 'remaining' && !isActive(c)],
+  ['partial', 'Partially migrated', (c) => c.status === 'partial' && !isActive(c)],
+  ['needs-review', 'Needs review', (c) => c.status === 'needs-review'],
+  ['requested', 'Migration requested', (c) => Boolean(c.migration?.pending) && !c.inProgress],
+  ['in-progress', 'In progress (open PR)', (c) => c.inProgress],
+  ['awaiting-verification', 'Awaiting verification', (c) => c.awaitingVerification],
+  ['blocked', 'Blocked', (c) => c.blocked],
+  ['regressed', 'Regressed', (c) => c.regression],
+  ['exceptions', 'Approved exceptions', (c) => c.status === 'exception'],
+  ['complete', 'Complete', (c) => c.done],
+  ['not-found', 'Not found in code', (c) => c.status === 'not-found'],
+];
+const TABS = [
+  ['overview', 'Overview'],
+  ['components', 'Components'],
+  ['patterns', 'Patterns'],
+  ['next', 'Next up'],
+  ['prs', 'Pull requests'],
+  ['decisions', 'Decisions'],
+];
+const PATTERN_STATUS_STYLE = {
+  'needs-alignment': 'Label--danger',
+  review: 'Label--attention',
+  aligned: 'Label--success',
+  'not-found': '',
+  'not-checked': '',
+};
+const PATTERN_LOCATION = {
+  mismatch: ['Label--danger', 'Align'],
+  review: ['Label--attention', 'Review'],
+  match: ['Label--success', 'Matches'],
+};
+
+const token = document.querySelector('meta[name="dashboard-token"]').content;
+const app = document.getElementById('app');
+const announcer = document.getElementById('announcer');
+const dialog = document.getElementById('dialog');
+const params = new URLSearchParams(location.search);
+const requestedComponent = params.get('component')?.trim() ?? '';
+const requestedPattern = params.get('pattern')?.trim() ?? '';
+const patternKey = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
+const ui = {
+  tab: requestedPattern ? 'patterns' : requestedComponent ? 'components' : 'overview',
+  filter: 'all',
+  query: requestedComponent,
+  focusComponent: requestedComponent,
+  focusPending: Boolean(requestedComponent),
+  focusPattern: requestedPattern,
+  focusPatternPending: Boolean(requestedPattern),
+  refreshing: false,
+  error: null,
+};
+let report = null;
+
+function h(tag, attrs = {}, ...children) {
+  const element = document.createElement(tag);
+  for (const [key, value] of Object.entries(attrs ?? {})) {
+    if (value === undefined || value === null || value === false) continue;
+    if (key === 'class') element.className = value;
+    else if (key.startsWith('on')) element.addEventListener(key.slice(2), value);
+    else element.setAttribute(key, value === true ? '' : value);
+  }
+  for (const child of children.flat(Infinity)) {
+    if (child === undefined || child === null || child === false) continue;
+    element.append(child instanceof Node ? child : String(child));
+  }
+  return element;
+}
+
+function icon(name, size = 16) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'octicon');
+  svg.setAttribute('width', size);
+  svg.setAttribute('height', size);
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  path.setAttribute('d', ICONS[name]);
+  svg.append(path);
+  return svg;
+}
+
+function announce(message) {
+  announcer.textContent = '';
+  setTimeout(() => (announcer.textContent = message), 50);
+}
+
+function plural(count, word) {
+  return `${count} ${word}${count === 1 ? '' : 's'}`;
+}
+
+function relativeTime(iso) {
+  if (!iso) return 'never';
+  const seconds = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
+  if (seconds < 60) return 'just now';
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${plural(minutes, 'minute')} ago`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 48) return `${plural(hours, 'hour')} ago`;
+  return new Date(iso).toLocaleDateString();
+}
+
+function timeEl(iso) {
+  return iso
+    ? h('time', { datetime: iso, title: new Date(iso).toLocaleString() }, relativeTime(iso))
+    : 'never';
+}
+
+async function api(path, { method = 'GET', body } = {}) {
+  const response = await fetch(path, {
+    method,
+    headers: {
+      'X-Dashboard-Token': token,
+      ...(body ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const type = response.headers.get('Content-Type') ?? '';
+  const payload = type.includes('json') ? await response.json() : await response.text();
+  if (!response.ok) throw new Error(payload.error ?? 'Request failed.');
+  return payload;
+}
+
+async function load() {
+  try {
+    report = await api('/api/state');
+    ui.error = null;
+  } catch (error) {
+    ui.error = error.message;
+  }
+  render();
+}
+
+async function refresh() {
+  if (ui.refreshing) return;
+  ui.refreshing = true;
+  render();
+  announce('Refreshing migration status.');
+  try {
+    report = await api('/api/refresh', { method: 'POST' });
+    ui.error = null;
+    announce('Migration status refreshed.');
+  } catch (error) {
+    ui.error = error.message;
+    announce(`Refresh failed: ${error.message}`);
+  } finally {
+    ui.refreshing = false;
+    render();
+  }
+}
+
+function openDialog(title, body, actions) {
+  dialog.replaceChildren(
+    h(
+      'div',
+      { class: 'Overlay-header' },
+      h('h2', { class: 'Overlay-title', id: 'dialog-title' }, title),
+    ),
+    h('div', { class: 'Overlay-body' }, body),
+    h('div', { class: 'Overlay-footer' }, actions),
+  );
+  dialog.showModal();
+}
+
+function closeDialog() {
+  dialog.close();
+}
+
+async function copyReport() {
+  let markdown;
+  try {
+    markdown = await api('/api/report.md');
+  } catch (error) {
+    announce(`Could not build the report: ${error.message}`);
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(markdown);
+    announce('Status report copied.');
+    return;
+  } catch {
+    // Clipboard access can be blocked in embedded frames; show the text instead.
+  }
+  const textarea = h(
+    'textarea',
+    { readonly: true, 'aria-label': 'Status report Markdown' },
+    markdown,
+  );
+  openDialog(
+    'Status report',
+    [
+      h('p', { class: 'color-fg-muted' }, 'Copy this Markdown to share the current status.'),
+      textarea,
+    ],
+    [h('button', { class: 'btn', type: 'button', onclick: closeDialog }, 'Close')],
+  );
+  textarea.select();
+}
+
+function requestSuggestions(kind) {
+  const title = kind === 'mapping' ? 'Suggest component mappings' : 'Triage style overrides';
+  const description =
+    kind === 'mapping'
+      ? 'Copilot reviews custom components that might have a CoreAI equivalent and cites the code it used.'
+      : 'Copilot reviews custom styles on CoreAI components and classifies whether each is removable or intentional.';
+  openDialog(
+    title,
+    [
+      h('p', {}, description),
+      h(
+        'p',
+        { class: 'color-fg-muted' },
+        'This uses AI and reviews up to 40 items. Suggestions only change the migration manifest after you approve them.',
+      ),
+    ],
+    [
+      h('button', { class: 'btn', type: 'button', onclick: closeDialog }, 'Cancel'),
+      h(
+        'button',
+        {
+          class: 'btn btn-primary',
+          type: 'button',
+          onclick: async () => {
+            closeDialog();
+            try {
+              const result = await api('/api/ai', { method: 'POST', body: { kind } });
+              announce(result.message);
+              ui.notice = result.message;
+            } catch (error) {
+              ui.error = error.message;
+            }
+            render();
+          },
+        },
+        'Ask Copilot',
+      ),
+    ],
+  );
+}
+
+async function decide(id, action) {
+  try {
+    report = await api('/api/suggestions/decide', { method: 'POST', body: { id, action } });
+    announce(
+      action === 'approve'
+        ? 'Suggestion approved and saved to the manifest.'
+        : 'Suggestion rejected.',
+    );
+  } catch (error) {
+    ui.error = error.message;
+  }
+  render();
+}
+
+async function createManifest() {
+  try {
+    report = await api('/api/manifest', { method: 'POST' });
+    announce('Migration manifest created.');
+    await refresh();
+  } catch (error) {
+    ui.error = error.message;
+    render();
+  }
+}
+
+function confirmMigration(name) {
+  const component = report.components.find((item) => item.name === name);
+  if (!component) return;
+  const { warnings } = component.migration;
+  const code = report.freshness.code;
+  const migrationLocations = component.locations.filter((location) => location.state === 'legacy');
+  const unlistedLocations = Math.max(0, component.legacyInstances - migrationLocations.length);
+  const facts = [
+    ...(component.parts?.length
+      ? [['Includes', component.parts.map((part) => part.name).join(', ')]]
+      : []),
+    ['Uses to migrate', `${component.legacyInstances} in ${plural(component.legacyFiles, 'file')}`],
+    ['Style overrides to review', String(component.flags.length)],
+    ['Owner', component.owner ?? 'None assigned'],
+    ['Evidence', `Commit ${code.shortCommit} on ${code.ref}`],
+  ];
+  openDialog(
+    `Start migrating ${name}`,
+    [
+      h(
+        'p',
+        {},
+        `Copilot creates a separate worktree session and branch, then migrates ${name} with the coreai-ui-migration skill.`,
+      ),
+      h(
+        'dl',
+        { class: 'Facts' },
+        facts.map(([term, value]) => [h('dt', {}, term), h('dd', {}, value)]),
+        component.workItem
+          ? [
+              h('dt', {}, 'Work item'),
+              h(
+                'dd',
+                {},
+                h('a', { href: component.workItem, target: '_blank', rel: 'noreferrer' }, 'Open'),
+              ),
+            ]
+          : null,
+      ),
+      migrationLocations.length
+        ? h(
+            'details',
+            { open: true },
+            h(
+              'summary',
+              { class: 'f6 color-fg-muted' },
+              `Show ${plural(migrationLocations.length, 'scanned location')} to migrate`,
+            ),
+            h(
+              'ul',
+              { class: 'Details-list' },
+              migrationLocations.map((location) =>
+                h(
+                  'li',
+                  {},
+                  h('code', {}, `${location.path}:${location.line}`),
+                  h('span', { class: 'color-fg-muted' }, location.label),
+                ),
+              ),
+              unlistedLocations
+                ? h(
+                    'li',
+                    { class: 'color-fg-muted' },
+                    `${unlistedLocations} additional uses are not listed because the scan caps displayed locations.`,
+                  )
+                : null,
+            ),
+          )
+        : null,
+      component.flags.length
+        ? h(
+            'details',
+            {},
+            h(
+              'summary',
+              { class: 'f6 color-fg-muted' },
+              `Show ${plural(component.flags.length, 'style override')} to review`,
+            ),
+            h(
+              'ul',
+              { class: 'Details-list' },
+              component.flags.map((flag) =>
+                h(
+                  'li',
+                  {},
+                  h('code', {}, `${flag.path}:${flag.line}`),
+                  flag.label,
+                  flag.note ? h('span', { class: 'color-fg-muted' }, flag.note) : null,
+                ),
+              ),
+            ),
+          )
+        : null,
+      h(
+        'p',
+        { class: 'color-fg-muted' },
+        'This is a static inventory of scanned imports and JSX uses, not a prediction of runtime or behavior impact. The migration session rechecks the current code.',
+      ),
+      warnings.length
+        ? h(
+            'div',
+            { class: 'Flash Flash--warn', role: 'status' },
+            icon('alert'),
+            h(
+              'div',
+              { class: 'Flash-body' },
+              h('strong', {}, 'Check before starting'),
+              h(
+                'ul',
+                {},
+                warnings.map((warning) => h('li', {}, warning)),
+              ),
+            ),
+          )
+        : null,
+      h(
+        'p',
+        { class: 'color-fg-muted' },
+        'The session asks before changing behavior and won’t open a pull request until you ask. This component shows “Migration requested” until a pull request is linked.',
+      ),
+    ],
+    [
+      h('button', { class: 'btn', type: 'button', onclick: closeDialog }, 'Cancel'),
+      h(
+        'button',
+        {
+          class: 'btn btn-primary',
+          type: 'button',
+          onclick: async (event) => {
+            event.currentTarget.disabled = true;
+            try {
+              const result = await api('/api/migrations/start', {
+                method: 'POST',
+                body: { component: name },
+              });
+              report = result.report;
+              ui.notice = result.message;
+              ui.error = null;
+              announce(result.message);
+            } catch (error) {
+              ui.error = error.message;
+              announce(error.message);
+            }
+            closeDialog();
+            render();
+          },
+        },
+        'Start migration',
+      ),
+    ],
+  );
+}
+
+async function cancelMigration(name) {
+  try {
+    report = await api('/api/migrations/cancel', { method: 'POST', body: { component: name } });
+    announce(`Cleared the migration request for ${name}.`);
+  } catch (error) {
+    ui.error = error.message;
+  }
+  render();
+}
+
+function migrationControl(component) {
+  const migration = component.migration;
+  if (!migration) return null;
+  if (migration.pending) {
+    return h(
+      'div',
+      { class: 'MigrationRequest' },
+      h(
+        'span',
+        { class: 'Label Label--accent' },
+        'Migration requested ',
+        timeEl(migration.pending.requestedAt),
+      ),
+      h(
+        'button',
+        {
+          class: 'btn btn-sm btn-invisible',
+          type: 'button',
+          'aria-label': `Clear the migration request for ${component.name}`,
+          title: 'Clear this request if the session was abandoned',
+          onclick: () => cancelMigration(component.name),
+        },
+        'Clear',
+      ),
+    );
+  }
+  if (!migration.canStart) return null;
+  return h(
+    'button',
+    {
+      class: 'btn btn-sm',
+      type: 'button',
+      'aria-label': `Start migrating ${component.name}`,
+      onclick: () => confirmMigration(component.name),
+    },
+    'Start migration',
+  );
+}
+
+function branchUrl(pr) {
+  if (!pr.branch || !pr.url) return undefined;
+  const branch = pr.branch.split('/').map(encodeURIComponent).join('/');
+  return pr.url.replace(/\/pull\/\d+$/, `/tree/${branch}`);
+}
+
+function prLink(pr) {
+  return h(
+    'li',
+    { class: 'PrLink' },
+    prState(pr),
+    pr.url
+      ? h('a', { href: pr.url, target: '_blank', rel: 'noreferrer' }, `#${pr.number}`)
+      : h('span', {}, `#${pr.number}`),
+    pr.title ? h('span', { class: 'PrLink-title' }, pr.title) : null,
+    pr.branch
+      ? h(
+          'a',
+          {
+            class: 'PrLink-branch',
+            href: branchUrl(pr),
+            target: '_blank',
+            rel: 'noreferrer',
+            title: `Open branch ${pr.branch}`,
+          },
+          icon('branch', 12),
+          h('code', {}, pr.branch),
+        )
+      : null,
+    pr.checks && pr.checks.state !== 'none'
+      ? h('span', { class: 'color-fg-muted f6' }, CHECK_TEXT[pr.checks.state])
+      : null,
+    pr.url
+      ? h(
+          'a',
+          { class: 'f6', href: `${pr.url}/files`, target: '_blank', rel: 'noreferrer' },
+          'Review changes',
+        )
+      : null,
+  );
+}
+
+async function saveVerification(name, decision, note) {
+  try {
+    report = await api('/api/components/verify', {
+      method: 'POST',
+      body: { component: name, decision, note },
+    });
+    const message =
+      decision === 'verify'
+        ? `${name} is verified and complete. Commit .github/coreai-migration.json to share it.`
+        : `Removed the verification for ${name}.`;
+    ui.notice = message;
+    ui.error = null;
+    announce(message);
+  } catch (error) {
+    ui.error = error.message;
+    announce(error.message);
+  }
+  render();
+}
+
+function confirmVerification(name) {
+  const component = report.components.find((item) => item.name === name);
+  if (!component) return;
+  const code = report.freshness.code;
+  const coreaiLocations = component.locations.filter((location) => location.state === 'coreai');
+  const note = h('input', {
+    class: 'FormControl-input ReviewNote',
+    type: 'text',
+    id: 'verify-note',
+    placeholder: 'Optional, for example “Checked light and dark themes on Settings”',
+  });
+  openDialog(
+    `Review and verify ${name}`,
+    [
+      h(
+        'p',
+        {},
+        `${name} is fully migrated on ${code.ref}. Check it in the running product, then verify it to mark it complete.`,
+      ),
+      h(
+        'dl',
+        { class: 'Facts' },
+        h('dt', {}, 'CoreAI uses'),
+        h('dd', {}, `${component.coreaiInstances} in ${plural(component.files, 'file')}`),
+        component.parts?.length
+          ? [
+              h('dt', {}, 'Includes'),
+              h('dd', {}, component.parts.map((part) => part.name).join(', ')),
+            ]
+          : null,
+        h('dt', {}, 'Evidence'),
+        h('dd', {}, `Commit ${code.shortCommit} on ${code.ref}`),
+      ),
+      h('h3', { class: 'f6' }, 'Changes'),
+      component.prs.length
+        ? h('ul', { class: 'PrLinks' }, component.prs.map(prLink))
+        : h(
+            'p',
+            { class: 'color-fg-muted f6' },
+            'No pull request is linked, so review the locations below on the target branch.',
+          ),
+      coreaiLocations.length
+        ? h(
+            'details',
+            {},
+            h(
+              'summary',
+              { class: 'f6 color-fg-muted' },
+              `Show ${plural(coreaiLocations.length, 'location')} to check`,
+            ),
+            h(
+              'ul',
+              { class: 'Details-list' },
+              coreaiLocations.map((location) =>
+                h(
+                  'li',
+                  {},
+                  h('code', {}, `${location.path}:${location.line}`),
+                  h('span', { class: 'color-fg-muted' }, location.label),
+                ),
+              ),
+            ),
+          )
+        : null,
+      h('h3', { class: 'f6' }, 'Check'),
+      h(
+        'ul',
+        { class: 'Checklist f6' },
+        [
+          'Matches the CoreAI documentation, with no leftover custom colors, spacing, or type',
+          'Light and dark themes, including hover, pressed, selected, disabled, and focus states',
+          'Keyboard access, visible focus, and accessible names are at least as good as before',
+          'Behavior still works, and narrow layouts, long text, and empty states hold up',
+        ].map((item) => h('li', {}, item)),
+      ),
+      h('label', { class: 'f6', for: 'verify-note' }, 'Note'),
+      note,
+      h(
+        'p',
+        { class: 'color-fg-muted' },
+        'Verifying saves your name, today’s date, and the reviewed commit to the manifest. Commit it to share it. You can undo it.',
+      ),
+    ],
+    [
+      h('button', { class: 'btn', type: 'button', onclick: closeDialog }, 'Cancel'),
+      h(
+        'button',
+        {
+          class: 'btn btn-primary',
+          type: 'button',
+          onclick: async (event) => {
+            event.currentTarget.disabled = true;
+            closeDialog();
+            await saveVerification(name, 'verify', note.value);
+          },
+        },
+        'Verify migration',
+      ),
+    ],
+  );
+}
+
+function verifyControl(component) {
+  if (component.awaitingVerification) {
+    return h(
+      'button',
+      {
+        class: 'btn btn-sm',
+        type: 'button',
+        'aria-label': `Review and verify ${component.name}`,
+        onclick: () => confirmVerification(component.name),
+      },
+      'Review and verify',
+    );
+  }
+  if (component.verified) {
+    return h(
+      'button',
+      {
+        class: 'btn btn-sm btn-invisible',
+        type: 'button',
+        'aria-label': `Undo the verification of ${component.name}`,
+        onclick: () => saveVerification(component.name, 'undo'),
+      },
+      'Undo verification',
+    );
+  }
+  return null;
+}
+
+function confirmUpgrade() {
+  const { upgrade, versions } = report;
+  if (!upgrade.canStart) return;
+  const targetVersion = upgrade.targetVersion;
+  openDialog(
+    `Upgrade CoreAI to ${targetVersion}`,
+    [
+      h(
+        'p',
+        {},
+        'Copilot starts a separate worktree session for this package upgrade. Confirming authorizes it to:',
+      ),
+      h(
+        'ul',
+        {},
+        h(
+          'li',
+          {},
+          'Find an existing upgrade issue and PR, or create one tracking issue if needed.',
+        ),
+        h(
+          'li',
+          {},
+          'Update only the CoreAI dependency declarations and lockfile using this portal’s package manager.',
+        ),
+        h(
+          'li',
+          {},
+          'Run the portal’s checks, then commit, push, and open a linked draft PR if they pass.',
+        ),
+      ),
+      h(
+        'dl',
+        { class: 'Facts' },
+        h('dt', {}, 'Installed'),
+        h('dd', {}, versions.installed.join(', ')),
+        h('dt', {}, 'Latest stable on npm'),
+        h('dd', {}, targetVersion),
+        h('dt', {}, 'Version checked'),
+        h('dd', {}, timeEl(upgrade.latest.checkedAt)),
+        h('dt', {}, 'Code scanned'),
+        h('dd', {}, `Commit ${report.freshness.code.shortCommit} on ${report.freshness.code.ref}`),
+      ),
+      upgrade.warnings.length
+        ? h(
+            'div',
+            { class: 'Flash Flash--warn' },
+            h(
+              'div',
+              { class: 'Flash-body' },
+              upgrade.warnings.map((warning) => h('p', {}, warning)),
+            ),
+          )
+        : null,
+      h(
+        'p',
+        { class: 'color-fg-muted' },
+        'No component migrations or import renames are included. Copilot stops for compatibility decisions and reports failed checks instead of opening the PR. It will not merge.',
+      ),
+    ],
+    [
+      h('button', { class: 'btn', type: 'button', onclick: closeDialog }, 'Cancel'),
+      h(
+        'button',
+        {
+          class: 'btn btn-primary',
+          type: 'button',
+          onclick: async (event) => {
+            const button = event.currentTarget;
+            button.disabled = true;
+            button.textContent = 'Requesting upgrade...';
+            button.setAttribute('aria-busy', 'true');
+            try {
+              const result = await api('/api/upgrades/start', {
+                method: 'POST',
+                body: { targetVersion },
+              });
+              report = result.report;
+              ui.notice = result.message;
+              announce(result.message);
+              closeDialog();
+              render();
+            } catch (error) {
+              closeDialog();
+              await load();
+              ui.error = error.message;
+              announce(error.message);
+              render();
+            }
+          },
+        },
+        'Create issue and draft PR',
+      ),
+    ],
+  );
+}
+
+function upgradeControl() {
+  const upgrade = report.upgrade;
+  if (upgrade.pending) {
+    return h(
+      'div',
+      {},
+      h(
+        'p',
+        { class: 'f6' },
+        `Upgrade to ${upgrade.pending.targetVersion} requested `,
+        timeEl(upgrade.pending.requestedAt),
+      ),
+      h(
+        'p',
+        { class: 'f6 color-fg-muted' },
+        'Check its worktree session for issue and PR links. This is a request, not confirmation that either was created.',
+      ),
+      h(
+        'button',
+        {
+          class: 'btn btn-sm',
+          type: 'button',
+          onclick: () =>
+            openDialog(
+              'Clear upgrade request?',
+              h(
+                'p',
+                {},
+                'Check your sessions and existing upgrade issues and PRs first. Clearing this request does not stop a running session or close an issue or PR.',
+              ),
+              [
+                h('button', { class: 'btn', type: 'button', onclick: closeDialog }, 'Cancel'),
+                h(
+                  'button',
+                  {
+                    class: 'btn',
+                    type: 'button',
+                    onclick: async () => {
+                      closeDialog();
+                      try {
+                        report = await api('/api/upgrades/clear', { method: 'POST' });
+                        announce(
+                          'Upgrade request cleared. Existing sessions, issues, and PRs are unchanged.',
+                        );
+                      } catch (error) {
+                        ui.error = error.message;
+                      }
+                      render();
+                    },
+                  },
+                  'Clear request',
+                ),
+              ],
+            ),
+        },
+        'Clear request',
+      ),
+    );
+  }
+  return [
+    h(
+      'button',
+      {
+        class: 'btn btn-sm',
+        type: 'button',
+        disabled: !upgrade.canStart || ui.refreshing,
+        onclick: confirmUpgrade,
+      },
+      'Upgrade CoreAI',
+    ),
+    upgrade.reasons.length
+      ? h(
+          'ul',
+          { class: 'f6 color-fg-muted' },
+          upgrade.reasons.map((reason) => h('li', {}, reason)),
+        )
+      : null,
+  ];
+}
+
+function statusLabel(component) {
+  const style = component.awaitingVerification ? 'Label--accent' : STATUS_STYLE[component.status];
+  return h('span', { class: `Label ${style ?? ''}` }, component.statusLabel);
+}
+
+function prState(pr) {
+  const [style, iconName, text] = PR_STATE[pr.status] ?? PR_STATE.unknown;
+  return h('span', { class: `State ${style}` }, icon(iconName, 14), text);
+}
+
+function blankslate(heading, text, action) {
+  return h(
+    'div',
+    { class: 'Blankslate' },
+    h('h3', { class: 'Blankslate-heading' }, heading),
+    h('p', {}, text),
+    action,
+  );
+}
+
+function header() {
+  const code = report?.freshness.code ?? {};
+  const prs = report?.freshness.prs ?? {};
+  return h(
+    'header',
+    { class: 'PageHeader' },
+    h(
+      'div',
+      {},
+      h('h1', { class: 'PageHeader-title' }, `CoreAI migration: ${report?.manifest.portal ?? ''}`),
+      h(
+        'p',
+        { class: 'PageHeader-description f6' },
+        code.commit
+          ? [
+              'Code at ',
+              h('code', { title: code.commit }, code.shortCommit),
+              ` on ${code.ref}, checked `,
+              timeEl(code.checkedAt),
+            ]
+          : 'Code not scanned yet',
+        ' · ',
+        prs.available ? ['PR status checked ', timeEl(prs.checkedAt)] : 'PR status unavailable',
+      ),
+    ),
+    h(
+      'div',
+      { class: 'PageHeader-actions' },
+      h(
+        'button',
+        { class: 'btn', type: 'button', onclick: copyReport },
+        icon('copy'),
+        'Copy status report',
+      ),
+      h(
+        'button',
+        {
+          class: 'btn btn-primary',
+          type: 'button',
+          onclick: refresh,
+          disabled: ui.refreshing,
+          'aria-busy': ui.refreshing ? 'true' : undefined,
+        },
+        icon('sync'),
+        ui.refreshing ? 'Refreshing…' : 'Refresh',
+      ),
+    ),
+  );
+}
+
+function banners() {
+  const items = [];
+  if (ui.error) {
+    items.push(
+      h(
+        'div',
+        { class: 'Flash Flash--error', role: 'alert' },
+        icon('alert'),
+        h('div', { class: 'Flash-body' }, ui.error),
+        h(
+          'button',
+          {
+            class: 'btn btn-sm btn-invisible',
+            type: 'button',
+            'aria-label': 'Dismiss',
+            onclick: () => {
+              ui.error = null;
+              render();
+            },
+          },
+          icon('x'),
+        ),
+      ),
+    );
+  }
+  if (ui.notice) {
+    items.push(
+      h(
+        'div',
+        { class: 'Flash' },
+        h('div', { class: 'Flash-body' }, ui.notice),
+        h(
+          'button',
+          {
+            class: 'btn btn-sm btn-invisible',
+            type: 'button',
+            'aria-label': 'Dismiss',
+            onclick: () => {
+              ui.notice = null;
+              render();
+            },
+          },
+          icon('x'),
+        ),
+      ),
+    );
+  }
+  if (!report) return items;
+  if (!report.manifest.exists) {
+    items.push(
+      h(
+        'div',
+        { class: 'Flash' },
+        h(
+          'div',
+          { class: 'Flash-body' },
+          h('strong', {}, 'No migration manifest yet. '),
+          'The dashboard uses defaults. Add a manifest to record owners, priorities, scope, and approved exceptions for everyone on the team.',
+        ),
+        h(
+          'button',
+          { class: 'btn btn-sm', type: 'button', onclick: createManifest },
+          'Create manifest',
+        ),
+      ),
+    );
+  } else if (report.manifest.modified) {
+    items.push(
+      h(
+        'div',
+        { class: 'Flash' },
+        h(
+          'div',
+          { class: 'Flash-body' },
+          h('code', {}, report.manifest.path),
+          ' has uncommitted changes. Commit them so your team sees the same decisions.',
+        ),
+      ),
+    );
+  }
+  const warnings = [...report.warnings];
+  if (report.freshness.prs.stale) {
+    warnings.push(
+      `Showing saved PR status because the latest check failed: ${report.freshness.prs.error}`,
+    );
+  } else if (!report.freshness.prs.available && report.freshness.prs.error !== 'Not checked yet.') {
+    warnings.push(`PR status is unavailable: ${report.freshness.prs.error}`);
+  }
+  warnings.push(...report.freshness.prs.errors);
+  if (warnings.length) {
+    items.push(
+      h(
+        'div',
+        { class: 'Flash Flash--warn' },
+        icon('alert'),
+        h(
+          'div',
+          { class: 'Flash-body' },
+          h(
+            'ul',
+            {},
+            warnings.map((warning) => h('li', {}, warning)),
+          ),
+        ),
+      ),
+    );
+  }
+  return items;
+}
+
+function tabs() {
+  const counts = {
+    components: report?.totals.tracked,
+    patterns: report?.patterns.items.filter((item) =>
+      ['needs-alignment', 'review'].includes(item.status),
+    ).length,
+    next: report?.queue.length,
+    prs: report?.pullRequests.inProgress.length,
+    decisions: report?.decisions.suggestions.pending.length,
+  };
+  const onKey = (event) => {
+    const index = TABS.findIndex(([id]) => id === ui.tab);
+    const offset = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!offset) return;
+    event.preventDefault();
+    ui.tab = TABS[(index + offset + TABS.length) % TABS.length][0];
+    render();
+    document.getElementById(`tab-${ui.tab}`)?.focus();
+  };
+  return h(
+    'nav',
+    { class: 'UnderlineNav', role: 'tablist', 'aria-label': 'Migration views', onkeydown: onKey },
+    TABS.map(([id, label]) =>
+      h(
+        'button',
+        {
+          class: 'UnderlineNav-item',
+          id: `tab-${id}`,
+          role: 'tab',
+          type: 'button',
+          'aria-selected': String(ui.tab === id),
+          'aria-controls': 'panel',
+          tabindex: ui.tab === id ? '0' : '-1',
+          onclick: () => {
+            ui.tab = id;
+            render();
+          },
+        },
+        label,
+        counts[id] ? h('span', { class: 'Counter' }, counts[id]) : null,
+      ),
+    ),
+  );
+}
+
+function goTo(tab, filter) {
+  ui.tab = tab;
+  if (filter) ui.filter = filter;
+  render();
+}
+
+function overview() {
+  const { totals, versions } = report;
+  if (!totals.tracked && !report.freshness.code.commit) {
+    return blankslate(
+      'Scan your portal to get started',
+      'Refresh reads the target branch commit and lists every CoreAI, Fluent, and mapped custom component it finds. It uses no AI.',
+      h('button', { class: 'btn btn-primary', type: 'button', onclick: refresh }, 'Refresh now'),
+    );
+  }
+  // Each tracked component counts once, in its most advanced state, so the bar adds up.
+  const PROGRESS_STATES = [
+    ['complete', 'Complete', (c) => c.done && c.status !== 'exception', 'var(--cm-success)'],
+    [
+      'exceptions',
+      'Approved exception',
+      (c) => c.status === 'exception',
+      'color-mix(in srgb, var(--cm-success) 45%, var(--cm-bg))',
+    ],
+    [
+      'awaiting-verification',
+      'Awaiting verification',
+      (c) => c.awaitingVerification,
+      'var(--cm-accent)',
+    ],
+    ['in-progress', 'In progress', (c) => c.inProgress, 'var(--cm-done)'],
+    [
+      'requested',
+      'Migration requested',
+      (c) => Boolean(c.migration?.pending),
+      'color-mix(in srgb, var(--cm-done) 40%, var(--cm-bg))',
+    ],
+    ['needs-review', 'Needs review', (c) => c.status === 'needs-review', 'var(--cm-attention)'],
+    [
+      'partial',
+      'Partially migrated',
+      (c) => c.status === 'partial',
+      'color-mix(in srgb, var(--cm-attention) 45%, var(--cm-bg))',
+    ],
+    ['not-started', 'Not started', (c) => c.status === 'remaining', 'var(--cm-border)'],
+  ];
+  const tracked = report.components.filter((c) => c.status !== 'not-found');
+  const segments = PROGRESS_STATES.map(([filter, label, , color]) => [label, 0, color, filter]);
+  for (const component of tracked) {
+    const index = PROGRESS_STATES.findIndex(([, , matches]) => matches(component));
+    if (index >= 0) segments[index][1] += 1;
+  }
+  const shown = segments.filter(([, value]) => value > 0);
+  const stats = [
+    ['Partially migrated', totals.partial, 'partial'],
+    ['Not started', totals.remaining, 'not-started'],
+    ['Needs review', totals.needsReview, 'needs-review'],
+    ['Blocked', totals.blocked, 'blocked'],
+    ['Regressions', totals.regressions, 'regressed'],
+    ['Exceptions', totals.exceptions, 'exceptions'],
+  ];
+  const driftText = {
+    behind: 'Newer version documented',
+    current: 'Up to date',
+    'not-installed': 'Not installed',
+    unknown: 'Documented version unknown',
+  };
+  const trend = report.history.slice(-30);
+
+  return h(
+    'div',
+    { class: 'Overview' },
+    h(
+      'div',
+      {},
+      renameTask(),
+      h(
+        'section',
+        { class: 'Box', 'aria-labelledby': 'progress-title' },
+        h(
+          'div',
+          { class: 'Box-body' },
+          h(
+            'h2',
+            { class: 'Headline', id: 'progress-title' },
+            `${totals.done} of ${totals.tracked} components complete`,
+          ),
+          h(
+            'p',
+            { class: 'color-fg-muted', style: 'margin:4px 0 0' },
+            `${totals.percentDone}% complete · ${totals.percentInstances}% of component uses come from CoreAI · Done means ${
+              report.manifest.definitionOfDone === 'merged'
+                ? 'merged'
+                : 'merged and design-verified'
+            }`,
+          ),
+          h(
+            'div',
+            {
+              class: 'Progress',
+              role: 'img',
+              'aria-label': shown.map(([label, value]) => `${label}: ${value}`).join(', '),
+            },
+            shown.map(([label, value, color]) =>
+              h('span', {
+                class: 'Progress-item',
+                title: `${label}: ${value}`,
+                style: `width:${(value / Math.max(tracked.length, 1)) * 100}%;background:${color}`,
+              }),
+            ),
+          ),
+          h(
+            'ul',
+            { class: 'Legend' },
+            segments.map(([label, value, color, filter]) =>
+              h(
+                'li',
+                {},
+                h(
+                  'button',
+                  {
+                    class: 'Legend-button',
+                    type: 'button',
+                    disabled: value === 0,
+                    title: value
+                      ? `Show ${label.toLowerCase()} components`
+                      : `No ${label.toLowerCase()} components`,
+                    onclick: () => goTo('components', filter),
+                  },
+                  h('span', { class: 'Legend-swatch', style: `background:${color}` }),
+                  `${label} ${value}`,
+                ),
+              ),
+            ),
+          ),
+        ),
+        h(
+          'div',
+          { class: 'StatGrid' },
+          stats.map(([label, value, filter]) =>
+            h(
+              'button',
+              { class: 'Stat', type: 'button', onclick: () => goTo('components', filter) },
+              h('span', { class: 'Stat-value' }, value),
+              h('span', { class: 'Stat-label' }, label),
+            ),
+          ),
+        ),
+      ),
+      report.queue.length
+        ? h(
+            'section',
+            { class: 'Box' },
+            h(
+              'div',
+              { class: 'Box-header' },
+              h('h2', { class: 'Box-title' }, 'Next up'),
+              h(
+                'button',
+                { class: 'btn btn-sm', type: 'button', onclick: () => goTo('next') },
+                'View all',
+              ),
+            ),
+            report.queue.slice(0, 3).map(queueRow),
+          )
+        : null,
+    ),
+    h(
+      'div',
+      {},
+      h(
+        'section',
+        { class: 'Box' },
+        h('div', { class: 'Box-header' }, h('h2', { class: 'Box-title' }, 'Package versions')),
+        h(
+          'div',
+          { class: 'Box-body' },
+          h(
+            'dl',
+            { class: 'KeyValue' },
+            h('dt', {}, 'Installed'),
+            h('dd', {}, versions.installed.join(', ') || 'Not installed'),
+            h('dt', {}, 'Documented'),
+            h('dd', {}, versions.documented ?? 'Unknown'),
+            h('dt', {}, 'Latest stable on npm'),
+            h('dd', {}, report.upgrade.targetVersion ?? 'Unknown'),
+            h('dt', {}, 'npm checked'),
+            h('dd', {}, timeEl(report.upgrade.latest?.checkedAt)),
+            h('dt', {}, 'Status'),
+            h(
+              'dd',
+              {},
+              h(
+                'span',
+                {
+                  class: `Label ${versions.drift === 'current' ? 'Label--success' : versions.drift === 'behind' ? 'Label--attention' : ''}`,
+                },
+                driftText[versions.drift],
+              ),
+            ),
+            versions.legacyInstalled.length
+              ? [
+                  h('dt', {}, 'Retired package'),
+                  h('dd', {}, `@coreai/fluentui-react ${versions.legacyInstalled.join(', ')}`),
+                ]
+              : null,
+          ),
+          versions.documentedError
+            ? h('p', { class: 'f6 color-fg-muted' }, versions.documentedError)
+            : null,
+          upgradeControl(),
+        ),
+      ),
+      h(
+        'section',
+        { class: 'Box' },
+        h('div', { class: 'Box-header' }, h('h2', { class: 'Box-title' }, 'Progress over time')),
+        h(
+          'div',
+          { class: 'Box-body' },
+          trend.length > 1
+            ? [
+                h(
+                  'div',
+                  {
+                    class: 'Trend',
+                    role: 'img',
+                    'aria-label': `Completion over the last ${trend.length} scanned commits, from ${trend[0].percentDone}% to ${trend.at(-1).percentDone}%`,
+                  },
+                  trend.map((point) =>
+                    h('span', {
+                      class: 'Trend-bar',
+                      title: `${point.commit}: ${point.percentDone}%`,
+                      style: `height:${Math.max(point.percentDone, 2)}%`,
+                    }),
+                  ),
+                ),
+                h(
+                  'p',
+                  { class: 'f6 color-fg-muted', style: 'margin:8px 0 0' },
+                  `${trend.length} scanned commits`,
+                ),
+              ]
+            : h(
+                'p',
+                { class: 'color-fg-muted', style: 'margin:0' },
+                'Trends appear after the target branch changes and you refresh again.',
+              ),
+        ),
+      ),
+      h(
+        'section',
+        { class: 'Box' },
+        h('div', { class: 'Box-header' }, h('h2', { class: 'Box-title' }, 'Scope')),
+        h(
+          'div',
+          { class: 'Box-body' },
+          h(
+            'dl',
+            { class: 'KeyValue' },
+            h('dt', {}, 'Branch'),
+            h('dd', {}, report.manifest.targetBranch),
+            h('dt', {}, 'Files scanned'),
+            h('dd', {}, report.freshness.code.filesScanned ?? 0),
+            h('dt', {}, 'Not assessed'),
+            h('dd', {}, totals.notAssessed),
+            h('dt', {}, 'PR label'),
+            h('dd', {}, h('code', {}, report.manifest.prLabel)),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+function matchesFilter(component) {
+  const query = ui.query.toLowerCase();
+  if (
+    query &&
+    !component.name.toLowerCase().includes(query) &&
+    !component.parts?.some((part) => part.name.toLowerCase().includes(query))
+  )
+    return false;
+  const filter = FILTERS.find(([id]) => id === ui.filter) ?? FILTERS[0];
+  return filter[2](component);
+}
+
+function componentRow(component) {
+  const requested = ui.focusComponent?.toLowerCase();
+  const focused =
+    requested === component.name.toLowerCase() ||
+    Boolean(component.parts?.some((part) => part.name.toLowerCase() === requested));
+  const meta = [
+    component.owner ? `Owner ${component.owner}` : 'No owner',
+    `${component.coreaiInstances} CoreAI ${component.coreaiInstances === 1 ? 'use' : 'uses'}`,
+    component.legacyInstances ? `${component.legacyInstances} to migrate` : null,
+    plural(component.files, 'file'),
+  ].filter(Boolean);
+  return h(
+    'div',
+    {
+      class: `Box-row${focused ? ' ComponentRow--focused' : ''}`,
+      'data-component-name': component.name,
+      tabindex: focused ? '-1' : undefined,
+    },
+    h(
+      'div',
+      { class: 'Box-row-main' },
+      h(
+        'div',
+        { style: 'display:flex;flex-wrap:wrap;gap:8px;align-items:center' },
+        h('span', { class: 'Box-row-title' }, component.name),
+        statusLabel(component),
+        component.inProgress
+          ? h('span', { class: 'Label Label--done' }, icon('pr', 12), 'In progress')
+          : null,
+        component.blocked
+          ? h('span', { class: 'Label Label--danger' }, icon('blocked', 12), 'Blocked')
+          : null,
+        component.regression ? h('span', { class: 'Label Label--danger' }, 'Regressed') : null,
+        component.verified
+          ? h(
+              'span',
+              {
+                class: 'Label Label--success',
+                title: [component.verifiedAt, component.verifiedNote].filter(Boolean).join(': '),
+              },
+              icon('check', 12),
+              `Verified by ${component.verifiedBy}`,
+            )
+          : null,
+      ),
+      h(
+        'div',
+        { class: 'Box-row-meta' },
+        meta.map((item) => h('span', {}, item)),
+      ),
+      component.parts?.length
+        ? h(
+            'div',
+            { class: 'Box-row-meta' },
+            h('span', {}, `Includes ${component.parts.map((part) => part.name).join(', ')}`),
+          )
+        : null,
+      component.prs.length ? h('ul', { class: 'PrLinks' }, component.prs.map(prLink)) : null,
+      component.legacyKinds.length
+        ? h('div', { class: 'Box-row-meta' }, component.legacyKinds.join(' · '))
+        : null,
+      component.blockedBy.length
+        ? h(
+            'div',
+            { class: 'Box-row-meta' },
+            component.blockedBy.map((item) =>
+              item.url
+                ? h('a', { href: item.url, target: '_blank', rel: 'noreferrer' }, item.reason)
+                : item.reason,
+            ),
+          )
+        : null,
+      component.flags.length || component.locations.length
+        ? h(
+            'details',
+            { style: 'margin-top:8px', open: focused },
+            h(
+              'summary',
+              { class: 'f6 color-fg-muted' },
+              `Show ${plural(component.flags.length, 'flag')} and ${plural(component.locations.length, 'location')}`,
+            ),
+            h(
+              'ul',
+              { class: 'Details-list' },
+              component.flags.map((flag) =>
+                h(
+                  'li',
+                  {},
+                  h('span', { class: 'Label Label--attention' }, 'Review'),
+                  h('code', {}, `${flag.path}:${flag.line}`),
+                  flag.label,
+                  flag.note ? h('span', { class: 'color-fg-muted' }, flag.note) : null,
+                ),
+              ),
+              component.locations.map((location) =>
+                h(
+                  'li',
+                  {},
+                  h(
+                    'span',
+                    { class: `Label ${location.state === 'coreai' ? 'Label--success' : ''}` },
+                    location.state === 'coreai' ? 'CoreAI' : 'Migrate',
+                  ),
+                  h('code', {}, `${location.path}:${location.line}`),
+                  h('span', { class: 'color-fg-muted' }, location.label),
+                ),
+              ),
+            ),
+          )
+        : null,
+    ),
+    h('div', { class: 'Box-row-actions' }, migrationControl(component), verifyControl(component)),
+  );
+}
+
+function components() {
+  const list = report.components.filter(matchesFilter);
+  return [
+    h(
+      'div',
+      { class: 'Toolbar' },
+      h(
+        'select',
+        {
+          class: 'FormControl-select',
+          'aria-label': 'Filter components by status',
+          onchange: (event) => {
+            ui.filter = event.target.value;
+            render();
+          },
+        },
+        FILTERS.map(([id, label, predicate]) =>
+          h(
+            'option',
+            { value: id, selected: ui.filter === id },
+            `${label} (${report.components.filter(predicate).length})`,
+          ),
+        ),
+      ),
+      h('input', {
+        class: 'FormControl-input',
+        type: 'search',
+        placeholder: 'Filter by name',
+        'aria-label': 'Filter components by name',
+        value: ui.query,
+        oninput: (event) => {
+          ui.query = event.target.value;
+          renderPanel();
+        },
+      }),
+    ),
+    h(
+      'section',
+      { class: 'Box', 'aria-label': 'Components' },
+      list.length
+        ? list.map(componentRow)
+        : blankslate(
+            'No matching components',
+            'Try another filter or refresh after new work merges.',
+          ),
+    ),
+    report.stylingRisks.total
+      ? [
+          h(
+            'div',
+            { class: 'Subhead' },
+            h('h2', { class: 'Subhead-heading' }, 'Hard-coded colors'),
+            h(
+              'span',
+              { class: 'f6 color-fg-muted' },
+              `${report.stylingRisks.total} found; replace with CoreAI tokens where possible`,
+            ),
+          ),
+          h(
+            'details',
+            { class: 'Box' },
+            h(
+              'summary',
+              { class: 'Box-body' },
+              `Show ${Math.min(report.stylingRisks.total, report.stylingRisks.items.length)} locations`,
+            ),
+            h(
+              'ul',
+              { class: 'Details-list', style: 'padding:0 16px 8px' },
+              report.stylingRisks.items.map((item) =>
+                h('li', {}, h('code', {}, `${item.path}:${item.line}`), h('code', {}, item.value)),
+              ),
+            ),
+          ),
+        ]
+      : null,
+  ];
+}
+
+function queueRow(item, index) {
+  return h(
+    'div',
+    { class: 'Box-row' },
+    h('span', { class: 'Counter', 'aria-hidden': 'true' }, index + 1),
+    h(
+      'div',
+      { class: 'Box-row-main' },
+      h(
+        'div',
+        { style: 'display:flex;flex-wrap:wrap;gap:8px;align-items:center' },
+        h('span', { class: 'Box-row-title' }, item.name),
+        h('span', { class: `Label ${STATUS_STYLE[item.status] ?? ''}` }, item.statusLabel),
+        item.blocked
+          ? h('span', { class: 'Label Label--danger' }, icon('blocked', 12), 'Blocked')
+          : null,
+      ),
+      h(
+        'div',
+        { class: 'Box-row-meta' },
+        item.reasons.map((reason) => h('span', {}, reason)),
+      ),
+    ),
+    item.owner ? h('span', { class: 'f6 color-fg-muted' }, item.owner) : null,
+    item.workItem
+      ? h(
+          'a',
+          { href: item.workItem, target: '_blank', rel: 'noreferrer', class: 'f6' },
+          'Work item',
+        )
+      : null,
+    h('div', { class: 'Box-row-actions' }, migrationControl(item)),
+  );
+}
+
+function renameTask() {
+  const rename = report.packageRename;
+  if (!rename) return null;
+  return h(
+    'section',
+    { class: 'Box', 'aria-labelledby': 'rename-title', style: 'margin-bottom:16px' },
+    h(
+      'div',
+      { class: 'Box-header' },
+      h(
+        'h2',
+        { class: 'Box-title', id: 'rename-title' },
+        'Repository-wide: rename the old package',
+      ),
+      h('span', { class: 'Label' }, 'Cleanup'),
+    ),
+    h(
+      'div',
+      { class: 'Box-body' },
+      h(
+        'p',
+        { style: 'margin:0 0 8px' },
+        `${plural(rename.uses, 'import')} in ${plural(rename.files, 'file')} use `,
+        h('code', {}, rename.from),
+        ', which an npm alias already resolves to ',
+        h('code', {}, rename.to),
+        '. These count as CoreAI. Rename the imports and remove the alias in one change.',
+      ),
+      h(
+        'details',
+        {},
+        h(
+          'summary',
+          { class: 'f6 color-fg-muted' },
+          `Show ${plural(rename.items.length, 'location')}`,
+        ),
+        h(
+          'ul',
+          { class: 'Details-list' },
+          rename.items.map((item) => h('li', {}, h('code', {}, `${item.path}:${item.line}`))),
+        ),
+      ),
+    ),
+  );
+}
+
+function nextUp() {
+  return [
+    renameTask(),
+    h(
+      'section',
+      { class: 'Box', 'aria-label': 'Next up' },
+      h(
+        'div',
+        { class: 'Box-header' },
+        h('h2', { class: 'Box-title' }, 'Recommended order'),
+        h(
+          'span',
+          { class: 'f6 color-fg-muted' },
+          'Owner priority first, then the components used in the most files. Blocked items come last.',
+        ),
+      ),
+      report.queue.length
+        ? h(
+            'ol',
+            { style: 'margin:0;padding:0;list-style:none' },
+            report.queue.map((item, index) => h('li', {}, queueRow(item, index))),
+          )
+        : blankslate(
+            'Nothing left to start',
+            'Every tracked component is complete, in progress, or covered by an exception.',
+          ),
+    ),
+  ];
+}
+
+function prRow(pr) {
+  return h(
+    'div',
+    { class: 'Box-row' },
+    prState(pr),
+    h(
+      'div',
+      { class: 'Box-row-main' },
+      h(
+        'a',
+        {
+          class: 'Box-row-title',
+          href: pr.url,
+          target: '_blank',
+          rel: 'noreferrer',
+          style: 'color:inherit',
+        },
+        pr.title ?? `#${pr.number}`,
+      ),
+      h(
+        'div',
+        { class: 'Box-row-meta' },
+        h('span', {}, `#${pr.number}`),
+        pr.author ? h('span', {}, `by ${pr.author}`) : null,
+        pr.updatedAt ? h('span', {}, 'updated ', timeEl(pr.updatedAt)) : null,
+        pr.checks
+          ? h(
+              'span',
+              {},
+              icon(
+                pr.checks.state === 'failing'
+                  ? 'x'
+                  : pr.checks.state === 'passing'
+                    ? 'check'
+                    : 'dot',
+                12,
+              ),
+              ' ',
+              CHECK_TEXT[pr.checks.state],
+            )
+          : null,
+        pr.review && pr.review !== 'NONE'
+          ? h('span', {}, pr.review.replaceAll('_', ' ').toLowerCase())
+          : null,
+        pr.components?.length ? h('span', {}, `Covers ${pr.components.join(', ')}`) : null,
+      ),
+    ),
+  );
+}
+
+function prSection(title, description, list, empty) {
+  return [
+    h(
+      'div',
+      { class: 'Subhead' },
+      h(
+        'h2',
+        { class: 'Subhead-heading' },
+        title,
+        ' ',
+        h('span', { class: 'Counter' }, list.length),
+      ),
+      h('span', { class: 'f6 color-fg-muted' }, description),
+    ),
+    h(
+      'section',
+      { class: 'Box', 'aria-label': title },
+      list.length ? list.map(prRow) : h('div', { class: 'Box-body color-fg-muted' }, empty),
+    ),
+  ];
+}
+
+function pullRequests() {
+  const prs = report.pullRequests;
+  if (!report.freshness.prs.available && !report.freshness.prs.stale) {
+    return blankslate(
+      'PR status is unavailable',
+      report.freshness.prs.error ?? 'Refresh to check pull requests with the GitHub CLI.',
+    );
+  }
+  return [
+    prSection(
+      'In progress',
+      'Open and draft PRs. These do not count as complete.',
+      prs.inProgress,
+      'No migration PRs are open.',
+    ),
+    prSection(
+      'Closed without merging',
+      'Work that may need to be picked up again.',
+      prs.closedUnmerged,
+      'None.',
+    ),
+    prSection(
+      'Not linked to a component',
+      `Labeled ${report.manifest.prLabel} but not listed in the manifest.`,
+      prs.unlinked,
+      'Every labeled PR is linked.',
+    ),
+    prSection(
+      'Merged',
+      'Completed migration PRs.',
+      prs.merged.slice(-20).reverse(),
+      'No merged migration PRs yet.',
+    ),
+  ];
+}
+
+function suggestionRow(suggestion) {
+  const proposal = suggestion.proposal;
+  const summary =
+    suggestion.kind === 'mapping'
+      ? `Replace ${proposal.customComponent} with CoreAI ${proposal.coreaiComponent}`
+      : `${proposal.component} at ${proposal.path}:${proposal.line} is ${proposal.classification.replace('likely-', 'likely ').replace('-', ' ')}`;
+  return h(
+    'div',
+    { class: 'Box-row' },
+    h(
+      'div',
+      { class: 'Box-row-main' },
+      h(
+        'div',
+        { style: 'display:flex;flex-wrap:wrap;gap:8px;align-items:center' },
+        h('span', { class: 'Box-row-title' }, summary),
+        h('span', { class: 'Label' }, `${suggestion.confidence} confidence`),
+        suggestion.stale
+          ? h('span', { class: 'Label Label--attention' }, 'Code changed since suggested')
+          : null,
+      ),
+      h('p', { style: 'margin:4px 0 0' }, suggestion.rationale),
+      h(
+        'div',
+        { class: 'Box-row-meta' },
+        'Evidence: ',
+        suggestion.evidence.map((item) => h('code', {}, `${item.path}:${item.line}`)),
+        suggestion.model ? h('span', {}, `Model ${suggestion.model}`) : null,
+        h('span', {}, 'Suggested ', timeEl(suggestion.createdAt)),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'Box-row-actions' },
+      suggestion.kind === 'triage' && proposal.classification === 'needs-decision'
+        ? null
+        : h(
+            'button',
+            {
+              class: 'btn btn-sm',
+              type: 'button',
+              onclick: () => decide(suggestion.id, 'approve'),
+            },
+            icon('check'),
+            'Approve',
+          ),
+      h(
+        'button',
+        {
+          class: 'btn btn-sm btn-danger',
+          type: 'button',
+          onclick: () => decide(suggestion.id, 'reject'),
+        },
+        suggestion.kind === 'triage' && proposal.classification === 'needs-decision'
+          ? 'Dismiss'
+          : 'Reject',
+      ),
+    ),
+  );
+}
+
+function decisions() {
+  const { suggestions, exceptions, mappings } = report.decisions;
+  return [
+    h(
+      'section',
+      { class: 'Box' },
+      h(
+        'div',
+        { class: 'Box-header' },
+        h('h2', { class: 'Box-title' }, 'Ask Copilot for suggestions'),
+      ),
+      h(
+        'div',
+        { class: 'Box-row' },
+        h(
+          'div',
+          { class: 'Box-row-main' },
+          h('div', { class: 'Box-row-title' }, 'Map custom components'),
+          h(
+            'div',
+            { class: 'Box-row-meta' },
+            'Find CoreAI components that can replace your own. Approved mappings count those uses as remaining work.',
+          ),
+        ),
+        h(
+          'button',
+          {
+            class: 'btn btn-sm',
+            type: 'button',
+            onclick: () => requestSuggestions('mapping'),
+            disabled: !report.freshness.code.commit,
+          },
+          'Suggest mappings',
+        ),
+      ),
+      h(
+        'div',
+        { class: 'Box-row' },
+        h(
+          'div',
+          { class: 'Box-row-main' },
+          h('div', { class: 'Box-row-title' }, 'Triage style overrides'),
+          h(
+            'div',
+            { class: 'Box-row-meta' },
+            `Classify custom className and style props on CoreAI components. ${report.totals.needsReview ? `${plural(report.totals.needsReview, 'component')} need review.` : 'Nothing needs review.'}`,
+          ),
+        ),
+        h(
+          'button',
+          {
+            class: 'btn btn-sm',
+            type: 'button',
+            onclick: () => requestSuggestions('triage'),
+            disabled: !report.totals.needsReview,
+          },
+          'Triage overrides',
+        ),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'Subhead' },
+      h(
+        'h2',
+        { class: 'Subhead-heading' },
+        'Pending suggestions ',
+        h('span', { class: 'Counter' }, suggestions.pending.length),
+      ),
+      h(
+        'span',
+        { class: 'f6 color-fg-muted' },
+        'Approving writes the decision to the migration manifest for review in a PR.',
+      ),
+    ),
+    h(
+      'section',
+      { class: 'Box', 'aria-label': 'Pending suggestions' },
+      suggestions.pending.length
+        ? suggestions.pending.map(suggestionRow)
+        : h('div', { class: 'Box-body color-fg-muted' }, 'No suggestions are waiting for review.'),
+    ),
+    h(
+      'div',
+      { class: 'Subhead' },
+      h(
+        'h2',
+        { class: 'Subhead-heading' },
+        'Approved exceptions ',
+        h('span', { class: 'Counter' }, exceptions.length),
+      ),
+    ),
+    h(
+      'section',
+      { class: 'Box', 'aria-label': 'Approved exceptions' },
+      exceptions.length
+        ? exceptions.map((exception) =>
+            h(
+              'div',
+              { class: 'Box-row' },
+              h(
+                'div',
+                { class: 'Box-row-main' },
+                h(
+                  'div',
+                  { style: 'display:flex;gap:8px;align-items:center;flex-wrap:wrap' },
+                  h('span', { class: 'Box-row-title' }, exception.component),
+                  exception.overdue
+                    ? h('span', { class: 'Label Label--danger' }, 'Review overdue')
+                    : null,
+                ),
+                h('p', { style: 'margin:4px 0 0' }, exception.reason),
+                h(
+                  'div',
+                  { class: 'Box-row-meta' },
+                  exception.files.length
+                    ? h('span', {}, exception.files.join(', '))
+                    : h('span', {}, 'All files'),
+                  exception.owner ? h('span', {}, `Owner ${exception.owner}`) : null,
+                  exception.reviewBy ? h('span', {}, `Review by ${exception.reviewBy}`) : null,
+                  exception.issue
+                    ? h(
+                        'a',
+                        { href: exception.issue, target: '_blank', rel: 'noreferrer' },
+                        'Issue',
+                      )
+                    : null,
+                ),
+              ),
+            ),
+          )
+        : h(
+            'div',
+            { class: 'Box-body color-fg-muted' },
+            'No exceptions. Product-specific differences you approve appear here with a review date.',
+          ),
+    ),
+    h(
+      'div',
+      { class: 'Subhead' },
+      h(
+        'h2',
+        { class: 'Subhead-heading' },
+        'Component mappings ',
+        h('span', { class: 'Counter' }, mappings.length),
+      ),
+    ),
+    h(
+      'section',
+      { class: 'Box', 'aria-label': 'Component mappings' },
+      mappings.length
+        ? mappings.map((mapping) =>
+            h(
+              'div',
+              { class: 'Box-row' },
+              h(
+                'div',
+                { class: 'Box-row-main' },
+                h('span', { class: 'Box-row-title' }, `${mapping.custom} → ${mapping.coreai}`),
+                h(
+                  'div',
+                  { class: 'Box-row-meta' },
+                  mapping.approvedBy ? h('span', {}, `Approved by ${mapping.approvedBy}`) : null,
+                  mapping.approvedAt ? h('span', {}, mapping.approvedAt) : null,
+                ),
+              ),
+            ),
+          )
+        : h(
+            'div',
+            { class: 'Box-body color-fg-muted' },
+            'No custom components are mapped to CoreAI yet.',
+          ),
+    ),
+    report.notAssessed.length
+      ? [
+          h(
+            'div',
+            { class: 'Subhead' },
+            h(
+              'h2',
+              { class: 'Subhead-heading' },
+              'Not assessed ',
+              h('span', { class: 'Counter' }, report.notAssessed.length),
+            ),
+            h('span', { class: 'f6 color-fg-muted' }, 'These files are excluded from progress.'),
+          ),
+          h(
+            'section',
+            { class: 'Box' },
+            report.notAssessed
+              .slice(0, 50)
+              .map((item) =>
+                h(
+                  'div',
+                  { class: 'Box-row f6' },
+                  h('code', {}, item.path),
+                  h('span', { class: 'color-fg-muted' }, item.reason),
+                ),
+              ),
+          ),
+        ]
+      : null,
+  ];
+}
+
+function patternLocationList(locations, pattern) {
+  return h(
+    'ul',
+    { class: 'Details-list' },
+    locations.map((location) => {
+      const reviewed = location.state === 'reviewed';
+      const [style, text] = reviewed
+        ? location.decision === 'matches'
+          ? ['Label--success', 'Reviewed: matches']
+          : ['', 'Reviewed: not this pattern']
+        : PATTERN_LOCATION[location.state];
+      const by = reviewed
+        ? [location.reviewedBy, location.reviewedAt].filter(Boolean).join(', ')
+        : '';
+      return h(
+        'li',
+        {},
+        h('span', { class: `Label ${style}` }, text),
+        h('code', {}, `${location.path}:${location.line}`),
+        h('span', { class: 'color-fg-muted' }, location.label),
+        reviewed && (location.note || by)
+          ? h(
+              'span',
+              { class: 'color-fg-muted f6' },
+              [location.note, by && `Reviewed by ${by}`].filter(Boolean).join(' · '),
+            )
+          : null,
+        pattern && location.state === 'review' && location.name
+          ? h(
+              'button',
+              {
+                class: 'btn btn-sm',
+                type: 'button',
+                'aria-label': `Mark ${location.name} as reviewed for ${pattern.name}`,
+                onclick: () => confirmPatternReview(pattern, location),
+              },
+              'Mark as reviewed',
+            )
+          : null,
+        pattern && reviewed && location.name
+          ? h(
+              'button',
+              {
+                class: 'btn btn-sm btn-invisible',
+                type: 'button',
+                'aria-label': `Undo the ${pattern.name} review of ${location.name}`,
+                onclick: () => savePatternReview(pattern, location, 'undo'),
+              },
+              'Undo',
+            )
+          : null,
+      );
+    }),
+  );
+}
+
+async function savePatternReview(pattern, location, decision, note) {
+  try {
+    report = await api('/api/patterns/review', {
+      method: 'POST',
+      body: { pattern: pattern.name, path: location.path, name: location.name, decision, note },
+    });
+    ui.notice =
+      decision === 'undo'
+        ? `Removed the review of ${location.name}. Commit ${report.manifest.path} to share it.`
+        : `Saved the review of ${location.name} to ${report.manifest.path}. Commit it to share the decision with your team.`;
+    ui.error = null;
+    announce(ui.notice);
+  } catch (error) {
+    ui.error = error.message;
+    announce(error.message);
+  }
+  render();
+}
+
+function confirmPatternReview(pattern, location) {
+  let decision = 'matches';
+  const note = h('input', {
+    class: 'FormControl-input ReviewNote',
+    type: 'text',
+    id: 'pattern-review-note',
+    placeholder: 'Optional, for example “Top bar only; no side navigation”',
+  });
+  const option = (value, title, help) =>
+    h(
+      'label',
+      { class: 'ReviewOption' },
+      h('input', {
+        type: 'radio',
+        name: 'pattern-review-decision',
+        value,
+        checked: value === decision,
+        onchange: () => {
+          decision = value;
+        },
+      }),
+      h('span', {}, h('strong', {}, title), h('span', { class: 'color-fg-muted f6' }, help)),
+    );
+  openDialog(
+    `Review ${location.name}`,
+    [
+      h(
+        'p',
+        {},
+        'Flagged for ',
+        h('a', { href: pattern.url, target: '_blank', rel: 'noreferrer' }, pattern.name),
+        ' because of its name or composition: ',
+        h('code', {}, `${location.path}:${location.line}`),
+        '.',
+      ),
+      h(
+        'fieldset',
+        { class: 'ReviewOptions' },
+        h('legend', { class: 'f6 color-fg-muted' }, 'Decision'),
+        option('matches', 'Matches the pattern', 'It already follows the CoreAI guidance.'),
+        option(
+          'not-this-pattern',
+          'Not this pattern',
+          'It isn’t an instance of this pattern, so there’s nothing to align.',
+        ),
+      ),
+      h('label', { class: 'f6', for: 'pattern-review-note' }, 'Note'),
+      note,
+      h(
+        'p',
+        { class: 'color-fg-muted' },
+        'The decision is saved to the manifest, so commit it to share it. It stays until you undo it; new code the scan finds is still flagged.',
+      ),
+    ],
+    [
+      h('button', { class: 'btn', type: 'button', onclick: closeDialog }, 'Cancel'),
+      h(
+        'button',
+        {
+          class: 'btn btn-primary',
+          type: 'button',
+          onclick: async (event) => {
+            event.currentTarget.disabled = true;
+            closeDialog();
+            await savePatternReview(pattern, location, decision, note.value);
+          },
+        },
+        'Save review',
+      ),
+    ],
+  );
+}
+
+function confirmPatternAlignment(name) {
+  const pattern = report.patterns.items.find((item) => item.name === name);
+  if (!pattern) return;
+  const code = report.freshness.code;
+  const toAlign = pattern.locations.filter((location) =>
+    ['mismatch', 'review'].includes(location.state),
+  );
+  const facts = [
+    ['Mismatches', String(pattern.counts.mismatches)],
+    ['To review', String(pattern.counts.candidates)],
+    ['Check', pattern.checkDescription],
+    ['Evidence', `Commit ${code.shortCommit} on ${code.ref}`],
+  ];
+  openDialog(
+    `Align ${name} with CoreAI`,
+    [
+      h(
+        'p',
+        {},
+        `Copilot creates a separate worktree session and branch, confirms which locations really are ${name} instances, then aligns them with the documented pattern.`,
+      ),
+      h(
+        'dl',
+        { class: 'Facts' },
+        facts.map(([term, value]) => [h('dt', {}, term), h('dd', {}, value)]),
+        h('dt', {}, 'Guidance'),
+        h('dd', {}, h('a', { href: pattern.url, target: '_blank', rel: 'noreferrer' }, 'Open')),
+      ),
+      toAlign.length
+        ? h(
+            'details',
+            { open: true },
+            h(
+              'summary',
+              { class: 'f6 color-fg-muted' },
+              `Show ${plural(toAlign.length, 'scanned location')}`,
+            ),
+            patternLocationList(toAlign),
+          )
+        : h(
+            'p',
+            { class: 'color-fg-muted' },
+            'There is no automatic check for this pattern, so the session finds and lists implementations before editing.',
+          ),
+      h(
+        'p',
+        { class: 'color-fg-muted' },
+        'Review items are name and composition matches, not confirmed instances. The session lists planned changes and asks before changing behavior or copy, and won’t open a pull request until you ask.',
+      ),
+    ],
+    [
+      h('button', { class: 'btn', type: 'button', onclick: closeDialog }, 'Cancel'),
+      h(
+        'button',
+        {
+          class: 'btn btn-primary',
+          type: 'button',
+          onclick: async (event) => {
+            event.currentTarget.disabled = true;
+            try {
+              const result = await api('/api/patterns/align', {
+                method: 'POST',
+                body: { pattern: name },
+              });
+              report = result.report;
+              ui.notice = result.message;
+              ui.error = null;
+              announce(result.message);
+            } catch (error) {
+              ui.error = error.message;
+              announce(error.message);
+            }
+            closeDialog();
+            render();
+          },
+        },
+        'Start alignment',
+      ),
+    ],
+  );
+}
+
+async function cancelPatternAlignment(name) {
+  try {
+    report = await api('/api/patterns/cancel', { method: 'POST', body: { pattern: name } });
+    announce(`Cleared the alignment request for ${name}.`);
+  } catch (error) {
+    ui.error = error.message;
+  }
+  render();
+}
+
+function patternControl(pattern) {
+  const { alignment } = pattern;
+  if (alignment.pending) {
+    return h(
+      'div',
+      { class: 'MigrationRequest' },
+      h(
+        'span',
+        { class: 'Label Label--accent' },
+        'Alignment requested ',
+        timeEl(alignment.pending.requestedAt),
+      ),
+      h(
+        'button',
+        {
+          class: 'btn btn-sm btn-invisible',
+          type: 'button',
+          'aria-label': `Clear the alignment request for ${pattern.name}`,
+          title: 'Clear this request if the session was abandoned',
+          onclick: () => cancelPatternAlignment(pattern.name),
+        },
+        'Clear',
+      ),
+    );
+  }
+  if (!alignment.canStart) return null;
+  return h(
+    'button',
+    {
+      class: 'btn btn-sm',
+      type: 'button',
+      'aria-label': `Align ${pattern.name} with CoreAI`,
+      onclick: () => confirmPatternAlignment(pattern.name),
+    },
+    'Align to pattern',
+  );
+}
+
+function patternRow(pattern) {
+  const focused =
+    Boolean(ui.focusPattern) && patternKey(ui.focusPattern) === patternKey(pattern.name);
+  const counts = [
+    pattern.counts.mismatches
+      ? `${pattern.counts.mismatches} mismatch${pattern.counts.mismatches === 1 ? '' : 'es'}`
+      : null,
+    pattern.counts.candidates ? `${pattern.counts.candidates} to review` : null,
+    pattern.counts.matches ? `${pattern.counts.matches} matching` : null,
+    pattern.counts.reviewed ? `${pattern.counts.reviewed} reviewed` : null,
+  ].filter(Boolean);
+  return h(
+    'div',
+    {
+      class: `Box-row${focused ? ' ComponentRow--focused' : ''}`,
+      'data-pattern-name': pattern.name,
+      tabindex: focused ? '-1' : undefined,
+    },
+    h(
+      'div',
+      { class: 'Box-row-main' },
+      h(
+        'div',
+        { style: 'display:flex;flex-wrap:wrap;gap:8px;align-items:center' },
+        h(
+          'a',
+          { class: 'Box-row-title', href: pattern.url, target: '_blank', rel: 'noreferrer' },
+          pattern.name,
+        ),
+        h(
+          'span',
+          { class: `Label ${PATTERN_STATUS_STYLE[pattern.status] ?? ''}` },
+          pattern.statusLabel,
+        ),
+        pattern.reference ? h('span', { class: 'Label' }, 'Figma reference') : null,
+      ),
+      pattern.summary ? h('div', { class: 'Box-row-meta' }, pattern.summary) : null,
+      h(
+        'div',
+        { class: 'Box-row-meta' },
+        [...counts, pattern.checkDescription].map((item) => h('span', {}, item)),
+      ),
+      pattern.locations.length
+        ? h(
+            'details',
+            { style: 'margin-top:8px', open: focused },
+            h(
+              'summary',
+              { class: 'f6 color-fg-muted' },
+              `Show ${plural(pattern.locations.length, 'location')}`,
+            ),
+            patternLocationList(pattern.locations, pattern),
+          )
+        : null,
+      !pattern.alignment.canStart && !pattern.alignment.pending && pattern.alignment.reasons.length
+        ? h('div', { class: 'Box-row-meta' }, pattern.alignment.reasons.join(' '))
+        : null,
+    ),
+    h('div', { class: 'Box-row-actions' }, patternControl(pattern)),
+  );
+}
+
+function patternsView() {
+  const { source, items } = report.patterns;
+  const sourceText =
+    source.from === 'llms.txt'
+      ? [
+          'Patterns from the published ',
+          h('code', {}, 'llms.txt'),
+          ', checked ',
+          timeEl(source.checkedAt),
+          '.',
+        ]
+      : [
+          'Showing the bundled pattern list because the published ',
+          h('code', {}, 'llms.txt'),
+          ' hasn’t been read yet.',
+        ];
+  return [
+    h(
+      'div',
+      { class: 'Subhead' },
+      h('h2', { class: 'Subhead-heading' }, 'Design-system patterns'),
+      h('span', { class: 'f6 color-fg-muted' }, sourceText),
+    ),
+    source.error
+      ? h(
+          'div',
+          { class: 'Flash Flash--warn' },
+          icon('alert'),
+          h(
+            'div',
+            { class: 'Flash-body' },
+            `The latest pattern list check failed: ${source.error}`,
+          ),
+        )
+      : null,
+    h(
+      'p',
+      { class: 'color-fg-muted f6' },
+      'Mismatches come from reliable code signals. Review items match names or component combinations and need a person to confirm them. Templates are copy-and-adapt source, so a portal’s own copy also appears for review. Mark an item as reviewed to save the decision to the manifest.',
+    ),
+    h('section', { class: 'Box', 'aria-label': 'Patterns' }, items.map(patternRow)),
+  ];
+}
+
+function panelContent() {
+  switch (ui.tab) {
+    case 'components':
+      return components();
+    case 'patterns':
+      return patternsView();
+    case 'next':
+      return nextUp();
+    case 'prs':
+      return pullRequests();
+    case 'decisions':
+      return decisions();
+    default:
+      return overview();
+  }
+}
+
+function renderPanel() {
+  const panel = document.getElementById('panel');
+  if (!panel || !report) return;
+  const active = document.activeElement;
+  const restoreSearch = active?.type === 'search';
+  panel.replaceChildren(...[panelContent()].flat(Infinity).filter(Boolean));
+  if (ui.focusPending && ui.tab === 'components') {
+    const row = [...panel.querySelectorAll('[data-component-name]')].find(
+      (item) =>
+        item.dataset.componentName.toLowerCase() === ui.focusComponent.toLowerCase() ||
+        item.classList.contains('ComponentRow--focused'),
+    );
+    if (row) {
+      row.scrollIntoView({ block: 'center' });
+      row.focus({ preventScroll: true });
+    }
+    if (row || report.components.length) ui.focusPending = false;
+  }
+  if (ui.focusPatternPending && ui.tab === 'patterns') {
+    const row = [...panel.querySelectorAll('[data-pattern-name]')].find(
+      (item) => patternKey(item.dataset.patternName) === patternKey(ui.focusPattern),
+    );
+    if (row) {
+      row.scrollIntoView({ block: 'center' });
+      row.focus({ preventScroll: true });
+    } else {
+      ui.notice = `${ui.focusPattern} isn’t in the documented pattern list.`;
+      queueMicrotask(render);
+    }
+    ui.focusPatternPending = false;
+  }
+  if (restoreSearch) {
+    const input = panel.querySelector('input[type="search"]');
+    input?.focus();
+    input?.setSelectionRange(input.value.length, input.value.length);
+  }
+}
+
+function render() {
+  const focusedId = document.activeElement?.id;
+  const children = [header(), ...banners()];
+  if (report) {
+    children.push(
+      tabs(),
+      h('div', { id: 'panel', role: 'tabpanel', 'aria-labelledby': `tab-${ui.tab}` }),
+    );
+  }
+  app.replaceChildren(...children);
+  renderPanel();
+  if (focusedId) document.getElementById(focusedId)?.focus();
+}
+
+const events = new EventSource(`/api/events?token=${encodeURIComponent(token)}`);
+events.onmessage = (message) => {
+  const event = JSON.parse(message.data);
+  if (event.type === 'changed' && !ui.refreshing) load();
+};
+
+await load();
+refresh();

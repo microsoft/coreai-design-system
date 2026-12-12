@@ -7,6 +7,29 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Add the CoreAI migration plugin - 2026-12-12
+
+- Add a Copilot plugin under `plugins/coreai-migration` with a migration dashboard
+  canvas for portal repositories. It reports migrated and remaining components,
+  a prioritized queue, blockers, exceptions, and migration pull requests from
+  deterministic scans. It can also start a component migration in a separate
+  worktree session.
+- Bundle the `coreai-ui-migration` skill and three migration-only skills. No
+  documentation site or component package change.
+- Support component-specific status and scope review from natural-language
+  requests. The focused dashboard expands scanned locations and style flags;
+  starting a migration still requires confirmation.
+- Add a confirmed CoreAI package-upgrade handoff that checks npm's latest stable
+  release and requests an isolated worktree session to reuse or create a tracking
+  issue, update dependencies, validate, and open a linked draft PR.
+- Add a Patterns tab that checks the portal against every template listed in the
+  published `llms.txt` and can start a confirmed pattern-alignment session.
+- Track compound components such as Accordion with their parts, show each
+  component's pull requests and branches, add per-status filters, and let a
+  person review and verify a migrated component to complete it.
+  Review items can be marked as reviewed, which saves the decision to the
+  manifest's `patternReviews`.
+
 ## Improve docsite typography - 2026-12-10
 
 - Fix Aptos loading in the published docs and clarify the font fallbacks on the
