@@ -195,9 +195,8 @@ code,
 /* Underline navigation */
 .UnderlineNav {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
-  overflow-x: auto;
-  overflow-y: hidden;
   margin-bottom: 16px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--cm-border-muted);
