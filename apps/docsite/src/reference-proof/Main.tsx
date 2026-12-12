@@ -6,7 +6,6 @@ import { createRoot } from 'react-dom/client';
 import { createPortal } from 'react-dom';
 import { BrowserRouter, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
 import { Button, SearchBox } from '@coreai-ds/react-components';
-import '@coreai-ds/react-components/fonts/fonts.css';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { CoreAILogo } from '../components/Icons';
 import { Header } from '../components/Header';
@@ -16,6 +15,7 @@ import { NavigationTree, type NavigationEntry, type NavigationTreeHandle } from 
 import { PageContent, type ReferencePage } from './PageContent';
 import { clientNavigationTarget, normalizeReferencePath } from './Navigation.mjs';
 import { readStoredValue, writeStoredValue, revealFragment } from '../BrowserState.mjs';
+import '../styles/Fonts.css';
 import '../styles/Docsite.css';
 import './ReferenceProof.css';
 
