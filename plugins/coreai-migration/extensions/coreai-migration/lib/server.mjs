@@ -157,6 +157,16 @@ export async function startDashboardServer({ service, requestAi, startMigration 
         const report = await service.cancelPatternAlignment(String(body.pattern));
         broadcast({ type: 'changed' });
         send(res, 200, report);
+      } else if (url.pathname === '/api/patterns/review') {
+        const report = await service.reviewPattern({
+          pattern: String(body.pattern ?? ''),
+          path: String(body.path ?? ''),
+          name: String(body.name ?? ''),
+          decision: String(body.decision ?? ''),
+          note: typeof body.note === 'string' ? body.note : undefined,
+        });
+        broadcast({ type: 'changed' });
+        send(res, 200, report);
       } else if (url.pathname === '/api/upgrades/start') {
         const prompt = await service.requestUpgrade(body.targetVersion);
         // A failed send can have unknown delivery. Retain the request to prevent

@@ -123,6 +123,10 @@ See the [manifest schema](schema/coreai-migration.schema.json) for every field. 
 }
 ```
 
+When someone chooses **Mark as reviewed** on a pattern review item, the dashboard adds it to
+`patternReviews` with `"decision": "matches"` or `"not-this-pattern"`. Commit the change to share
+it. A review applies to that component name in that file, so new code is still flagged.
+
 ## Development
 
 Run the plugin tests from the repository root:

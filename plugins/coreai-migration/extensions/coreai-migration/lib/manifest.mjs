@@ -20,6 +20,7 @@ export const DEFAULT_EXCLUDES = [
 ];
 
 const DONE_DEFINITIONS = new Set(['merged', 'merged-and-verified']);
+export const PATTERN_DECISIONS = new Set(['matches', 'not-this-pattern']);
 
 export function starterManifest({ portal, targetBranch }) {
   return {
@@ -101,6 +102,23 @@ export function normalizeManifest(raw, { defaultBranch, portal }) {
     }
     exceptions.push({ ...value, files: stringList(value.files) });
   }
+  const patternReviews = [];
+  for (const [index, value] of (Array.isArray(raw.patternReviews)
+    ? raw.patternReviews
+    : []
+  ).entries()) {
+    if (
+      !isObject(value) ||
+      ![value.pattern, value.path, value.name].every((item) => typeof item === 'string' && item) ||
+      !PATTERN_DECISIONS.has(value.decision)
+    ) {
+      errors.push(
+        `Pattern review ${index + 1} needs "pattern", "path", "name", and a "decision" of "matches" or "not-this-pattern".`,
+      );
+      continue;
+    }
+    patternReviews.push({ ...value });
+  }
   return {
     manifest: {
       ...raw,
@@ -116,6 +134,7 @@ export function normalizeManifest(raw, { defaultBranch, portal }) {
       components,
       mappings,
       exceptions,
+      patternReviews,
     },
     errors,
   };

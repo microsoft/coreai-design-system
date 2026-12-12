@@ -4,7 +4,13 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { detectDefaultBranch, gitUserName, isPathModified, originRepository } from './git.mjs';
-import { MANIFEST_PATH, readManifest, starterManifest, writeManifest } from './manifest.mjs';
+import {
+  MANIFEST_PATH,
+  PATTERN_DECISIONS,
+  readManifest,
+  starterManifest,
+  writeManifest,
+} from './manifest.mjs';
 import { coordinatorPrompt, migrationBrief } from './migrations.mjs';
 import { fetchPullRequests } from './prs.mjs';
 import { buildReport, snapshotFromReport, statusReportMarkdown } from './report.mjs';
@@ -361,6 +367,56 @@ export function createMigrationService(
       const requests = await store.read('pattern-requests.json', {});
       delete requests[name];
       await store.write('pattern-requests.json', requests);
+      return report();
+    },
+    /**
+     * Records a person's decision on a pattern review item in the manifest, or
+     * removes it when decision is "undo".
+     */
+    async reviewPattern({ pattern, path: file, name, decision, note } = {}) {
+      if (![pattern, file, name].every((item) => typeof item === 'string' && item)) {
+        throw new Error('Provide the pattern, path, and name of the reviewed item.');
+      }
+      if (decision !== 'undo' && !PATTERN_DECISIONS.has(decision)) {
+        throw new Error('Decision must be "matches", "not-this-pattern", or "undo".');
+      }
+      const info = await loadManifest();
+      if (info.invalid) throw new Error(info.errors.join(' '));
+      const current = await report();
+      const item = current.patterns.items.find((entry) => entry.name === pattern);
+      const location = item?.locations.find(
+        (entry) =>
+          entry.path === file &&
+          entry.name === name &&
+          entry.state === (decision === 'undo' ? 'reviewed' : 'review'),
+      );
+      if (!location) {
+        throw new Error(
+          decision === 'undo'
+            ? `${name} in ${file} has no ${pattern} review to undo.`
+            : `${name} in ${file} isn't an open ${pattern} review item. Refresh and try again.`,
+        );
+      }
+      const raw = info.exists
+        ? structuredClone(info.raw)
+        : starterManifest({ portal, targetBranch: info.manifest.targetBranch });
+      const others = (Array.isArray(raw.patternReviews) ? raw.patternReviews : []).filter(
+        (entry) => !(entry?.pattern === pattern && entry?.path === file && entry?.name === name),
+      );
+      if (decision !== 'undo') {
+        others.push({
+          pattern,
+          path: file,
+          name,
+          decision,
+          ...(typeof note === 'string' && note.trim() ? { note: note.trim() } : {}),
+          reviewedBy: await gitUserName(root),
+          reviewedAt: new Date().toISOString().slice(0, 10),
+        });
+      }
+      raw.patternReviews = others;
+      if (!others.length) delete raw.patternReviews;
+      await writeManifest(root, raw);
       return report();
     },
   };

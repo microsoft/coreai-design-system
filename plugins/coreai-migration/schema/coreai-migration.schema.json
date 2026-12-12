@@ -108,6 +108,29 @@
           "approvedAt": { "type": "string", "format": "date" }
         }
       }
+    },
+    "patternReviews": {
+      "type": "array",
+      "description": "People's decisions on design-system pattern review items, so reviewed code is not flagged again.",
+      "items": {
+        "type": "object",
+        "required": ["pattern", "path", "name", "decision"],
+        "properties": {
+          "pattern": {
+            "type": "string",
+            "description": "Pattern name from llms.txt, such as EmptyState."
+          },
+          "path": { "type": "string", "description": "File containing the reviewed code." },
+          "name": { "type": "string", "description": "Component or import that was flagged." },
+          "decision": {
+            "enum": ["matches", "not-this-pattern"],
+            "description": "\"matches\": it follows the pattern. \"not-this-pattern\": it is not an instance of it."
+          },
+          "note": { "type": "string" },
+          "reviewedBy": { "type": "string" },
+          "reviewedAt": { "type": "string", "format": "date" }
+        }
+      }
     }
   }
 }

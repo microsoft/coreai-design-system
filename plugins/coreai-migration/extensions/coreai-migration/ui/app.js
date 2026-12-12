@@ -1835,20 +1835,151 @@ function decisions() {
   ];
 }
 
-function patternLocationList(locations) {
+function patternLocationList(locations, pattern) {
   return h(
     'ul',
     { class: 'Details-list' },
     locations.map((location) => {
-      const [style, text] = PATTERN_LOCATION[location.state];
+      const reviewed = location.state === 'reviewed';
+      const [style, text] = reviewed
+        ? location.decision === 'matches'
+          ? ['Label--success', 'Reviewed: matches']
+          : ['', 'Reviewed: not this pattern']
+        : PATTERN_LOCATION[location.state];
+      const by = reviewed
+        ? [location.reviewedBy, location.reviewedAt].filter(Boolean).join(', ')
+        : '';
       return h(
         'li',
         {},
         h('span', { class: `Label ${style}` }, text),
         h('code', {}, `${location.path}:${location.line}`),
         h('span', { class: 'color-fg-muted' }, location.label),
+        reviewed && (location.note || by)
+          ? h(
+              'span',
+              { class: 'color-fg-muted f6' },
+              [location.note, by && `Reviewed by ${by}`].filter(Boolean).join(' · '),
+            )
+          : null,
+        pattern && location.state === 'review' && location.name
+          ? h(
+              'button',
+              {
+                class: 'btn btn-sm',
+                type: 'button',
+                'aria-label': `Mark ${location.name} as reviewed for ${pattern.name}`,
+                onclick: () => confirmPatternReview(pattern, location),
+              },
+              'Mark as reviewed',
+            )
+          : null,
+        pattern && reviewed && location.name
+          ? h(
+              'button',
+              {
+                class: 'btn btn-sm btn-invisible',
+                type: 'button',
+                'aria-label': `Undo the ${pattern.name} review of ${location.name}`,
+                onclick: () => savePatternReview(pattern, location, 'undo'),
+              },
+              'Undo',
+            )
+          : null,
       );
     }),
+  );
+}
+
+async function savePatternReview(pattern, location, decision, note) {
+  try {
+    report = await api('/api/patterns/review', {
+      method: 'POST',
+      body: { pattern: pattern.name, path: location.path, name: location.name, decision, note },
+    });
+    ui.notice =
+      decision === 'undo'
+        ? `Removed the review of ${location.name}. Commit ${report.manifest.path} to share it.`
+        : `Saved the review of ${location.name} to ${report.manifest.path}. Commit it to share the decision with your team.`;
+    ui.error = null;
+    announce(ui.notice);
+  } catch (error) {
+    ui.error = error.message;
+    announce(error.message);
+  }
+  render();
+}
+
+function confirmPatternReview(pattern, location) {
+  let decision = 'matches';
+  const note = h('input', {
+    class: 'FormControl-input ReviewNote',
+    type: 'text',
+    id: 'pattern-review-note',
+    placeholder: 'Optional, for example “Top bar only; no side navigation”',
+  });
+  const option = (value, title, help) =>
+    h(
+      'label',
+      { class: 'ReviewOption' },
+      h('input', {
+        type: 'radio',
+        name: 'pattern-review-decision',
+        value,
+        checked: value === decision,
+        onchange: () => {
+          decision = value;
+        },
+      }),
+      h('span', {}, h('strong', {}, title), h('span', { class: 'color-fg-muted f6' }, help)),
+    );
+  openDialog(
+    `Review ${location.name}`,
+    [
+      h(
+        'p',
+        {},
+        'Flagged for ',
+        h('a', { href: pattern.url, target: '_blank', rel: 'noreferrer' }, pattern.name),
+        ' because of its name or composition: ',
+        h('code', {}, `${location.path}:${location.line}`),
+        '.',
+      ),
+      h(
+        'fieldset',
+        { class: 'ReviewOptions' },
+        h('legend', { class: 'f6 color-fg-muted' }, 'Decision'),
+        option('matches', 'Matches the pattern', 'It already follows the CoreAI guidance.'),
+        option(
+          'not-this-pattern',
+          'Not this pattern',
+          'It isn’t an instance of this pattern, so there’s nothing to align.',
+        ),
+      ),
+      h('label', { class: 'f6', for: 'pattern-review-note' }, 'Note'),
+      note,
+      h(
+        'p',
+        { class: 'color-fg-muted' },
+        'The decision is saved to the manifest, so commit it to share it. It stays until you undo it; new code the scan finds is still flagged.',
+      ),
+    ],
+    [
+      h('button', { class: 'btn', type: 'button', onclick: closeDialog }, 'Cancel'),
+      h(
+        'button',
+        {
+          class: 'btn btn-primary',
+          type: 'button',
+          onclick: async (event) => {
+            event.currentTarget.disabled = true;
+            closeDialog();
+            await savePatternReview(pattern, location, decision, note.value);
+          },
+        },
+        'Save review',
+      ),
+    ],
   );
 }
 
@@ -1856,7 +1987,9 @@ function confirmPatternAlignment(name) {
   const pattern = report.patterns.items.find((item) => item.name === name);
   if (!pattern) return;
   const code = report.freshness.code;
-  const toAlign = pattern.locations.filter((location) => location.state !== 'match');
+  const toAlign = pattern.locations.filter((location) =>
+    ['mismatch', 'review'].includes(location.state),
+  );
   const facts = [
     ['Mismatches', String(pattern.counts.mismatches)],
     ['To review', String(pattern.counts.candidates)],
@@ -1984,9 +2117,12 @@ function patternRow(pattern) {
   const focused =
     Boolean(ui.focusPattern) && patternKey(ui.focusPattern) === patternKey(pattern.name);
   const counts = [
-    pattern.counts.mismatches ? plural(pattern.counts.mismatches, 'mismatch') : null,
+    pattern.counts.mismatches
+      ? `${pattern.counts.mismatches} mismatch${pattern.counts.mismatches === 1 ? '' : 'es'}`
+      : null,
     pattern.counts.candidates ? `${pattern.counts.candidates} to review` : null,
     pattern.counts.matches ? `${pattern.counts.matches} matching` : null,
+    pattern.counts.reviewed ? `${pattern.counts.reviewed} reviewed` : null,
   ].filter(Boolean);
   return h(
     'div',
@@ -2028,7 +2164,7 @@ function patternRow(pattern) {
               { class: 'f6 color-fg-muted' },
               `Show ${plural(pattern.locations.length, 'location')}`,
             ),
-            patternLocationList(pattern.locations),
+            patternLocationList(pattern.locations, pattern),
           )
         : null,
       !pattern.alignment.canStart && !pattern.alignment.pending && pattern.alignment.reasons.length
@@ -2077,7 +2213,7 @@ function patternsView() {
     h(
       'p',
       { class: 'color-fg-muted f6' },
-      'Mismatches come from reliable code signals. Review items match names or component combinations and need a person to confirm them. Templates are copy-and-adapt source, so a portal’s own copy also appears for review.',
+      'Mismatches come from reliable code signals. Review items match names or component combinations and need a person to confirm them. Templates are copy-and-adapt source, so a portal’s own copy also appears for review. Mark an item as reviewed to save the decision to the manifest.',
     ),
     h('section', { class: 'Box', 'aria-label': 'Patterns' }, items.map(patternRow)),
   ];

@@ -24,6 +24,8 @@ meaningful changes, not documentation snapshots or npm package releases.
   issue, update dependencies, validate, and open a linked draft PR.
 - Add a Patterns tab that checks the portal against every template listed in the
   published `llms.txt` and can start a confirmed pattern-alignment session.
+  Review items can be marked as reviewed, which saves the decision to the
+  manifest's `patternReviews`.
 
 ## Improve docsite typography - 2026-12-10
 

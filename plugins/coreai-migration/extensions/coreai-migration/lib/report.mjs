@@ -429,6 +429,7 @@ export function buildReport({
       scan,
       catalog: patternCatalog,
       requests: patternRequests,
+      reviews: manifest.patternReviews ?? [],
       codeStale,
     }),
     history: history.map((snapshot) => ({

@@ -61,7 +61,8 @@ FilterableList, React Router, and ShellAndNavigation.
 2. Report each status with its check type. Only mismatches come from reliable code signals;
    review items are name or composition matches a person must confirm, and "Not checked
    automatically" means the plugin has no rules for it. Say when the catalog is the bundled
-   fallback or the scan is stale.
+   fallback or the scan is stale. If someone says a flagged item is fine, point them to
+   **Mark as reviewed** on that location; don't edit `patternReviews` yourself.
 3. For "align our empty states" or similar, don't edit files or create a session in this
    conversation. Show the focused canvas and explain that **Align to pattern** opens a
    confirmation with the guidance and locations; a session is handed off only after the person
