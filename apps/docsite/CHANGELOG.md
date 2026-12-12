@@ -24,6 +24,9 @@ meaningful changes, not documentation snapshots or npm package releases.
   issue, update dependencies, validate, and open a linked draft PR.
 - Add a Patterns tab that checks the portal against every template listed in the
   published `llms.txt` and can start a confirmed pattern-alignment session.
+- Track compound components such as Accordion with their parts, show each
+  component's pull requests and branches, add per-status filters, and let a
+  person review and verify a migrated component to complete it.
   Review items can be marked as reviewed, which saves the decision to the
   manifest's `patternReviews`.
 

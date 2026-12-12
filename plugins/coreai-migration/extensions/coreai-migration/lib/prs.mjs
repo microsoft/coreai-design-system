@@ -4,7 +4,7 @@
 import { execFile } from 'node:child_process';
 
 const FIELDS =
-  'number,title,url,state,isDraft,mergedAt,closedAt,updatedAt,author,reviewDecision,statusCheckRollup,labels';
+  'number,title,url,state,isDraft,mergedAt,closedAt,updatedAt,author,reviewDecision,statusCheckRollup,labels,headRefName,body';
 const FAILING = new Set(['FAILURE', 'ERROR', 'TIMED_OUT', 'CANCELLED', 'ACTION_REQUIRED']);
 const PASSING = new Set(['SUCCESS', 'NEUTRAL', 'SKIPPED']);
 
@@ -63,6 +63,21 @@ export function summarizeChecks(rollup) {
   return { state, failing, pending, passing, total };
 }
 
+/**
+ * Reads the component names a migration PR declares with a
+ * "CoreAI-Migration: Accordion, Label" line in its description.
+ */
+export function parseMigrationMarker(body) {
+  const names = [];
+  for (const match of String(body ?? '').matchAll(/^\s*CoreAI-Migration:\s*(.+?)\s*$/gim)) {
+    for (const name of match[1].split(',')) {
+      const trimmed = name.trim();
+      if (/^[A-Z][\w$]*$/.test(trimmed)) names.push(trimmed);
+    }
+  }
+  return [...new Set(names)];
+}
+
 export function classifyPr(raw) {
   const state = String(raw.state).toUpperCase();
   const status =
@@ -85,12 +100,15 @@ export function classifyPr(raw) {
     review: raw.reviewDecision || 'NONE',
     checks: summarizeChecks(raw.statusCheckRollup),
     labels: (raw.labels ?? []).map((label) => label.name).sort(),
+    branch: raw.headRefName || undefined,
+    declares: parseMigrationMarker(raw.body),
   };
 }
 
 /**
  * Reads PRs carrying the migration label plus PRs linked from the manifest.
- * Matching never guesses from titles or branch names.
+ * Matching never guesses from titles or branch names; a PR links itself to a
+ * component only through the manifest or an explicit CoreAI-Migration line.
  */
 export async function fetchPullRequests({ root, label, linked, run = runGh }) {
   const checkedAt = new Date().toISOString();

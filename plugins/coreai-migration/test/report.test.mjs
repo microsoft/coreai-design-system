@@ -2,6 +2,10 @@
 // Licensed under the MIT license.
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import test from 'node:test';
 import {
   DEFAULT_EXCLUDES,
@@ -15,10 +19,14 @@ import {
 import {
   buildReport,
   componentDetails,
+  componentGroups,
   snapshotFromReport,
   statusReportMarkdown,
 } from '../extensions/coreai-migration/lib/report.mjs';
+import { classifyPr, parseMigrationMarker } from '../extensions/coreai-migration/lib/prs.mjs';
+import { createMigrationService } from '../extensions/coreai-migration/lib/service.mjs';
 import { scanSource } from '../extensions/coreai-migration/lib/source-scan.mjs';
+import { createStore } from '../extensions/coreai-migration/lib/store.mjs';
 
 const NOW = new Date('2026-12-12T12:00:00Z');
 
@@ -407,4 +415,144 @@ test('aliased imports of the retired package count as CoreAI and become one rena
     report(fixtureScan({ 'src/a.tsx': `${coreai('Button')}<Button />` })).packageRename,
     undefined,
   );
+});
+
+test('compound components are tracked as one group with their parts', () => {
+  const roots = componentGroups(
+    [
+      'Accordion',
+      'AccordionItem',
+      'AccordionHeader',
+      'Table',
+      'TableCell',
+      'TableCellLayout',
+      'Menu',
+      'MenuButton',
+      'MenuItem',
+      'Text',
+      'Textarea',
+      'Tab',
+      'TabList',
+    ],
+    ['TabList'],
+  );
+  assert.equal(roots.get('AccordionItem'), 'Accordion');
+  assert.equal(roots.get('TableCellLayout'), 'Table');
+  assert.equal(roots.get('MenuItem'), 'Menu');
+  assert.equal(roots.get('MenuButton'), 'MenuButton');
+  assert.equal(roots.get('Textarea'), 'Textarea');
+  assert.equal(roots.get('TabList'), 'TabList');
+
+  const scan = fixtureScan({
+    'src/a.tsx': `${coreai('Accordion, AccordionItem')}${fluent('AccordionPanel')}const a = <Accordion><AccordionItem><AccordionPanel /></AccordionItem></Accordion>;`,
+  });
+  const result = report(scan, {
+    components: { AccordionItem: { owner: 'dana' } },
+    exceptions: [{ component: 'AccordionPanel', files: [], reason: 'Approved' }],
+  });
+  const components = byName(result);
+  assert.equal(components.AccordionItem, undefined);
+  assert.deepEqual(
+    components.Accordion.parts.map((part) => part.name),
+    ['AccordionItem', 'AccordionPanel'],
+  );
+  assert.equal(components.Accordion.status, 'exception');
+  assert.ok(
+    result.warnings.some((warning) => /"AccordionItem" is part of Accordion/.test(warning)),
+  );
+  assert.equal(componentDetails(result, 'accordionitem').component.name, 'Accordion');
+
+  const partial = byName(report(scan));
+  assert.equal(partial.Accordion.status, 'partial');
+  assert.match(
+    partial.Accordion.locations.find((item) => item.state === 'legacy').label,
+    /AccordionPanel/,
+  );
+  const brief = migrationBrief({
+    component: partial.Accordion,
+    manifest: manifestFrom({}),
+    code: { commit: 'a'.repeat(40), ref: 'origin/main' },
+    request: { requestedAt: '2026-12-12T12:00:00Z' },
+    skillsDir: '/plugin/skills',
+  });
+  assert.match(brief, /its parts \(AccordionItem, AccordionPanel\) together/);
+});
+
+test('a CoreAI-Migration line links an open PR and its branch to the component group', () => {
+  assert.deepEqual(
+    parseMigrationMarker(
+      'Summary\n\nCoreAI-Migration: Accordion, label, Label\ncoreai-migration: Card',
+    ),
+    ['Accordion', 'Label', 'Card'],
+  );
+  const pr = classifyPr({
+    number: 7,
+    title: 'Migrate accordion',
+    url: 'https://github.com/octo/portal/pull/7',
+    state: 'OPEN',
+    isDraft: true,
+    headRefName: 'octo/migrate-accordion',
+    body: 'CoreAI-Migration: AccordionItem',
+    labels: [],
+  });
+  assert.equal(pr.branch, 'octo/migrate-accordion');
+  const scan = fixtureScan({
+    'src/a.tsx': `${fluent('Accordion, AccordionItem')}const a = <Accordion><AccordionItem /></Accordion>;`,
+  });
+  const result = report(scan, {}, { prs: { available: true, pullRequests: [pr] } });
+  const accordion = byName(result).Accordion;
+  assert.deepEqual(
+    accordion.prs.map((item) => item.number),
+    [7],
+  );
+  assert.equal(accordion.inProgress, true);
+  assert.deepEqual(result.pullRequests.unlinked, []);
+});
+
+test('verifyComponent records and undoes design verification in the manifest', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'coreai-verify-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+  git('init', '--quiet', '--initial-branch=main');
+  git('config', 'user.name', 'Test');
+  git('config', 'user.email', 'test@example.com');
+  const store = createStore(root, path.join(root, 'cache'));
+  await store.write('scan-latest.json', {
+    ...fixtureScan({
+      'src/a.tsx': `${coreai('Button')}const a = <Button />;`,
+      'src/b.tsx': `${fluent('Label')}const b = <Label />;`,
+    }),
+    scannedAt: new Date().toISOString(),
+  });
+  const service = createMigrationService(root, { store });
+
+  await assert.rejects(
+    service.verifyComponent({ component: 'Label', decision: 'verify' }),
+    /isn't fully migrated/,
+  );
+  await assert.rejects(
+    service.verifyComponent({ component: 'Button', decision: 'undo' }),
+    /no verification to undo/,
+  );
+  const verified = byName(
+    await service.verifyComponent({
+      component: 'Button',
+      decision: 'verify',
+      note: ' Both themes ',
+    }),
+  ).Button;
+  assert.equal(verified.done, true);
+  assert.equal(verified.verifiedBy, 'Test');
+  const manifestFile = path.join(root, '.github', 'coreai-migration.json');
+  const written = JSON.parse(await readFile(manifestFile, 'utf8')).components.Button.verified;
+  assert.equal(written.note, 'Both themes');
+  assert.equal(written.commit, 'a'.repeat(40));
+  await assert.rejects(
+    service.verifyComponent({ component: 'Button', decision: 'verify' }),
+    /already verified/,
+  );
+
+  const undone = byName(await service.verifyComponent({ component: 'Button', decision: 'undo' }));
+  assert.equal(undone.Button.awaitingVerification, true);
+  assert.equal(JSON.parse(await readFile(manifestFile, 'utf8')).components.Button, undefined);
 });

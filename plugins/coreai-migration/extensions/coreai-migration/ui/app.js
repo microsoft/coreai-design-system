@@ -16,6 +16,8 @@ const ICONS = {
   pr: 'M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z',
   draft:
     'M3.25 1A2.25 2.25 0 0 1 4 5.372v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.251 2.251 0 0 1 3.25 1Zm9.5 14a2.25 2.25 0 1 1 0-4.5 2.25 2.25 0 0 1 0 4.5ZM2.5 3.25a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0ZM3.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm9.5 0a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM14 7.5a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Zm0-4.25a1.25 1.25 0 1 1-2.5 0 1.25 1.25 0 0 1 2.5 0Z',
+  branch:
+    'M9.5 3.25a2.25 2.25 0 1 1 3 2.122V6A2.5 2.5 0 0 1 10 8.5H6a1 1 0 0 0-1 1v1.128a2.251 2.251 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.5 0v1.836A2.493 2.493 0 0 1 6 7h4a1 1 0 0 0 1-1v-.628A2.25 2.25 0 0 1 9.5 3.25Zm-6 0a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Zm8.25-.75a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5ZM4.25 12a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Z',
   merged:
     'M5.45 5.154A4.25 4.25 0 0 0 9.25 7.5h1.378a2.251 2.251 0 1 1 0 1.5H9.25A5.734 5.734 0 0 1 5 7.123v3.505a2.25 2.25 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.95-.218ZM4.25 13.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm8.5-4.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5ZM5 3.25a.75.75 0 1 0 0 .005V3.25Z',
   closed:
@@ -43,12 +45,20 @@ const CHECK_TEXT = {
   passing: 'Checks passing',
   none: 'No checks',
 };
+const isActive = (c) => c.inProgress || Boolean(c.migration?.pending);
 const FILTERS = [
-  ['all', 'All'],
-  ['todo', 'To do'],
-  ['needs-review', 'Needs review'],
-  ['in-progress', 'In progress'],
-  ['done', 'Done'],
+  ['all', 'All statuses', () => true],
+  ['not-started', 'Not started', (c) => c.status === 'remaining' && !isActive(c)],
+  ['partial', 'Partially migrated', (c) => c.status === 'partial' && !isActive(c)],
+  ['needs-review', 'Needs review', (c) => c.status === 'needs-review'],
+  ['requested', 'Migration requested', (c) => Boolean(c.migration?.pending) && !c.inProgress],
+  ['in-progress', 'In progress (open PR)', (c) => c.inProgress],
+  ['awaiting-verification', 'Awaiting verification', (c) => c.awaitingVerification],
+  ['blocked', 'Blocked', (c) => c.blocked],
+  ['regressed', 'Regressed', (c) => c.regression],
+  ['exceptions', 'Approved exceptions', (c) => c.status === 'exception'],
+  ['complete', 'Complete', (c) => c.done],
+  ['not-found', 'Not found in code', (c) => c.status === 'not-found'],
 ];
 const TABS = [
   ['overview', 'Overview'],
@@ -311,6 +321,9 @@ function confirmMigration(name) {
   const migrationLocations = component.locations.filter((location) => location.state === 'legacy');
   const unlistedLocations = Math.max(0, component.legacyInstances - migrationLocations.length);
   const facts = [
+    ...(component.parts?.length
+      ? [['Includes', component.parts.map((part) => part.name).join(', ')]]
+      : []),
     ['Uses to migrate', `${component.legacyInstances} in ${plural(component.legacyFiles, 'file')}`],
     ['Style overrides to review', String(component.flags.length)],
     ['Owner', component.owner ?? 'None assigned'],
@@ -500,6 +513,198 @@ function migrationControl(component) {
     },
     'Start migration',
   );
+}
+
+function branchUrl(pr) {
+  if (!pr.branch || !pr.url) return undefined;
+  const branch = pr.branch.split('/').map(encodeURIComponent).join('/');
+  return pr.url.replace(/\/pull\/\d+$/, `/tree/${branch}`);
+}
+
+function prLink(pr) {
+  return h(
+    'li',
+    { class: 'PrLink' },
+    prState(pr),
+    pr.url
+      ? h('a', { href: pr.url, target: '_blank', rel: 'noreferrer' }, `#${pr.number}`)
+      : h('span', {}, `#${pr.number}`),
+    pr.title ? h('span', { class: 'PrLink-title' }, pr.title) : null,
+    pr.branch
+      ? h(
+          'a',
+          {
+            class: 'PrLink-branch',
+            href: branchUrl(pr),
+            target: '_blank',
+            rel: 'noreferrer',
+            title: `Open branch ${pr.branch}`,
+          },
+          icon('branch', 12),
+          h('code', {}, pr.branch),
+        )
+      : null,
+    pr.checks && pr.checks.state !== 'none'
+      ? h('span', { class: 'color-fg-muted f6' }, CHECK_TEXT[pr.checks.state])
+      : null,
+    pr.url
+      ? h(
+          'a',
+          { class: 'f6', href: `${pr.url}/files`, target: '_blank', rel: 'noreferrer' },
+          'Review changes',
+        )
+      : null,
+  );
+}
+
+async function saveVerification(name, decision, note) {
+  try {
+    report = await api('/api/components/verify', {
+      method: 'POST',
+      body: { component: name, decision, note },
+    });
+    const message =
+      decision === 'verify'
+        ? `${name} is verified and complete. Commit .github/coreai-migration.json to share it.`
+        : `Removed the verification for ${name}.`;
+    ui.notice = message;
+    ui.error = null;
+    announce(message);
+  } catch (error) {
+    ui.error = error.message;
+    announce(error.message);
+  }
+  render();
+}
+
+function confirmVerification(name) {
+  const component = report.components.find((item) => item.name === name);
+  if (!component) return;
+  const code = report.freshness.code;
+  const coreaiLocations = component.locations.filter((location) => location.state === 'coreai');
+  const note = h('input', {
+    class: 'FormControl-input ReviewNote',
+    type: 'text',
+    id: 'verify-note',
+    placeholder: 'Optional, for example “Checked light and dark themes on Settings”',
+  });
+  openDialog(
+    `Review and verify ${name}`,
+    [
+      h(
+        'p',
+        {},
+        `${name} is fully migrated on ${code.ref}. Check it in the running product, then verify it to mark it complete.`,
+      ),
+      h(
+        'dl',
+        { class: 'Facts' },
+        h('dt', {}, 'CoreAI uses'),
+        h('dd', {}, `${component.coreaiInstances} in ${plural(component.files, 'file')}`),
+        component.parts?.length
+          ? [
+              h('dt', {}, 'Includes'),
+              h('dd', {}, component.parts.map((part) => part.name).join(', ')),
+            ]
+          : null,
+        h('dt', {}, 'Evidence'),
+        h('dd', {}, `Commit ${code.shortCommit} on ${code.ref}`),
+      ),
+      h('h3', { class: 'f6' }, 'Changes'),
+      component.prs.length
+        ? h('ul', { class: 'PrLinks' }, component.prs.map(prLink))
+        : h(
+            'p',
+            { class: 'color-fg-muted f6' },
+            'No pull request is linked, so review the locations below on the target branch.',
+          ),
+      coreaiLocations.length
+        ? h(
+            'details',
+            {},
+            h(
+              'summary',
+              { class: 'f6 color-fg-muted' },
+              `Show ${plural(coreaiLocations.length, 'location')} to check`,
+            ),
+            h(
+              'ul',
+              { class: 'Details-list' },
+              coreaiLocations.map((location) =>
+                h(
+                  'li',
+                  {},
+                  h('code', {}, `${location.path}:${location.line}`),
+                  h('span', { class: 'color-fg-muted' }, location.label),
+                ),
+              ),
+            ),
+          )
+        : null,
+      h('h3', { class: 'f6' }, 'Check'),
+      h(
+        'ul',
+        { class: 'Checklist f6' },
+        [
+          'Matches the CoreAI documentation, with no leftover custom colors, spacing, or type',
+          'Light and dark themes, including hover, pressed, selected, disabled, and focus states',
+          'Keyboard access, visible focus, and accessible names are at least as good as before',
+          'Behavior still works, and narrow layouts, long text, and empty states hold up',
+        ].map((item) => h('li', {}, item)),
+      ),
+      h('label', { class: 'f6', for: 'verify-note' }, 'Note'),
+      note,
+      h(
+        'p',
+        { class: 'color-fg-muted' },
+        'Verifying saves your name, today’s date, and the reviewed commit to the manifest. Commit it to share it. You can undo it.',
+      ),
+    ],
+    [
+      h('button', { class: 'btn', type: 'button', onclick: closeDialog }, 'Cancel'),
+      h(
+        'button',
+        {
+          class: 'btn btn-primary',
+          type: 'button',
+          onclick: async (event) => {
+            event.currentTarget.disabled = true;
+            closeDialog();
+            await saveVerification(name, 'verify', note.value);
+          },
+        },
+        'Verify migration',
+      ),
+    ],
+  );
+}
+
+function verifyControl(component) {
+  if (component.awaitingVerification) {
+    return h(
+      'button',
+      {
+        class: 'btn btn-sm',
+        type: 'button',
+        'aria-label': `Review and verify ${component.name}`,
+        onclick: () => confirmVerification(component.name),
+      },
+      'Review and verify',
+    );
+  }
+  if (component.verified) {
+    return h(
+      'button',
+      {
+        class: 'btn btn-sm btn-invisible',
+        type: 'button',
+        'aria-label': `Undo the verification of ${component.name}`,
+        onclick: () => saveVerification(component.name, 'undo'),
+      },
+      'Undo verification',
+    );
+  }
+  return null;
 }
 
 function confirmUpgrade() {
@@ -930,12 +1135,12 @@ function overview() {
     ],
   ].filter(([, value]) => value > 0);
   const stats = [
-    ['Partially migrated', totals.partial, 'todo'],
-    ['Not started', totals.remaining, 'todo'],
+    ['Partially migrated', totals.partial, 'partial'],
+    ['Not started', totals.remaining, 'not-started'],
     ['Needs review', totals.needsReview, 'needs-review'],
-    ['Blocked', totals.blocked, 'todo'],
-    ['Regressions', totals.regressions, 'todo'],
-    ['Exceptions', totals.exceptions, 'done'],
+    ['Blocked', totals.blocked, 'blocked'],
+    ['Regressions', totals.regressions, 'regressed'],
+    ['Exceptions', totals.exceptions, 'exceptions'],
   ];
   const driftText = {
     behind: 'Newer version documented',
@@ -1140,23 +1345,22 @@ function overview() {
 }
 
 function matchesFilter(component) {
-  if (ui.query && !component.name.toLowerCase().includes(ui.query.toLowerCase())) return false;
-  switch (ui.filter) {
-    case 'todo':
-      return !component.done && !component.inProgress && component.status !== 'not-found';
-    case 'needs-review':
-      return component.status === 'needs-review';
-    case 'in-progress':
-      return component.inProgress;
-    case 'done':
-      return component.done;
-    default:
-      return true;
-  }
+  const query = ui.query.toLowerCase();
+  if (
+    query &&
+    !component.name.toLowerCase().includes(query) &&
+    !component.parts?.some((part) => part.name.toLowerCase().includes(query))
+  )
+    return false;
+  const filter = FILTERS.find(([id]) => id === ui.filter) ?? FILTERS[0];
+  return filter[2](component);
 }
 
 function componentRow(component) {
-  const focused = ui.focusComponent?.toLowerCase() === component.name.toLowerCase();
+  const requested = ui.focusComponent?.toLowerCase();
+  const focused =
+    requested === component.name.toLowerCase() ||
+    Boolean(component.parts?.some((part) => part.name.toLowerCase() === requested));
   const meta = [
     component.owner ? `Owner ${component.owner}` : 'No owner',
     `${component.coreaiInstances} CoreAI ${component.coreaiInstances === 1 ? 'use' : 'uses'}`,
@@ -1188,7 +1392,10 @@ function componentRow(component) {
         component.verified
           ? h(
               'span',
-              { class: 'Label Label--success' },
+              {
+                class: 'Label Label--success',
+                title: [component.verifiedAt, component.verifiedNote].filter(Boolean).join(': '),
+              },
               icon('check', 12),
               `Verified by ${component.verifiedBy}`,
             )
@@ -1199,6 +1406,14 @@ function componentRow(component) {
         { class: 'Box-row-meta' },
         meta.map((item) => h('span', {}, item)),
       ),
+      component.parts?.length
+        ? h(
+            'div',
+            { class: 'Box-row-meta' },
+            h('span', {}, `Includes ${component.parts.map((part) => part.name).join(', ')}`),
+          )
+        : null,
+      component.prs.length ? h('ul', { class: 'PrLinks' }, component.prs.map(prLink)) : null,
       component.legacyKinds.length
         ? h('div', { class: 'Box-row-meta' }, component.legacyKinds.join(' · '))
         : null,
@@ -1252,20 +1467,7 @@ function componentRow(component) {
           )
         : null,
     ),
-    h(
-      'div',
-      { class: 'Box-row-actions' },
-      component.prs.map((pr) =>
-        pr.url
-          ? h(
-              'a',
-              { href: pr.url, target: '_blank', rel: 'noreferrer', class: 'f6' },
-              `#${pr.number}`,
-            )
-          : h('span', { class: 'f6 color-fg-muted' }, `#${pr.number}`),
-      ),
-      migrationControl(component),
-    ),
+    h('div', { class: 'Box-row-actions' }, migrationControl(component), verifyControl(component)),
   );
 }
 
@@ -1276,21 +1478,20 @@ function components() {
       'div',
       { class: 'Toolbar' },
       h(
-        'div',
-        { class: 'SegmentedControl', role: 'group', 'aria-label': 'Filter components' },
-        FILTERS.map(([id, label]) =>
+        'select',
+        {
+          class: 'FormControl-select',
+          'aria-label': 'Filter components by status',
+          onchange: (event) => {
+            ui.filter = event.target.value;
+            render();
+          },
+        },
+        FILTERS.map(([id, label, predicate]) =>
           h(
-            'button',
-            {
-              class: 'SegmentedControl-item',
-              type: 'button',
-              'aria-pressed': String(ui.filter === id),
-              onclick: () => {
-                ui.filter = id;
-                render();
-              },
-            },
-            label,
+            'option',
+            { value: id, selected: ui.filter === id },
+            `${label} (${report.components.filter(predicate).length})`,
           ),
         ),
       ),
@@ -2244,7 +2445,9 @@ function renderPanel() {
   panel.replaceChildren(...[panelContent()].flat(Infinity).filter(Boolean));
   if (ui.focusPending && ui.tab === 'components') {
     const row = [...panel.querySelectorAll('[data-component-name]')].find(
-      (item) => item.dataset.componentName.toLowerCase() === ui.focusComponent.toLowerCase(),
+      (item) =>
+        item.dataset.componentName.toLowerCase() === ui.focusComponent.toLowerCase() ||
+        item.classList.contains('ComponentRow--focused'),
     );
     if (row) {
       row.scrollIntoView({ block: 'center' });

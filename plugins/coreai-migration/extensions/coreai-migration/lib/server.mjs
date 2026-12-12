@@ -167,6 +167,14 @@ export async function startDashboardServer({ service, requestAi, startMigration 
         });
         broadcast({ type: 'changed' });
         send(res, 200, report);
+      } else if (url.pathname === '/api/components/verify') {
+        const report = await service.verifyComponent({
+          component: String(body.component ?? ''),
+          decision: String(body.decision ?? ''),
+          note: typeof body.note === 'string' ? body.note : undefined,
+        });
+        broadcast({ type: 'changed' });
+        send(res, 200, report);
       } else if (url.pathname === '/api/upgrades/start') {
         const prompt = await service.requestUpgrade(body.targetVersion);
         // A failed send can have unknown delivery. Retain the request to prevent

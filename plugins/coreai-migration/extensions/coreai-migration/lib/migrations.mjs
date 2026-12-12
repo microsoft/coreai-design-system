@@ -56,6 +56,9 @@ function plural(count, word) {
 export function migrationBrief({ component, manifest, code, request, skillsDir }) {
   const legacy = component.locations.filter((location) => location.state === 'legacy');
   const facts = [
+    component.parts?.length
+      ? `Compound component: includes ${component.parts.map((part) => part.name).join(', ')}.`
+      : null,
     `Status: ${component.statusLabel}; ${plural(component.legacyInstances, 'use')} to migrate in ${plural(component.legacyFiles, 'file')}; ${component.coreaiInstances} CoreAI ${component.coreaiInstances === 1 ? 'use' : 'uses'}.`,
     `Owner: ${component.owner ?? 'none assigned'}.`,
     component.workItem ? `Work item: ${component.workItem}` : null,
@@ -97,9 +100,13 @@ export function migrationBrief({ component, manifest, code, request, skillsDir }
     '',
     'Instructions:',
     `1. Follow the coreai-ui-migration skill. If it isn't available, read ${skillsDir}/coreai-ui-migration/SKILL.md. Repository and user skills take precedence where they apply.`,
-    `2. Migrate only ${component.name}. The locations above are a starting point; confirm every instance in the current code.`,
+    `2. Migrate only ${component.name}${
+      component.parts?.length
+        ? ` and its parts (${component.parts.map((part) => part.name).join(', ')}) together, so no part is left on the old package`
+        : ''
+    }. The locations above are a starting point; confirm every instance in the current code.`,
     "3. Stop at the skill's compatibility gate and ask me about each gap before changing behavior.",
-    `4. Don't open a pull request until I ask. When I do, follow ${skillsDir}/coreai-migration-pr/SKILL.md, apply the "${manifest.prLabel}" label, and add the PR number to components["${component.name}"].prs in .github/coreai-migration.json so the dashboard tracks it.`,
+    `4. Don't open a pull request until I ask. When I do, follow ${skillsDir}/coreai-migration-pr/SKILL.md, apply the "${manifest.prLabel}" label, include the line "CoreAI-Migration: ${component.name}" in the description, and add the PR number to components["${component.name}"].prs in .github/coreai-migration.json so the dashboard tracks it.`,
   );
   return lines.join('\n');
 }

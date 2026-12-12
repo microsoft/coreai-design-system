@@ -19,8 +19,12 @@ guidance.
 
 1. Add the label named in `.github/coreai-migration.json` (`prLabel`, default
    `coreai-migration`). Create the label only with the user's approval.
-2. Add the PR number to `components.<Component>.prs` in the manifest, so the dashboard links it
-   without guessing. Keep this to the migrated component's entry.
+2. Add a line `CoreAI-Migration: <Component>` to the description (for example
+   `CoreAI-Migration: Accordion`), so the dashboard links the open PR to that component and
+   shows its branch. Use the dashboard's component name; parts such as `AccordionItem` are
+   tracked with their parent. Also add the PR number to `components.<Component>.prs` in the
+   manifest, which keeps the link after the PR merges. Keep this to the migrated component's
+   entry.
 3. In the description, state:
    - which component family was migrated, and that every instance in scope was covered;
    - CoreAI props, variants, or tokens adopted and custom code removed;

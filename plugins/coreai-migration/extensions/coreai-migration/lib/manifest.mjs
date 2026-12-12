@@ -81,7 +81,11 @@ export function normalizeManifest(raw, { defaultBranch, portal }) {
             .map((item) => ({ reason: stringOr(item.reason, 'Blocked'), url: item.url }))
         : [],
       verified: isObject(value.verified)
-        ? { by: stringOr(value.verified.by, 'Unknown'), date: value.verified.date }
+        ? {
+            by: stringOr(value.verified.by, 'Unknown'),
+            date: value.verified.date,
+            note: stringOr(value.verified.note, undefined),
+          }
         : undefined,
       reviewNotes: Array.isArray(value.reviewNotes) ? value.reviewNotes.filter(isObject) : [],
     };
@@ -135,6 +139,7 @@ export function normalizeManifest(raw, { defaultBranch, portal }) {
       mappings,
       exceptions,
       patternReviews,
+      standaloneComponents: stringList(raw.standaloneComponents),
     },
     errors,
   };

@@ -28,6 +28,72 @@ const byPath = (a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : a.line - 
 const compareText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const plural = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
+// Components whose names extend another component's name but are separate components.
+export const STANDALONE_COMPONENTS = ['LinkButton', 'MenuButton', 'TagPicker'];
+
+/**
+ * Maps each component name to the compound component it belongs to, so
+ * AccordionItem, AccordionHeader, and AccordionPanel are tracked with Accordion.
+ * A name joins the longest other name it extends at a word boundary
+ * (TableCellLayout -> TableCell -> Table). Standalone names keep their own row.
+ */
+export function componentGroups(names, standalone = []) {
+  const keep = new Set([...STANDALONE_COMPONENTS, ...standalone]);
+  const sorted = [...new Set(names)]
+    .filter((name) => name !== NON_COMPONENT_FAMILY)
+    .sort((a, b) => a.length - b.length || compareText(a, b));
+  const roots = new Map([[NON_COMPONENT_FAMILY, NON_COMPONENT_FAMILY]]);
+  for (const name of sorted) {
+    const parent = keep.has(name)
+      ? undefined
+      : sorted
+          .filter(
+            (candidate) =>
+              candidate.length < name.length &&
+              name.startsWith(candidate) &&
+              /[A-Z]/.test(name[candidate.length]),
+          )
+          .at(-1);
+    roots.set(name, parent ? roots.get(parent) : name);
+  }
+  return roots;
+}
+
+function groupFamilies(families, manifest, warnings) {
+  const names = [...families.keys(), ...Object.keys(manifest.components)];
+  const roots = componentGroups(names, manifest.standaloneComponents);
+  for (const [name, decisions] of Object.entries(manifest.components)) {
+    const root = roots.get(name);
+    // Review notes are per location, so they stay valid on a part; other decisions belong to the group.
+    const groupDecisions = ['owner', 'priority', 'workItem', 'notes', 'verified'].some(
+      (field) => decisions[field] !== undefined,
+    );
+    if (root !== name && (groupDecisions || decisions.prs.length || decisions.blockedBy.length)) {
+      warnings.push(
+        `Manifest entry "${name}" is part of ${root}, so it is tracked with ${root}. Move its decisions to "${root}" or add "${name}" to "standaloneComponents".`,
+      );
+    }
+  }
+  const groups = new Map();
+  for (const entry of families.values()) {
+    const root = roots.get(entry.name) ?? entry.name;
+    if (!groups.has(root)) {
+      groups.set(root, { name: root, parts: new Set(), coreai: [], legacy: [], review: [] });
+    }
+    const group = groups.get(root);
+    group.parts.add(entry.name);
+    group.coreai.push(...entry.coreai);
+    group.legacy.push(...entry.legacy);
+    group.review.push(...entry.review);
+  }
+  for (const name of Object.keys(manifest.components)) {
+    if (roots.get(name) === name && !groups.has(name)) {
+      groups.set(name, { name, parts: new Set([name]), coreai: [], legacy: [], review: [] });
+    }
+  }
+  return groups;
+}
+
 function collectFamilies(scan, manifest, renames) {
   const families = new Map();
   const family = (name) => {
@@ -40,7 +106,7 @@ function collectFamilies(scan, manifest, renames) {
     const aliased = isAliasedToCoreai(path, declarations);
     for (const usage of findings.usages) {
       const entry = family(usage.family);
-      const location = { path, line: usage.line, via: usage.via };
+      const location = { path, line: usage.line, via: usage.via, part: usage.family };
       // An npm alias already resolves the retired name to CoreAI; only a rename remains.
       const resolvesToCoreai =
         usage.kind === 'coreai' || (usage.kind === 'legacy-coreai' && aliased);
@@ -63,6 +129,7 @@ function collectFamilies(scan, manifest, renames) {
           via: 'jsx',
           kind: 'custom-mapped',
           custom: custom.name,
+          part: mapping.coreai,
         });
       }
     }
@@ -70,10 +137,15 @@ function collectFamilies(scan, manifest, renames) {
   return families;
 }
 
-function exceptionFor(exceptions, name, path) {
+function partLabel(label, item, entry) {
+  return item.part && item.part !== entry.name ? `${label} · ${item.part}` : label;
+}
+
+function exceptionFor(exceptions, name, item) {
   return exceptions.find(
     (exception) =>
-      exception.component === name && (!exception.files.length || exception.files.includes(path)),
+      (exception.component === name || exception.component === item.part) &&
+      (!exception.files.length || exception.files.includes(item.path)),
   );
 }
 
@@ -142,10 +214,11 @@ export function buildReport({
   const pullRequests = new Map((prs?.pullRequests ?? []).map((pr) => [pr.number, pr]));
   const linkedNumbers = new Set();
   const renames = [];
-  const families = scan ? collectFamilies(scan, manifest, renames) : new Map();
-  for (const name of Object.keys(manifest.components)) {
-    if (!families.has(name)) families.set(name, { name, coreai: [], legacy: [], review: [] });
-  }
+  const families = groupFamilies(
+    scan ? collectFamilies(scan, manifest, renames) : new Map(),
+    manifest,
+    warnings,
+  );
 
   const previous = scan
     ? history.filter((snapshot) => snapshot.commit !== scan.commit).at(-1)
@@ -160,10 +233,10 @@ export function buildReport({
       reviewNotes: [],
     };
     const activeLegacy = entry.legacy.filter(
-      (item) => !exceptionFor(manifest.exceptions, entry.name, item.path),
+      (item) => !exceptionFor(manifest.exceptions, entry.name, item),
     );
     const activeReview = entry.review.filter(
-      (item) => !exceptionFor(manifest.exceptions, entry.name, item.path),
+      (item) => !exceptionFor(manifest.exceptions, entry.name, item),
     );
     const found = entry.coreai.length + entry.legacy.length > 0;
 
@@ -178,22 +251,30 @@ export function buildReport({
     const awaitingVerification = status === 'migrated' && requireVerification && !verified;
     const done = DONE_STATUSES.has(status) && !awaitingVerification;
 
-    const linkedPrs = decisions.prs.map((number) => {
-      linkedNumbers.add(number);
-      return pullRequests.get(number) ?? { number, status: 'unknown' };
-    });
+    const names = new Set([entry.name, ...entry.parts].map((name) => name.toLowerCase()));
+    const declared = [...pullRequests.values()]
+      .filter((pr) => pr.declares?.some((name) => names.has(name.toLowerCase())))
+      .map((pr) => pr.number);
+    const linkedPrs = [...new Set([...decisions.prs, ...declared])]
+      .sort((a, b) => a - b)
+      .map((number) => {
+        linkedNumbers.add(number);
+        return pullRequests.get(number) ?? { number, status: 'unknown' };
+      });
     const inProgress = linkedPrs.some((pr) => OPEN_PR.has(pr.status));
     const blocked = !done && decisions.blockedBy.length > 0;
 
     const flags = activeReview.map((item) => {
-      const note = decisions.reviewNotes.find(
-        (candidate) => candidate.path === item.path && candidate.line === item.line,
-      );
+      const note = [
+        ...decisions.reviewNotes,
+        ...(item.part !== entry.name ? (manifest.components[item.part]?.reviewNotes ?? []) : []),
+      ].find((candidate) => candidate.path === item.path && candidate.line === item.line);
       return {
         type: 'style-override',
-        label: `Custom ${item.attrs.join(' and ')} on a CoreAI component`,
+        label: `Custom ${item.attrs.join(' and ')} on ${item.part !== entry.name ? item.part : 'a CoreAI component'}`,
         path: item.path,
         line: item.line,
+        part: item.part,
         note: note ? `Confirmed ${note.classification} by ${note.approvedBy}` : undefined,
       };
     });
@@ -211,6 +292,8 @@ export function buildReport({
       done,
       verified,
       verifiedBy: decisions.verified?.by,
+      verifiedAt: decisions.verified?.date,
+      verifiedNote: decisions.verified?.note,
       awaitingVerification,
       inProgress,
       blocked,
@@ -231,13 +314,29 @@ export function buildReport({
         .sort()
         .map((kind) => LEGACY_KIND_LABELS[kind] ?? kind),
       flags,
+      parts: [...entry.parts]
+        .filter((part) => part !== entry.name)
+        .sort(compareText)
+        .map((part) => ({
+          name: part,
+          coreaiInstances: entry.coreai.filter((item) => item.part === part).length,
+          legacyInstances: activeLegacy.filter((item) => item.part === part).length,
+        })),
       locations: [
         ...activeLegacy.map((item) => ({
           ...item,
           state: 'legacy',
-          label: item.custom ? `Custom ${item.custom}` : LEGACY_KIND_LABELS[item.kind],
+          label: partLabel(
+            item.custom ? `Custom ${item.custom}` : LEGACY_KIND_LABELS[item.kind],
+            item,
+            entry,
+          ),
         })),
-        ...entry.coreai.map((item) => ({ ...item, state: 'coreai', label: 'CoreAI' })),
+        ...entry.coreai.map((item) => ({
+          ...item,
+          state: 'coreai',
+          label: partLabel('CoreAI', item, entry),
+        })),
       ]
         .sort(byPath)
         .slice(0, 300),
@@ -532,12 +631,14 @@ export function componentDetails(report, name) {
   if (!report.components.length) {
     throw new Error('No component inventory is available. Refresh the dashboard first.');
   }
-  const component = report.components.find(
-    (item) => item.name.toLowerCase() === requested.toLowerCase(),
-  );
+  const lower = requested.toLowerCase();
+  const component =
+    report.components.find((item) => item.name.toLowerCase() === lower) ??
+    report.components.find((item) => item.parts?.some((part) => part.name.toLowerCase() === lower));
   if (!component) throw new Error(`${requested} is not in the scanned component inventory.`);
   return {
     component,
+    matchedPart: component.name.toLowerCase() === lower ? undefined : requested,
     freshness: { code: report.freshness.code, prs: report.freshness.prs },
     analysisLimits:
       'The scan reports observed imports, JSX locations, and style override signals. It does not infer runtime dependencies or predict behavior changes.',

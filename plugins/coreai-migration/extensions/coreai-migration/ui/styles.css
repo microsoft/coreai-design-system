@@ -616,32 +616,6 @@ button.Stat:hover {
   margin-bottom: 16px;
 }
 
-.SegmentedControl {
-  display: inline-flex;
-  flex-wrap: wrap;
-  padding: 2px;
-  border: 1px solid var(--cm-border);
-  border-radius: var(--cm-radius);
-  background: var(--cm-bg-muted);
-}
-
-.SegmentedControl-item {
-  padding: 4px 12px;
-  border: 1px solid transparent;
-  border-radius: 5px;
-  background: transparent;
-  color: var(--cm-fg);
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-
-.SegmentedControl-item[aria-pressed='true'] {
-  border-color: var(--cm-border);
-  background: var(--cm-bg);
-  font-weight: var(--font-weight-semibold, 600);
-}
-
 .FormControl-input {
   min-width: 220px;
   height: 32px;
@@ -651,6 +625,69 @@ button.Stat:hover {
   background: var(--cm-bg);
   color: var(--cm-fg);
   font: inherit;
+}
+
+.FormControl-select {
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--cm-border);
+  border-radius: var(--cm-radius);
+  background: var(--cm-bg-muted);
+  color: var(--cm-fg);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* Pull requests linked to a component */
+.PrLinks {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.PrLink {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  align-items: center;
+  font-size: 12px;
+}
+
+.PrLink .State {
+  padding: 0 8px;
+  line-height: 20px;
+}
+
+.PrLink-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--cm-fg-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 32ch;
+}
+
+.PrLink-branch {
+  display: inline-flex;
+  gap: 4px;
+  align-items: center;
+  color: var(--cm-fg-muted);
+}
+
+.PrLink-branch code {
+  padding: 0 4px;
+  border-radius: var(--cm-radius);
+  background: var(--cm-bg-muted);
+  color: var(--cm-accent, inherit);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.Checklist {
+  margin: 4px 0 12px;
+  padding-left: 20px;
 }
 
 /* Details */

@@ -92,6 +92,9 @@ opening a draft PR after successful checks; an ordinary component brief does not
 
 ## Boundaries
 
+- Never verify a component yourself. A person records design verification with **Review and
+  verify** in the canvas after checking the running product; point them to it and to
+  `coreai-migration-verify` for the checklist.
 - Do not edit files, approve suggestions, change the manifest, create issues or open pull requests while
   completing a suggestion request or handing off work. A person approves suggestions in
   the dashboard. A component-migration session asks before opening a pull request; a confirmed

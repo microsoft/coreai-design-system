@@ -66,7 +66,12 @@
             "required": ["by", "date"],
             "properties": {
               "by": { "type": "string" },
-              "date": { "type": "string", "format": "date" }
+              "date": { "type": "string", "format": "date" },
+              "commit": {
+                "type": "string",
+                "description": "Target-branch commit that was reviewed."
+              },
+              "note": { "type": "string" }
             }
           },
           "reviewNotes": { "type": "array", "items": { "type": "object" } }
@@ -108,6 +113,11 @@
           "approvedAt": { "type": "string", "format": "date" }
         }
       }
+    },
+    "standaloneComponents": {
+      "type": "array",
+      "description": "Components to keep as their own row even though their name extends another component's name (for example, TabList is otherwise tracked with Tab). LinkButton, MenuButton, and TagPicker are standalone by default.",
+      "items": { "type": "string" }
     },
     "patternReviews": {
       "type": "array",

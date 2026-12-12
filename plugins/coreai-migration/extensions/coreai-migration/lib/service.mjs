@@ -370,6 +370,51 @@ export function createMigrationService(
       return report();
     },
     /**
+     * Records a person's design verification of a migrated component in the
+     * manifest, which completes it under "merged-and-verified", or removes it
+     * when decision is "undo".
+     */
+    async verifyComponent({ component: name, decision, note } = {}) {
+      if (typeof name !== 'string' || !name) throw new Error('Provide the component name.');
+      if (decision !== 'verify' && decision !== 'undo') {
+        throw new Error('Decision must be "verify" or "undo".');
+      }
+      const info = await loadManifest();
+      if (info.invalid) throw new Error(info.errors.join(' '));
+      const current = await report();
+      const component = current.components.find((item) => item.name === name);
+      if (!component)
+        throw new Error(`${name} isn't in the scanned inventory. Refresh and try again.`);
+      if (decision === 'verify' && !component.awaitingVerification) {
+        throw new Error(
+          component.verified
+            ? `${name} is already verified.`
+            : `${name} isn't fully migrated on ${current.freshness.code?.ref ?? 'the target branch'} yet, so it can't be verified.`,
+        );
+      }
+      if (decision === 'undo' && !component.verified) {
+        throw new Error(`${name} has no verification to undo.`);
+      }
+      const raw = info.exists
+        ? structuredClone(info.raw)
+        : starterManifest({ portal, targetBranch: info.manifest.targetBranch });
+      raw.components ??= {};
+      raw.components[name] ??= {};
+      if (decision === 'verify') {
+        raw.components[name].verified = {
+          by: await gitUserName(root),
+          date: new Date().toISOString().slice(0, 10),
+          commit: current.freshness.code?.commit,
+          ...(typeof note === 'string' && note.trim() ? { note: note.trim() } : {}),
+        };
+      } else {
+        delete raw.components[name].verified;
+        if (!Object.keys(raw.components[name]).length) delete raw.components[name];
+      }
+      await writeManifest(root, raw);
+      return report();
+    },
+    /**
      * Records a person's decision on a pattern review item in the manifest, or
      * removes it when decision is "undo".
      */

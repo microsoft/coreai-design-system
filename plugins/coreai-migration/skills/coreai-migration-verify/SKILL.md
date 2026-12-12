@@ -30,9 +30,11 @@ the dashboard lists for it:
 
 ## Record the result
 
-- If every check passes, ask the user to confirm before recording verification. Then set
-  `components.<Component>.verified` to `{ "by": "<reviewer>", "date": "<YYYY-MM-DD>" }` in
-  `.github/coreai-migration.json` for review in a pull request.
+- If every check passes, ask the user to confirm before recording verification. The easiest
+  way is the dashboard's **Review and verify** button on the component, which records the
+  reviewer, date, and reviewed commit. Otherwise set `components.<Component>.verified` to
+  `{ "by": "<reviewer>", "date": "<YYYY-MM-DD>" }` in `.github/coreai-migration.json` for
+  review in a pull request.
 - If any check fails, do not record verification. Report each failure with its location and
   expected CoreAI behavior so it can be fixed or recorded as an exception.
 - State which checks were not performed, such as an unavailable theme or browser.

@@ -7,7 +7,15 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
 
 - **A migration dashboard canvas.** See completed components, partial and remaining work, a
   prioritized next-up list, blockers, regressions, approved exceptions, and migration pull
-  requests that are open, draft, or closed without merging.
+  requests that are open, draft, or closed without merging. Filter components by any status,
+  such as not started, needs review, in progress, or awaiting verification.
+- **Compound components stay together.** Parts such as `AccordionItem` and `AccordionPanel` are
+  tracked and migrated with `Accordion`, so a migration doesn't leave parts on the old package.
+- **Pull requests and branches on each component.** Each component lists its migration PRs with
+  their state, checks, branch, and a link to review the changes.
+- **Review and verify.** When a component is fully migrated, **Review and verify** shows its
+  PRs, the locations to check, and a design checklist. Verifying it records who checked it and
+  marks it complete.
 - **Deterministic progress.** Status comes from scanning the target branch's latest commit and
   checking pull requests with the GitHub CLI. Opening or refreshing the dashboard uses no AI.
 - **Shared decisions.** Owners, priorities, scope, mappings, and exceptions live in
@@ -18,8 +26,8 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
   person approves it.
 - **Start a migration from the dashboard.** Choose **Start migration** on a component, confirm
   its details, and Copilot creates a separate worktree session that migrates it with
-  `coreai-ui-migration`. The component shows **Migration requested** until a pull request is
-  linked in the manifest. Components that are complete, excepted, or covered by an open pull
+  `coreai-ui-migration`. The component shows **Migration requested** until its pull request
+  appears. Components that are complete, excepted, or covered by an open pull
   request can't be started.
 - **Check design-system patterns.** The **Patterns** tab lists every template from the published
   CoreAI `llms.txt` and reports whether the portal needs alignment, needs review, matches, or
@@ -93,7 +101,14 @@ Uncommitted and unmerged changes do not count toward progress.
 | Approved exception | Remaining differences are recorded as exceptions in the manifest.                             |
 
 With the default `merged-and-verified` definition of done, migrated components count as
-complete only after `components.<Name>.verified` is recorded.
+complete only after someone chooses **Review and verify**, which records
+`components.<Name>.verified` in the manifest. Commit the change to share it.
+
+A pull request is linked to a component when its description has a line such as
+`CoreAI-Migration: Accordion`, or when its number is in `components.<Name>.prs`. Sessions
+started from the dashboard add both. Components whose names extend another component's name,
+such as `AccordionItem`, are tracked with that component; list a name in
+`standaloneComponents` to keep it separate.
 
 When a `package.json` aliases the retired `@coreai/fluentui-react` name to the CoreAI package
 (`"npm:@coreai-ds/react-components@..."`), those imports count as CoreAI. The dashboard lists them
