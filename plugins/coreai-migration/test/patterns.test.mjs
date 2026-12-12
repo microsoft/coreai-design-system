@@ -183,12 +183,16 @@ test('a shell is a ShellAndNavigation candidate only when it renders side naviga
         'src/Navbar.tsx': 'export const Navbar = () => <header />;',
         'src/AppLayout.tsx':
           'export function AppShell() { return <div><Sidebar /><main /></div>; }',
+        'src/ImportOnly.tsx':
+          "import { Nav } from '@fluentui/react-nav-preview';\nexport const HeaderShell = () => <header />;",
+        'src/FluentLayout.tsx':
+          "import { Nav } from '@fluentui/react-nav-preview';\nexport const FluentShell = () => <div><Nav /></div>;",
       }),
     }),
   );
   assert.deepEqual(
     items.ShellAndNavigation.locations.map((item) => item.name),
-    ['AppShell'],
+    ['AppShell', '@fluentui/react-nav-preview', 'FluentShell', '@fluentui/react-nav-preview'],
   );
   assert.deepEqual(
     items.TopNav.locations.map((item) => item.name),

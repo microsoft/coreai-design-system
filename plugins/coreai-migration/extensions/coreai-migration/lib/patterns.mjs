@@ -196,14 +196,13 @@ function collectEvidence(rule, patternName, scan) {
           label: 'Fluent preview Nav; compare with the CoreAI shell template',
         });
       }
-      // A shell is only a candidate when its file also renders side navigation.
-      const hasSideNav =
-        navImports.length > 0 ||
-        (findings.usages ?? []).some((usage) => SIDE_NAV_COMPONENTS.test(usage.family)) ||
-        [...(findings.definitions ?? []), ...(findings.customUsages ?? [])].some((item) =>
-          rule.names.test(item.name),
-        );
-      if (hasSideNav) {
+      // A shell is only a candidate when its file renders side navigation in JSX;
+      // an import or definition alone doesn't show the shell uses it.
+      const rendersSideNav =
+        (findings.usages ?? []).some(
+          (usage) => usage.via === 'jsx' && SIDE_NAV_COMPONENTS.test(usage.family),
+        ) || (findings.customUsages ?? []).some((usage) => rule.names.test(usage.name));
+      if (rendersSideNav) {
         for (const definition of findings.definitions ?? []) {
           if (SHELL.test(definition.name)) {
             candidates.push({
