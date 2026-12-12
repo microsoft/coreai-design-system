@@ -16,6 +16,9 @@ meaningful changes, not documentation snapshots or npm package releases.
   worktree session.
 - Bundle the `coreai-ui-migration` skill and three migration-only skills. No
   documentation site or component package change.
+- Support component-specific status and scope review from natural-language
+  requests. The focused dashboard expands scanned locations and style flags;
+  starting a migration still requires confirmation.
 
 ## Improve docsite typography - 2026-12-10
 

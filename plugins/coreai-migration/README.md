@@ -49,6 +49,11 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
    Open the CoreAI migration dashboard.
    ```
 
+   You can also ask `Check migration status of Button` to open the dashboard focused on that
+   component, or `Start migrating Label` to review its scanned uses and flags before confirming
+   a separate migration session. The scanner shows observed imports and JSX uses; it does not
+   predict runtime or behavior impact.
+
 3. Select **Create manifest** to add `.github/coreai-migration.json`, then commit it. Add owners
    and priorities under `components`, and label migration pull requests `coreai-migration`.
 

@@ -4,6 +4,7 @@
 import { CanvasError, createCanvas, joinSession } from '@microsoft/copilot-sdk/extension';
 import path from 'node:path';
 import { findRepoRoot } from './lib/git.mjs';
+import { componentDetails } from './lib/report.mjs';
 import { startDashboardServer } from './lib/server.mjs';
 import { createMigrationService } from './lib/service.mjs';
 import { SUGGESTION_KINDS, TRIAGE_CLASSIFICATIONS } from './lib/suggestions.mjs';
@@ -37,6 +38,14 @@ function panelFor(instanceId) {
   return panel;
 }
 
+function dashboardUrl(server, component) {
+  const url = new URL(server.url);
+  if (typeof component === 'string' && component.trim()) {
+    url.searchParams.set('component', component.trim());
+  }
+  return url.toString();
+}
+
 function aiPrompt(kind, instanceId, count) {
   const task =
     kind === 'mapping'
@@ -64,6 +73,10 @@ await joinSession({
             repoPath: {
               type: 'string',
               description: 'Repository to report on. Defaults to the session working directory.',
+            },
+            component: {
+              type: 'string',
+              description: 'Optional component to find, expand, and focus in the dashboard.',
             },
           },
           additionalProperties: false,
@@ -99,6 +112,22 @@ await joinSession({
                 warnings: report.warnings,
               };
             },
+          },
+          {
+            name: 'get_component',
+            description:
+              'Return one component’s migration status, scanned locations, style flags, pull requests, migration availability, and scan freshness.',
+            inputSchema: {
+              type: 'object',
+              properties: { component: { type: 'string' } },
+              required: ['component'],
+              additionalProperties: false,
+            },
+            handler: async ({ instanceId, input }) =>
+              componentDetails(
+                await serviceFor(panelFor(instanceId).root).report(),
+                input.component,
+              ),
           },
           {
             name: 'status_report',
@@ -171,7 +200,10 @@ await joinSession({
           const root = await resolveRoot(input, workingDirectory);
           const existing = panels.get(instanceId);
           if (existing?.root === root) {
-            return { title: `CoreAI migration: ${path.basename(root)}`, url: existing.server.url };
+            return {
+              title: `CoreAI migration: ${path.basename(root)}`,
+              url: dashboardUrl(existing.server, input?.component),
+            };
           }
           if (existing) await existing.server.close();
           const service = serviceFor(root);
@@ -181,7 +213,10 @@ await joinSession({
             startMigration: (prompt) => session.send({ prompt }),
           });
           panels.set(instanceId, { root, server });
-          return { title: `CoreAI migration: ${path.basename(root)}`, url: server.url };
+          return {
+            title: `CoreAI migration: ${path.basename(root)}`,
+            url: dashboardUrl(server, input?.component),
+          };
         },
         onClose: async ({ instanceId }) => {
           const panel = panels.get(instanceId);

@@ -1,6 +1,6 @@
 ---
 name: coreai-ui-migration
-description: Migrate one existing React UI element or component to the CoreAI design system (@coreai-ds/react-components) in any repository. Use when aligning an individual control, such as an avatar, button, card, or menu, with CoreAI documentation, props, tokens, and theming without a broad redesign.
+description: Migrate one existing React UI element or component to the CoreAI design system (@coreai-ds/react-components) in any repository. Use for direct implementation requests. If the user asks for migration status, scanned impact, or to start through the migration dashboard, defer to the CoreAI migration dashboard skill first; do not begin edits before its dashboard confirmation.
 ---
 
 # CoreAI UI migration

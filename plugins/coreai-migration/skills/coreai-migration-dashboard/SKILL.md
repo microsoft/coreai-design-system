@@ -1,12 +1,28 @@
 ---
 name: coreai-migration-dashboard
-description: Use only for CoreAI design-system migration tracking - opening the CoreAI migration dashboard canvas, answering questions about a portal's migration status, or completing a mapping, triage, or start-migration request sent by that dashboard.
+description: Use only for CoreAI design-system migration tracking - opening the dashboard, answering portal or component migration-status and scanned-impact questions, guiding a user to start a migration after reviewing its scope, or completing a mapping, triage, or confirmed start-migration request from that dashboard.
 ---
 
 # CoreAI migration dashboard
 
 The `coreai-migration` canvas reports migration status from deterministic scans. Use it to read
 status and to supply evidence-backed suggestions. Never treat your own judgment as completion.
+
+## Check a component or review migration scope
+
+1. Open or focus the canvas with `open_canvas` (`canvasId: "coreai-migration"`) and input
+   `{ "component": "<exact component name>" }`. Pass `repoPath` only when the portal is not the
+   session's working directory.
+2. Call `get_component` with the component name. If the inventory is empty, call `refresh` once and
+   retry. If the name is not present after refresh, say it was not found rather than guessing at a
+   similarly named component.
+3. Report its status, legacy and CoreAI uses, files, owner, flags, linked PRs, migration blockers,
+   and the scan commit/PR-check freshness. Treat the returned locations as static scan evidence:
+   they are not a dependency graph or a prediction of runtime or behavior impact.
+4. For requests like “start migrating Button,” do not edit files or create a session in this
+   conversation. Show the focused canvas and explain that **Start migration** opens a confirmation
+   with the scanned uses, style flags, warnings, and blockers. A session is handed off only after
+   the person confirms in that dialog.
 
 ## Read status
 
@@ -53,3 +69,5 @@ and includes a migration brief between `<<<MIGRATION_BRIEF` and `MIGRATION_BRIEF
   the dashboard, and the migration session asks before opening a pull request.
 - If this repository has its own migration-tracking guidance, follow it first and report
   conflicts rather than overriding it.
+- Do not claim a complete blast-radius or breakage analysis: the scanner does not model runtime
+  dependencies or behavior.

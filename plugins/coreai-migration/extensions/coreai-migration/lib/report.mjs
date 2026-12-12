@@ -497,8 +497,27 @@ export function statusReportMarkdown(report) {
       ...report.pullRequests.closedUnmerged.map((pr) => `- [#${pr.number}](${pr.url}) ${pr.title}`),
     );
   }
+
   if (report.warnings.length) {
     lines.push('', '## Warnings', '', ...report.warnings.map((warning) => `- ${warning}`));
   }
   return `${lines.join('\n')}\n`;
+}
+
+export function componentDetails(report, name) {
+  const requested = typeof name === 'string' ? name.trim() : '';
+  if (!requested) throw new Error('Provide a component name.');
+  if (!report.components.length) {
+    throw new Error('No component inventory is available. Refresh the dashboard first.');
+  }
+  const component = report.components.find(
+    (item) => item.name.toLowerCase() === requested.toLowerCase(),
+  );
+  if (!component) throw new Error(`${requested} is not in the scanned component inventory.`);
+  return {
+    component,
+    freshness: { code: report.freshness.code, prs: report.freshness.prs },
+    analysisLimits:
+      'The scan reports observed imports, JSX locations, and style override signals. It does not infer runtime dependencies or predict behavior changes.',
+  };
 }

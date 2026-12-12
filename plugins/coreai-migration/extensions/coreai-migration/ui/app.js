@@ -62,7 +62,16 @@ const token = document.querySelector('meta[name="dashboard-token"]').content;
 const app = document.getElementById('app');
 const announcer = document.getElementById('announcer');
 const dialog = document.getElementById('dialog');
-const ui = { tab: 'overview', filter: 'all', query: '', refreshing: false, error: null };
+const requestedComponent = new URLSearchParams(location.search).get('component')?.trim() ?? '';
+const ui = {
+  tab: requestedComponent ? 'components' : 'overview',
+  filter: 'all',
+  query: requestedComponent,
+  focusComponent: requestedComponent,
+  focusPending: Boolean(requestedComponent),
+  refreshing: false,
+  error: null,
+};
 let report = null;
 
 function h(tag, attrs = {}, ...children) {
@@ -281,6 +290,8 @@ function confirmMigration(name) {
   if (!component) return;
   const { warnings } = component.migration;
   const code = report.freshness.code;
+  const migrationLocations = component.locations.filter((location) => location.state === 'legacy');
+  const unlistedLocations = Math.max(0, component.legacyInstances - migrationLocations.length);
   const facts = [
     ['Uses to migrate', `${component.legacyInstances} in ${plural(component.legacyFiles, 'file')}`],
     ['Style overrides to review', String(component.flags.length)],
@@ -309,6 +320,65 @@ function confirmMigration(name) {
               ),
             ]
           : null,
+      ),
+      migrationLocations.length
+        ? h(
+            'details',
+            { open: true },
+            h(
+              'summary',
+              { class: 'f6 color-fg-muted' },
+              `Show ${plural(migrationLocations.length, 'scanned location')} to migrate`,
+            ),
+            h(
+              'ul',
+              { class: 'Details-list' },
+              migrationLocations.map((location) =>
+                h(
+                  'li',
+                  {},
+                  h('code', {}, `${location.path}:${location.line}`),
+                  h('span', { class: 'color-fg-muted' }, location.label),
+                ),
+              ),
+              unlistedLocations
+                ? h(
+                    'li',
+                    { class: 'color-fg-muted' },
+                    `${unlistedLocations} additional uses are not listed because the scan caps displayed locations.`,
+                  )
+                : null,
+            ),
+          )
+        : null,
+      component.flags.length
+        ? h(
+            'details',
+            {},
+            h(
+              'summary',
+              { class: 'f6 color-fg-muted' },
+              `Show ${plural(component.flags.length, 'style override')} to review`,
+            ),
+            h(
+              'ul',
+              { class: 'Details-list' },
+              component.flags.map((flag) =>
+                h(
+                  'li',
+                  {},
+                  h('code', {}, `${flag.path}:${flag.line}`),
+                  flag.label,
+                  flag.note ? h('span', { class: 'color-fg-muted' }, flag.note) : null,
+                ),
+              ),
+            ),
+          )
+        : null,
+      h(
+        'p',
+        { class: 'color-fg-muted' },
+        'This is a static inventory of scanned imports and JSX uses, not a prediction of runtime or behavior impact. The migration session rechecks the current code.',
       ),
       warnings.length
         ? h(
@@ -883,6 +953,7 @@ function matchesFilter(component) {
 }
 
 function componentRow(component) {
+  const focused = ui.focusComponent?.toLowerCase() === component.name.toLowerCase();
   const meta = [
     component.owner ? `Owner ${component.owner}` : 'No owner',
     `${component.coreaiInstances} CoreAI ${component.coreaiInstances === 1 ? 'use' : 'uses'}`,
@@ -891,7 +962,11 @@ function componentRow(component) {
   ].filter(Boolean);
   return h(
     'div',
-    { class: 'Box-row' },
+    {
+      class: `Box-row${focused ? ' ComponentRow--focused' : ''}`,
+      'data-component-name': component.name,
+      tabindex: focused ? '-1' : undefined,
+    },
     h(
       'div',
       { class: 'Box-row-main' },
@@ -938,7 +1013,7 @@ function componentRow(component) {
       component.flags.length || component.locations.length
         ? h(
             'details',
-            { style: 'margin-top:8px' },
+            { style: 'margin-top:8px', open: focused },
             h(
               'summary',
               { class: 'f6 color-fg-muted' },
@@ -1578,6 +1653,16 @@ function renderPanel() {
   const active = document.activeElement;
   const restoreSearch = active?.type === 'search';
   panel.replaceChildren(...[panelContent()].flat(Infinity).filter(Boolean));
+  if (ui.focusPending && ui.tab === 'components') {
+    const row = [...panel.querySelectorAll('[data-component-name]')].find(
+      (item) => item.dataset.componentName.toLowerCase() === ui.focusComponent.toLowerCase(),
+    );
+    if (row) {
+      row.scrollIntoView({ block: 'center' });
+      row.focus({ preventScroll: true });
+    }
+    if (row || report.components.length) ui.focusPending = false;
+  }
   if (restoreSearch) {
     const input = panel.querySelector('input[type="search"]');
     input?.focus();

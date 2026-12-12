@@ -14,6 +14,7 @@ import {
 } from '../extensions/coreai-migration/lib/migrations.mjs';
 import {
   buildReport,
+  componentDetails,
   snapshotFromReport,
   statusReportMarkdown,
 } from '../extensions/coreai-migration/lib/report.mjs';
@@ -215,6 +216,49 @@ test('report building is deterministic and produces a shareable summary', () => 
   const markdown = statusReportMarkdown(report(scan));
   assert.match(markdown, /0 of 1 components complete/);
   assert.match(markdown, /1\. \*\*Menu\*\*/);
+});
+
+test('component details return exact status, locations, migration availability, and freshness', () => {
+  const scan = fixtureScan({
+    'src/button.tsx': `${fluent('Button')}const button = <Button />;`,
+  });
+  const result = report(
+    scan,
+    { components: { Button: { owner: '@team', prs: [42] } } },
+    {
+      prs: {
+        available: true,
+        checkedAt: '2026-12-12T11:30:00Z',
+        pullRequests: [
+          {
+            number: 42,
+            status: 'closed-unmerged',
+            title: 'Migrate Button',
+            checks: { state: 'none' },
+          },
+        ],
+      },
+    },
+  );
+  const details = componentDetails(result, 'button');
+
+  assert.equal(details.component.name, 'Button');
+  assert.equal(details.component.status, 'remaining');
+  assert.equal(details.component.owner, '@team');
+  assert.equal(details.component.legacyInstances, 1);
+  assert.deepEqual(
+    details.component.locations.map(({ path, line, state }) => ({ path, line, state })),
+    [{ path: 'src/button.tsx', line: 2, state: 'legacy' }],
+  );
+  assert.equal(details.component.prs[0].number, 42);
+  assert.equal(details.component.migration.canStart, true);
+  assert.equal(details.freshness.code.commit, scan.commit);
+  assert.match(details.analysisLimits, /does not infer runtime dependencies/);
+  assert.throws(() => componentDetails(result, 'Dialog'), /not in the scanned component inventory/);
+  assert.throws(
+    () => componentDetails({ ...result, components: [] }, 'Button'),
+    /Refresh the dashboard/,
+  );
 });
 
 test('reports a missing scan as stale instead of complete', () => {
