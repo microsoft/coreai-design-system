@@ -132,7 +132,7 @@ export function createMigrationService(
       );
     }
 
-    const [documented, latest] = await Promise.all([fetchDocumented(), fetchLatest()]);
+    const [documented, latest] = await Promise.all([fetchDocumented(), fetchLatest({ root })]);
     await Promise.all([
       store.write('documented-version.json', documented),
       store.write('latest-version.json', latest),
@@ -216,7 +216,7 @@ export function createMigrationService(
       if (startingUpgrade) throw new Error('A CoreAI upgrade is already starting.');
       startingUpgrade = true;
       try {
-        await store.write('latest-version.json', await fetchLatest());
+        await store.write('latest-version.json', await fetchLatest({ root }));
         const current = await report();
         if (typeof targetVersion !== 'string' || targetVersion !== current.upgrade.targetVersion) {
           throw new Error(
@@ -229,7 +229,11 @@ export function createMigrationService(
           repository: await originRepository(root),
           targetBranch: current.manifest.targetBranch,
           upgradeVersion: targetVersion,
-          brief: upgradeBrief({ report: current, targetVersion, skillsDir }),
+          brief: upgradeBrief({
+            report: current,
+            targetVersion,
+            skillsDir: skillsDir.replaceAll('\\', '/'),
+          }),
         });
         await store.write('upgrade-request.json', {
           targetVersion,

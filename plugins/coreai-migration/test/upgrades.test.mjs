@@ -63,11 +63,41 @@ test('pending requests survive unknown versions and clear only when the target i
   }
 });
 
+test('npm latest lookup uses the portal npm config, then the public registry', async () => {
+  const unreachable = async () => {
+    throw new Error('TLS handshake failure');
+  };
+  const viaNpm = await fetchLatestVersion({
+    root: '/portal',
+    run: async (cwd, args) => {
+      assert.equal(cwd, '/portal');
+      assert.deepEqual(args, ['view', '@coreai-ds/react-components', 'dist-tags.latest', '--json']);
+      return '"0.12.1"\n';
+    },
+    fetchImpl: unreachable,
+  });
+  assert.deepEqual([viaNpm.version, viaNpm.source], ['0.12.1', 'npm']);
+
+  const viaRegistry = await fetchLatestVersion({
+    root: '/portal',
+    run: unreachable,
+    fetchImpl: async () => ({ ok: true, json: async () => ({ version: '0.12.1' }) }),
+  });
+  assert.deepEqual([viaRegistry.version, viaRegistry.source], ['0.12.1', 'registry']);
+
+  const prerelease = await fetchLatestVersion({
+    root: '/portal',
+    run: async () => '"0.13.0-beta.1"',
+    fetchImpl: unreachable,
+  });
+  assert.equal(prerelease.version, undefined);
+  assert.match(prerelease.error, /npm view: .*stable version.*registry: TLS handshake failure/);
+});
+
 test('npm latest lookup rejects HTTP errors, prereleases, and invalid metadata explicitly', async () => {
-  const success = await fetchLatestVersion(async () => ({
-    ok: true,
-    json: async () => ({ version: '0.12.1' }),
-  }));
+  const success = await fetchLatestVersion({
+    fetchImpl: async () => ({ ok: true, json: async () => ({ version: '0.12.1' }) }),
+  });
   assert.equal(success.version, '0.12.1');
   for (const fetchImpl of [
     async () => ({ ok: false, status: 503 }),
@@ -77,7 +107,7 @@ test('npm latest lookup rejects HTTP errors, prereleases, and invalid metadata e
       throw new Error('Timed out');
     },
   ]) {
-    const result = await fetchLatestVersion(fetchImpl);
+    const result = await fetchLatestVersion({ fetchImpl });
     assert.equal(result.version, undefined);
     assert.match(result.error, /Could not read the npm latest version/);
   }

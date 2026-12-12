@@ -1,6 +1,9 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
+import { exec } from 'node:child_process';
+
+const COREAI_NPM_PACKAGE = '@coreai-ds/react-components';
 export const LATEST_VERSION_URL = 'https://registry.npmjs.org/@coreai-ds%2freact-components/latest';
 const STABLE_VERSION = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 const MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -13,8 +16,55 @@ export function compareStableVersions(left, right) {
   return 0;
 }
 
-export async function fetchLatestVersion(fetchImpl = globalThis.fetch) {
+export function runNpm(cwd, args, { timeout = 20000 } = {}) {
+  return new Promise((resolve, reject) => {
+    // npm is a .cmd shim on Windows, which Node only runs through a shell.
+    // Callers pass fixed arguments, so no user input reaches the shell.
+    exec(
+      ['npm', ...args].join(' '),
+      { cwd, timeout, windowsHide: true },
+      (error, stdout, stderr) => {
+        if (error)
+          reject(
+            new Error(
+              String(stderr || error.message)
+                .trim()
+                .split('\n')
+                .at(-1),
+            ),
+          );
+        else resolve(stdout);
+      },
+    );
+  });
+}
+
+function stableVersion(value) {
+  if (typeof value !== 'string' || !STABLE_VERSION.test(value)) {
+    throw new Error('The npm latest tag did not return a stable version.');
+  }
+  return value;
+}
+
+/**
+ * Reads the npm `latest` tag through the portal's npm configuration first, so
+ * private registries and proxies apply, then falls back to the public registry.
+ */
+export async function fetchLatestVersion({
+  root,
+  run = runNpm,
+  fetchImpl = globalThis.fetch,
+} = {}) {
   const checkedAt = new Date().toISOString();
+  const errors = [];
+  if (root) {
+    try {
+      const output = await run(root, ['view', COREAI_NPM_PACKAGE, 'dist-tags.latest', '--json']);
+      return { version: stableVersion(JSON.parse(output)), checkedAt, source: 'npm' };
+    } catch (error) {
+      errors.push(`npm view: ${error.message}`);
+    }
+  }
   try {
     const response = await fetchImpl(LATEST_VERSION_URL, {
       cache: 'no-store',
@@ -22,13 +72,11 @@ export async function fetchLatestVersion(fetchImpl = globalThis.fetch) {
     });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const { version } = await response.json();
-    if (typeof version !== 'string' || !STABLE_VERSION.test(version)) {
-      throw new Error('The npm latest tag did not return a stable version.');
-    }
-    return { version, checkedAt };
+    return { version: stableVersion(version), checkedAt, source: 'registry' };
   } catch (error) {
-    return { checkedAt, error: `Could not read the npm latest version: ${error.message}` };
+    errors.push(`registry: ${error.message}`);
   }
+  return { checkedAt, error: `Could not read the npm latest version (${errors.join('; ')}).` };
 }
 
 export function upgradeAvailability({
