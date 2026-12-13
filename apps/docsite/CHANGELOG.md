@@ -35,6 +35,11 @@ meaningful changes, not documentation snapshots or npm package releases.
   remain unchanged.
 - Add a repository marketplace catalog so the migration plugin can be discovered
   and installed through Copilot's marketplace.
+- Simplify migration triage: group the queue into Needs attention, Ready to
+  start, and Repository cleanup; show active filters with a Clear action; use one
+  set of exclusive progress states for the bar, legend, and filters; and prevent
+  blocked components from starting. Verification is pinned to the scanned commit
+  and requires ready screenshots or a confirmed manual test.
 
 ## Improve docsite typography - 2026-12-10
 

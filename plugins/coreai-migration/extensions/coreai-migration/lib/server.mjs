@@ -208,6 +208,7 @@ export async function startDashboardServer({ service, requestAi, startMigration 
           component: String(body.component ?? ''),
           decision: String(body.decision ?? ''),
           note: typeof body.note === 'string' ? body.note : undefined,
+          expectedCommit: typeof body.expectedCommit === 'string' ? body.expectedCommit : undefined,
         });
         broadcast({ type: 'changed' });
         send(res, 200, report);
@@ -238,7 +239,12 @@ export async function startDashboardServer({ service, requestAi, startMigration 
         send(res, 404, { error: 'Not found.' });
       }
     } catch (error) {
-      if (!res.headersSent) send(res, 400, { error: error.message });
+      if (!res.headersSent) {
+        send(res, error.code === 'COMMIT_CHANGED' ? 409 : 400, {
+          error: error.message,
+          code: error.code,
+        });
+      }
     }
   });
 

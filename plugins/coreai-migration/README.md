@@ -6,9 +6,10 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
 ## What you get
 
 - **A migration dashboard canvas.** See completed components, partial and remaining work, a
-  prioritized next-up list, blockers, regressions, approved exceptions, and migration pull
-  requests that are open, draft, or closed without merging. Filter components by any status,
-  such as not started, needs review, in progress, or awaiting verification.
+  prioritized queue grouped into needs attention, ready to start, and repository cleanup,
+  blockers, regressions, approved exceptions, and migration pull requests that are open, draft,
+  or closed without merging. Filter components by any status, such as not started, needs review,
+  in progress, or awaiting verification; active filters and a clear action stay visible.
 - **Compound components stay together.** Parts such as `AccordionItem` and `AccordionPanel` are
   tracked and migrated with `Accordion`, so a migration doesn't leave parts on the old package.
 - **Pull requests and branches on each component.** Each component lists its migration PRs with
@@ -19,10 +20,14 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
   use the component, shows the pairs in the dialog, and attaches them to the migration PR. An
   open PR is compared against its own base; otherwise the target branch is compared against the
   commit before the migration. Migration PRs always include before-and-after screenshots, even
-  when no visual change is expected; the PR should say so explicitly.
-  Verifying it records who checked it and marks it complete.
-- **Deterministic progress.** Status comes from scanning the target branch's latest commit and
-  checking pull requests with the GitHub CLI. Opening or refreshing the dashboard uses no AI.
+  when no visual change is expected; the PR should say so explicitly. Screenshots are static, not
+  an interactive preview. Verification requires reviewing those screenshots or explicitly
+  confirming a manual test, and is pinned to the scanned commit; if that commit changes, refresh
+  and review it again.
+- **Deterministic progress.** The progress bar and filters use the same exclusive migration state;
+  blockers and regressions are shown as separate flags. Status comes from scanning the target
+  branch's latest commit and checking pull requests with the GitHub CLI. Opening or refreshing
+  the dashboard uses no AI.
 - **Shared decisions.** Owners, priorities, scope, mappings, and exceptions live in
   `.github/coreai-migration.json` in the portal repository, so the team reviews them in pull
   requests.
@@ -32,8 +37,8 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
 - **Start a migration from the dashboard.** Choose **Start migration** on a component, confirm
   its details, and Copilot creates a separate worktree session that migrates it with
   `coreai-ui-migration`. The component shows **Migration requested** until its pull request
-  appears. Components that are complete, excepted, or covered by an open pull
-  request can't be started.
+  appears. Components that are complete, excepted, blocked, or covered by an open pull request
+  can't be started.
 - **Check design-system patterns.** The **Patterns** tab lists every template from the published
   CoreAI `llms.txt` and reports whether the portal needs alignment, needs review, matches, or
   isn't checked automatically. React Router links and navigation handlers are checked from code;

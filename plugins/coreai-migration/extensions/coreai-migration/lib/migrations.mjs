@@ -30,11 +30,11 @@ export function migrationAvailability(component, { codeStale, request }) {
   if (component.inProgress) reasons.push('An open pull request already covers it.');
   if (pending) reasons.push('A migration has already been requested.');
   if (codeStale) reasons.push('The code scan is out of date. Refresh before starting.');
+  if (component.blocked) {
+    reasons.push(`Blocked: ${component.blockedBy.map((item) => item.reason).join('; ')}`);
+  }
 
   const warnings = [];
-  if (component.blocked) {
-    warnings.push(`Blocked: ${component.blockedBy.map((item) => item.reason).join('; ')}`);
-  }
   if (!component.owner) warnings.push('No owner is assigned.');
   if (component.prs.some((pr) => pr.status === 'closed-unmerged')) {
     warnings.push('A previous pull request for it was closed without merging.');

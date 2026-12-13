@@ -46,18 +46,72 @@ const CHECK_TEXT = {
   none: 'No checks',
 };
 const isActive = (c) => c.inProgress || Boolean(c.migration?.pending);
+const needsAttention = (c) =>
+  c.awaitingVerification ||
+  c.blocked ||
+  c.regression ||
+  c.inProgress ||
+  c.status === 'needs-review' ||
+  Boolean(c.migration?.pending);
+const readyToStart = (c) =>
+  c.isComponent &&
+  c.migration?.canStart &&
+  !c.blocked &&
+  !c.regression &&
+  c.status !== 'needs-review';
+const PROGRESS_STATES = [
+  ['complete', 'Complete', (c) => c.done && c.status !== 'exception', 'var(--cm-success)'],
+  [
+    'exceptions',
+    'Approved exception',
+    (c) => c.status === 'exception',
+    'color-mix(in srgb, var(--cm-success) 45%, var(--cm-bg))',
+  ],
+  [
+    'awaiting-verification',
+    'Awaiting verification',
+    (c) => c.awaitingVerification,
+    'var(--cm-accent)',
+  ],
+  ['in-progress', 'In progress', (c) => c.inProgress && !c.done, 'var(--cm-done)'],
+  [
+    'requested',
+    'Migration requested',
+    (c) => Boolean(c.migration?.pending) && !c.inProgress,
+    'color-mix(in srgb, var(--cm-done) 40%, var(--cm-bg))',
+  ],
+  ['needs-review', 'Needs review', (c) => c.status === 'needs-review', 'var(--cm-attention)'],
+  [
+    'partial',
+    'Partially migrated',
+    (c) => c.status === 'partial' && !isActive(c),
+    'color-mix(in srgb, var(--cm-attention) 45%, var(--cm-bg))',
+  ],
+  [
+    'not-started',
+    'Not started',
+    (c) => c.status === 'remaining' && !isActive(c),
+    'var(--cm-border)',
+  ],
+];
+const progressStage = (component) =>
+  PROGRESS_STATES.find(([, , matches]) => matches(component))?.[0];
+const stageFilter = (stage) => (component) => progressStage(component) === stage;
 const FILTERS = [
   ['all', 'All statuses', () => true],
-  ['not-started', 'Not started', (c) => c.status === 'remaining' && !isActive(c)],
-  ['partial', 'Partially migrated', (c) => c.status === 'partial' && !isActive(c)],
-  ['needs-review', 'Needs review', (c) => c.status === 'needs-review'],
-  ['requested', 'Migration requested', (c) => Boolean(c.migration?.pending) && !c.inProgress],
-  ['in-progress', 'In progress (open PR)', (c) => c.inProgress],
-  ['awaiting-verification', 'Awaiting verification', (c) => c.awaitingVerification],
+  ['needs-attention', 'Needs attention', needsAttention],
+  ['ready-to-start', 'Ready to start', readyToStart],
+  ['cleanup', 'Repository cleanup', (c) => c.isComponent === false],
+  ['not-started', 'Not started', stageFilter('not-started')],
+  ['partial', 'Partially migrated', stageFilter('partial')],
+  ['needs-review', 'Needs review', stageFilter('needs-review')],
+  ['requested', 'Migration requested', stageFilter('requested')],
+  ['in-progress', 'In progress (open PR)', stageFilter('in-progress')],
+  ['awaiting-verification', 'Awaiting verification', stageFilter('awaiting-verification')],
   ['blocked', 'Blocked', (c) => c.blocked],
   ['regressed', 'Regressed', (c) => c.regression],
-  ['exceptions', 'Approved exceptions', (c) => c.status === 'exception'],
-  ['complete', 'Complete', (c) => c.done],
+  ['exceptions', 'Approved exceptions', stageFilter('exceptions')],
+  ['complete', 'Complete', stageFilter('complete')],
   ['not-found', 'Not found in code', (c) => c.status === 'not-found'],
 ];
 const TABS = [
@@ -99,6 +153,8 @@ const ui = {
   focusPatternPending: Boolean(requestedPattern),
   refreshing: false,
   error: null,
+  captureError: null,
+  focusComponentsPending: false,
 };
 let report = null;
 
@@ -167,7 +223,11 @@ async function api(path, { method = 'GET', body } = {}) {
   });
   const type = response.headers.get('Content-Type') ?? '';
   const payload = type.includes('json') ? await response.json() : await response.text();
-  if (!response.ok) throw new Error(payload.error ?? 'Request failed.');
+  if (!response.ok) {
+    const error = new Error(payload.error ?? 'Request failed.');
+    error.code = payload.code;
+    throw error;
+  }
   return payload;
 }
 
@@ -179,6 +239,7 @@ async function load() {
     ui.error = error.message;
   }
   render();
+  refreshVerificationCapture();
 }
 
 async function refresh() {
@@ -569,27 +630,30 @@ async function startCapture(name, auth) {
       body: { component: name, auth },
     });
     report = result.report;
+    ui.captureError = null;
     ui.notice = result.message;
     ui.error = null;
     announce(result.message);
   } catch (error) {
-    ui.error = error.message;
+    ui.captureError = error.message;
     announce(error.message);
   }
-  closeDialog();
   render();
+  refreshVerificationCapture(true);
 }
 
 async function cancelCapture(name) {
   try {
     report = await api('/api/captures/cancel', { method: 'POST', body: { component: name } });
-    announce(`Cleared the screenshot request for ${name}.`);
+    announce(
+      `Hidden the pending screenshot status for ${name}. The capture session may still finish.`,
+    );
   } catch (error) {
-    ui.error = error.message;
+    ui.captureError = error.message;
     announce(error.message);
   }
-  closeDialog();
   render();
+  refreshVerificationCapture(true);
 }
 
 function captureShots(name, result) {
@@ -601,12 +665,27 @@ function captureShots(name, result) {
       { class: 'Capture-side' },
       h(
         'a',
-        { href: captureImageUrl(name, file), target: '_blank', rel: 'noreferrer' },
+        {
+          href: captureImageUrl(name, file),
+          target: '_blank',
+          rel: 'noreferrer',
+          'aria-label': `View full-size ${shot.page} ${side.toLowerCase()} screenshot`,
+        },
         h('img', {
           src: captureImageUrl(name, file),
           alt: `${shot.page} ${side.toLowerCase()} the ${name} migration`,
           loading: 'lazy',
         }),
+      ),
+      h(
+        'a',
+        {
+          href: captureImageUrl(name, file),
+          target: '_blank',
+          rel: 'noreferrer',
+          class: 'f6',
+        },
+        'View screenshot',
       ),
       h('figcaption', { class: 'f6 color-fg-muted' }, label(side, result[side.toLowerCase()])),
     );
@@ -654,6 +733,7 @@ function captureSection(component) {
       {
         class: 'btn btn-sm',
         type: 'button',
+        'aria-label': `${label} for ${name}`,
         onclick: (event) => {
           event.currentTarget.disabled = true;
           startCapture(name, needsAuth ? authSelect.value : undefined);
@@ -677,22 +757,51 @@ function captureSection(component) {
     }. It doesn’t change code or verify the component.`,
   );
 
+  if (ui.captureError) {
+    const error = h('div', { class: 'Flash Flash--error', role: 'alert' }, ui.captureError);
+    if (state?.pending) {
+      return [
+        error,
+        h(
+          'div',
+          { class: 'Flash', role: 'status' },
+          'The capture session may still be running.',
+          h(
+            'button',
+            {
+              class: 'btn btn-sm',
+              type: 'button',
+              title: 'This hides the pending indicator but does not stop the separate session.',
+              onclick: () => cancelCapture(name),
+            },
+            'Hide pending status',
+          ),
+        ),
+      ];
+    }
+  }
+
   if (state?.pending) {
     return [
       h(
         'div',
-        { class: 'Flash' },
+        { class: 'Flash', role: 'status', 'aria-live': 'polite', tabindex: '-1' },
         h(
           'div',
           { class: 'Flash-body' },
           'Capturing screenshots in a separate session, requested ',
           timeEl(state.request.requestedAt),
-          '. They appear here when it finishes.',
+          '. This panel shows static images, not a live preview.',
         ),
         h(
           'button',
-          { class: 'btn btn-sm', type: 'button', onclick: () => cancelCapture(name) },
-          'Clear request',
+          {
+            class: 'btn btn-sm',
+            type: 'button',
+            title: 'This hides the pending indicator but does not stop the separate session.',
+            onclick: () => cancelCapture(name),
+          },
+          'Hide pending status',
         ),
       ),
     ];
@@ -700,9 +809,12 @@ function captureSection(component) {
   const result = state?.result;
   if (result?.status === 'ready') {
     return [
+      ui.captureError
+        ? h('div', { class: 'Flash Flash--error', role: 'alert' }, ui.captureError)
+        : null,
       h(
         'p',
-        { class: 'f6 color-fg-muted' },
+        { class: 'f6 color-fg-muted Capture-status' },
         `Captured ${plural(result.shots.length, 'page')} `,
         timeEl(result.completedAt),
         result.pr
@@ -716,6 +828,11 @@ function captureSection(component) {
             ]
           : null,
       ),
+      h(
+        'p',
+        { class: 'f6 color-fg-muted' },
+        'These are static screenshots, not an interactive app preview. Open the portal separately in its development environment to interact with it.',
+      ),
       captureShots(name, result),
       result.notes ? h('p', { class: 'f6 color-fg-muted' }, result.notes) : null,
       h('div', { class: 'Capture-actions' }, startButton('Capture again')),
@@ -728,6 +845,9 @@ function captureSection(component) {
           { class: 'Flash Flash--warn' },
           h('div', { class: 'Flash-body' }, `The last capture didn’t finish: ${result.error}`),
         )
+      : null,
+    ui.captureError
+      ? h('div', { class: 'Flash Flash--error', role: 'alert' }, ui.captureError)
       : null,
     explain,
     needsAuth
@@ -744,16 +864,28 @@ function captureSection(component) {
     h(
       'div',
       { class: 'Capture-actions' },
-      startButton(result ? 'Try again' : 'Capture before and after'),
+      h(
+        'button',
+        {
+          class: 'btn btn-primary',
+          type: 'button',
+          'aria-label': `${result ? 'Capture again' : 'Capture before and after'} for ${name}`,
+          onclick: (event) => {
+            event.currentTarget.disabled = true;
+            startCapture(name, needsAuth ? authSelect.value : undefined);
+          },
+        },
+        result ? 'Capture again' : 'Capture before and after',
+      ),
     ),
   ];
 }
 
-async function saveVerification(name, decision, note) {
+async function saveVerification(name, decision, note, expectedCommit) {
   try {
     report = await api('/api/components/verify', {
       method: 'POST',
-      body: { component: name, decision, note },
+      body: { component: name, decision, note, expectedCommit },
     });
     const message =
       decision === 'verify'
@@ -762,31 +894,100 @@ async function saveVerification(name, decision, note) {
     ui.notice = message;
     ui.error = null;
     announce(message);
+    return true;
   } catch (error) {
     ui.error = error.message;
     announce(error.message);
+    return error;
   }
-  render();
 }
 
-function confirmVerification(name) {
+function confirmVerification(name, { noteValue = '' } = {}) {
   const component = report.components.find((item) => item.name === name);
   if (!component) return;
   const code = report.freshness.code;
   const coreaiLocations = component.locations.filter((location) => location.state === 'coreai');
+  const capture = report.captures?.[name];
+  const hasScreenshots = capture?.result?.status === 'ready' && capture.result.shots.length > 0;
+  const manualCheck = h('input', {
+    type: 'checkbox',
+    id: 'manual-review-confirmation',
+    onchange: () => {
+      verifyButton.disabled = !hasScreenshots && !manualCheck.checked;
+      verifyButton.className = hasScreenshots || manualCheck.checked ? 'btn btn-primary' : 'btn';
+    },
+  });
   const note = h('input', {
     class: 'FormControl-input ReviewNote',
     type: 'text',
     id: 'verify-note',
     placeholder: 'Optional, for example “Checked light and dark themes on Settings”',
+    value: noteValue,
   });
+  const verificationError = h('div', {
+    class: 'Flash Flash--error',
+    role: 'alert',
+    hidden: true,
+  });
+  const refreshAndReview = h(
+    'button',
+    {
+      class: 'btn',
+      type: 'button',
+      hidden: true,
+      onclick: async (event) => {
+        event.currentTarget.disabled = true;
+        try {
+          report = await api('/api/refresh', { method: 'POST' });
+          ui.error = null;
+          closeDialog();
+          const current = report.components.find((item) => item.name === name);
+          if (current?.awaitingVerification) {
+            confirmVerification(name, { noteValue: note.value });
+            announce(`Refreshed ${name}. Review the latest commit before verifying.`);
+          } else {
+            render();
+            announce(`${name} no longer needs verification on the refreshed branch.`);
+          }
+        } catch (error) {
+          verificationError.textContent = `Could not refresh the review: ${error.message}`;
+          verificationError.hidden = false;
+          event.currentTarget.disabled = false;
+        }
+      },
+    },
+    'Refresh and review latest',
+  );
+  const verifyButton = h(
+    'button',
+    {
+      class: hasScreenshots ? 'btn btn-primary' : 'btn',
+      id: 'verify-migration-button',
+      type: 'button',
+      disabled: !hasScreenshots,
+      onclick: async (event) => {
+        event.currentTarget.disabled = true;
+        const saved = await saveVerification(name, 'verify', note.value, code.commit);
+        if (saved === true) {
+          closeDialog();
+          render();
+          return;
+        }
+        verificationError.textContent = saved.message;
+        verificationError.hidden = false;
+        refreshAndReview.hidden = saved.code !== 'COMMIT_CHANGED';
+        event.currentTarget.disabled = !hasScreenshots && !manualCheck.checked;
+      },
+    },
+    'Verify migration',
+  );
   openDialog(
     `Review and verify ${name}`,
     [
       h(
         'p',
         {},
-        `${name} is fully migrated on ${code.ref}. Compare it before and after the migration, then verify it to mark it complete.`,
+        `${name} is fully migrated on ${code.ref}. Review the evidence for commit ${code.shortCommit}; verification is recorded against this exact commit.`,
       ),
       h(
         'dl',
@@ -800,7 +1001,7 @@ function confirmVerification(name) {
             ]
           : null,
         h('dt', {}, 'Evidence'),
-        h('dd', {}, `Commit ${code.shortCommit} on ${code.ref}`),
+        h('dd', {}, `Commit ${code.commit} on ${code.ref}`),
       ),
       h('h3', { class: 'f6' }, 'Changes'),
       component.prs.length
@@ -834,7 +1035,29 @@ function confirmVerification(name) {
           )
         : null,
       h('h3', { class: 'f6' }, 'Before and after'),
-      captureSection(component),
+      h(
+        'div',
+        {
+          'data-capture-section': '',
+          'data-capture-signature': captureSignature(name),
+        },
+        captureSection(component),
+      ),
+      h(
+        'label',
+        { class: 'ManualReview', for: 'manual-review-confirmation', hidden: hasScreenshots },
+        manualCheck,
+        h(
+          'span',
+          {},
+          h('strong', {}, 'I tested this manually'),
+          h(
+            'span',
+            { class: 'f6 color-fg-muted' },
+            'Use this only if you tested the running app yourself.',
+          ),
+        ),
+      ),
       h('h3', { class: 'f6' }, 'Check'),
       h(
         'ul',
@@ -848,29 +1071,69 @@ function confirmVerification(name) {
       ),
       h('label', { class: 'f6', for: 'verify-note' }, 'Note'),
       note,
+      verificationError,
       h(
         'p',
         { class: 'color-fg-muted' },
-        'Verifying saves your name, today’s date, and the reviewed commit to the manifest. Commit it to share it. You can undo it.',
+        'Verifying saves your name, today’s date, and this reviewed commit to the manifest. Commit it to share it. You can undo it.',
       ),
     ],
     [
+      refreshAndReview,
       h('button', { class: 'btn', type: 'button', onclick: closeDialog }, 'Cancel'),
-      h(
-        'button',
-        {
-          class: 'btn btn-primary',
-          type: 'button',
-          onclick: async (event) => {
-            event.currentTarget.disabled = true;
-            closeDialog();
-            await saveVerification(name, 'verify', note.value);
-          },
-        },
-        'Verify migration',
-      ),
+      verifyButton,
     ],
   );
+  dialog.dataset.componentName = name;
+}
+
+function captureSignature(name) {
+  const state = report?.captures?.[name];
+  if (state?.pending) return `pending:${state.request.requestedAt}`;
+  if (!state?.result) return 'empty';
+  return `${state.result.status}:${state.result.completedAt ?? ''}:${state.result.error ?? ''}`;
+}
+
+function refreshVerificationCapture(force = false) {
+  if (!dialog.open || !dialog.dataset.componentName) return;
+  const name = dialog.dataset.componentName;
+  const section = dialog.querySelector('[data-capture-section]');
+  const component = report?.components.find((item) => item.name === name);
+  if (!section || !component) return;
+  const signature = captureSignature(name);
+  if (!force && section.dataset.captureSignature === signature) return;
+
+  const focusedLabel = section.contains(document.activeElement)
+    ? document.activeElement.getAttribute('aria-label')
+    : undefined;
+  const wasPending = section.dataset.captureSignature.startsWith('pending:');
+  section.replaceChildren(...[captureSection(component)].flat(Infinity).filter(Boolean));
+  section.dataset.captureSignature = signature;
+
+  const hasScreenshots =
+    report.captures?.[name]?.result?.status === 'ready' &&
+    report.captures[name].result.shots.length > 0;
+  const manualCheck = dialog.querySelector('#manual-review-confirmation');
+  const verifyButton = dialog.querySelector('#verify-migration-button');
+  if (manualCheck) {
+    manualCheck.closest('label').hidden = hasScreenshots;
+    verifyButton.disabled = !hasScreenshots && !manualCheck.checked;
+    verifyButton.className = hasScreenshots || manualCheck.checked ? 'btn btn-primary' : 'btn';
+  }
+  if (focusedLabel) {
+    const target = [...section.querySelectorAll('[aria-label]')].find(
+      (element) => element.getAttribute('aria-label') === focusedLabel,
+    );
+    if (target) target.focus({ preventScroll: true });
+    else if (signature.startsWith('pending:')) {
+      section.querySelector('[role="status"]')?.focus({ preventScroll: true });
+    } else if (wasPending) {
+      if (hasScreenshots) verifyButton.focus({ preventScroll: true });
+      else section.querySelector('button')?.focus({ preventScroll: true });
+    }
+  }
+  if (wasPending && hasScreenshots)
+    announce(`Before-and-after screenshots for ${name} are ready to review.`);
 }
 
 function verifyControl(component) {
@@ -1317,7 +1580,11 @@ function tabs() {
 
 function goTo(tab, filter) {
   ui.tab = tab;
-  if (filter) ui.filter = filter;
+  ui.filter = filter ?? 'all';
+  ui.query = '';
+  ui.focusComponent = null;
+  ui.focusPending = false;
+  ui.focusComponentsPending = tab === 'components';
   render();
 }
 
@@ -1330,37 +1597,6 @@ function overview() {
       h('button', { class: 'btn btn-primary', type: 'button', onclick: refresh }, 'Refresh now'),
     );
   }
-  // Each tracked component counts once, in its most advanced state, so the bar adds up.
-  const PROGRESS_STATES = [
-    ['complete', 'Complete', (c) => c.done && c.status !== 'exception', 'var(--cm-success)'],
-    [
-      'exceptions',
-      'Approved exception',
-      (c) => c.status === 'exception',
-      'color-mix(in srgb, var(--cm-success) 45%, var(--cm-bg))',
-    ],
-    [
-      'awaiting-verification',
-      'Awaiting verification',
-      (c) => c.awaitingVerification,
-      'var(--cm-accent)',
-    ],
-    ['in-progress', 'In progress', (c) => c.inProgress, 'var(--cm-done)'],
-    [
-      'requested',
-      'Migration requested',
-      (c) => Boolean(c.migration?.pending),
-      'color-mix(in srgb, var(--cm-done) 40%, var(--cm-bg))',
-    ],
-    ['needs-review', 'Needs review', (c) => c.status === 'needs-review', 'var(--cm-attention)'],
-    [
-      'partial',
-      'Partially migrated',
-      (c) => c.status === 'partial',
-      'color-mix(in srgb, var(--cm-attention) 45%, var(--cm-bg))',
-    ],
-    ['not-started', 'Not started', (c) => c.status === 'remaining', 'var(--cm-border)'],
-  ];
   const tracked = report.components.filter((c) => c.status !== 'not-found');
   const segments = PROGRESS_STATES.map(([filter, label, , color]) => [label, 0, color, filter]);
   for (const component of tracked) {
@@ -1369,13 +1605,17 @@ function overview() {
   }
   const shown = segments.filter(([, value]) => value > 0);
   const stats = [
-    ['Partially migrated', totals.partial, 'partial'],
-    ['Not started', totals.remaining, 'not-started'],
-    ['Needs review', totals.needsReview, 'needs-review'],
     ['Blocked', totals.blocked, 'blocked'],
     ['Regressions', totals.regressions, 'regressed'],
-    ['Exceptions', totals.exceptions, 'exceptions'],
   ];
+  const attention = report.queue.filter((item) => item.isComponent && needsAttention(item));
+  const ready = report.queue.filter(readyToStart);
+  const cleanup = report.queue.filter((item) => item.isComponent === false);
+  const queuePreviews = [
+    ['Needs attention', attention],
+    ['Ready to start', ready],
+    ['Repository cleanup', cleanup],
+  ].filter(([, items]) => items.length);
   const driftText = {
     behind: 'Newer version documented',
     current: 'Up to date',
@@ -1464,23 +1704,23 @@ function overview() {
           ),
         ),
       ),
-      report.queue.length
-        ? h(
-            'section',
-            { class: 'Box' },
+      queuePreviews.map(([title, items]) =>
+        h(
+          'section',
+          { class: 'Box' },
+          h(
+            'div',
+            { class: 'Box-header' },
+            h('h2', { class: 'Box-title' }, title),
             h(
-              'div',
-              { class: 'Box-header' },
-              h('h2', { class: 'Box-title' }, 'Next up'),
-              h(
-                'button',
-                { class: 'btn btn-sm', type: 'button', onclick: () => goTo('next') },
-                'View all',
-              ),
+              'button',
+              { class: 'btn btn-sm', type: 'button', onclick: () => goTo('next') },
+              'View all',
             ),
-            report.queue.slice(0, 3).map(queueRow),
-          )
-        : null,
+          ),
+          items.slice(0, 3).map((item, index) => queueRow(item, index)),
+        ),
+      ),
     ),
     h(
       'div',
@@ -1719,6 +1959,8 @@ function componentRow(component) {
 
 function components() {
   const list = report.components.filter(matchesFilter);
+  const filterLabel = FILTERS.find(([id]) => id === ui.filter)?.[1] ?? FILTERS[0][1];
+  const activeFilters = ui.filter !== 'all' || ui.query;
   return [
     h(
       'div',
@@ -1752,10 +1994,42 @@ function components() {
           renderPanel();
         },
       }),
+      h(
+        'div',
+        { class: 'FilterSummary', role: 'status', 'aria-live': 'polite' },
+        h(
+          'span',
+          {},
+          `Showing ${list.length} of ${report.components.length} components`,
+          activeFilters
+            ? ` · ${ui.filter !== 'all' ? filterLabel : ''}${ui.filter !== 'all' && ui.query ? ' · ' : ''}${ui.query ? `Name: ${ui.query}` : ''}`
+            : '',
+        ),
+        activeFilters
+          ? h(
+              'button',
+              {
+                class: 'btn btn-sm btn-invisible',
+                type: 'button',
+                onclick: () => {
+                  ui.filter = 'all';
+                  ui.query = '';
+                  render();
+                },
+              },
+              'Clear filters',
+            )
+          : null,
+      ),
     ),
     h(
       'section',
       { class: 'Box', 'aria-label': 'Components' },
+      h(
+        'div',
+        { class: 'Box-header' },
+        h('h2', { class: 'Box-title', id: 'components-heading', tabindex: '-1' }, 'Components'),
+      ),
       list.length
         ? list.map(componentRow)
         : blankslate(
@@ -1797,10 +2071,11 @@ function components() {
 }
 
 function queueRow(item, index) {
+  const component = report.components.find((candidate) => candidate.name === item.name);
   return h(
     'div',
     { class: 'Box-row' },
-    h('span', { class: 'Counter', 'aria-hidden': 'true' }, index + 1),
+    index === undefined ? null : h('span', { class: 'Counter', 'aria-hidden': 'true' }, index + 1),
     h(
       'div',
       { class: 'Box-row-main' },
@@ -1818,6 +2093,7 @@ function queueRow(item, index) {
         { class: 'Box-row-meta' },
         item.reasons.map((reason) => h('span', {}, reason)),
       ),
+      item.prs?.length ? h('ul', { class: 'PrLinks' }, item.prs.map(prLink)) : null,
     ),
     item.owner ? h('span', { class: 'f6 color-fg-muted' }, item.owner) : null,
     item.workItem
@@ -1827,7 +2103,24 @@ function queueRow(item, index) {
           'Work item',
         )
       : null,
-    h('div', { class: 'Box-row-actions' }, migrationControl(item)),
+    h(
+      'div',
+      { class: 'Box-row-actions' },
+      item.awaitingVerification && component
+        ? h(
+            'button',
+            {
+              class: 'btn btn-sm',
+              type: 'button',
+              'aria-label': `Review and verify ${item.name}`,
+              onclick: () => confirmVerification(item.name),
+            },
+            'Review and verify',
+          )
+        : item.migration?.canStart
+          ? migrationControl(item)
+          : null,
+    ),
   );
 }
 
@@ -1878,32 +2171,34 @@ function renameTask() {
 }
 
 function nextUp() {
-  return [
-    renameTask(),
+  const attention = report.queue.filter((item) => item.isComponent && needsAttention(item));
+  const ready = report.queue.filter(readyToStart);
+  const cleanup = report.queue.filter((item) => item.isComponent === false);
+  const queueSection = (title, items, emptyMessage) =>
     h(
       'section',
-      { class: 'Box', 'aria-label': 'Next up' },
+      { class: 'Box', 'aria-label': title },
       h(
         'div',
         { class: 'Box-header' },
-        h('h2', { class: 'Box-title' }, 'Recommended order'),
-        h(
-          'span',
-          { class: 'f6 color-fg-muted' },
-          'Owner priority first, then the components used in the most files. Blocked items come last.',
-        ),
+        h('h2', { class: 'Box-title' }, title),
+        h('span', { class: 'Counter' }, items.length),
       ),
-      report.queue.length
+      items.length
         ? h(
             'ol',
-            { style: 'margin:0;padding:0;list-style:none' },
-            report.queue.map((item, index) => h('li', {}, queueRow(item, index))),
+            { class: 'Queue-list' },
+            items.map((item, index) => h('li', {}, queueRow(item, index))),
           )
-        : blankslate(
-            'Nothing left to start',
-            'Every tracked component is complete, in progress, or covered by an exception.',
-          ),
-    ),
+        : h('div', { class: 'Box-body color-fg-muted' }, emptyMessage),
+    );
+  return [
+    renameTask(),
+    queueSection('Needs attention', attention, 'No items need follow-up.'),
+    queueSection('Ready to start', ready, 'No components are ready to start.'),
+    cleanup.length
+      ? queueSection('Repository cleanup', cleanup, 'No repository-wide cleanup found.')
+      : null,
   ];
 }
 
@@ -2689,6 +2984,10 @@ function renderPanel() {
   const active = document.activeElement;
   const restoreSearch = active?.type === 'search';
   panel.replaceChildren(...[panelContent()].flat(Infinity).filter(Boolean));
+  if (ui.focusComponentsPending && ui.tab === 'components') {
+    panel.querySelector('#components-heading')?.focus({ preventScroll: true });
+    ui.focusComponentsPending = false;
+  }
   if (ui.focusPending && ui.tab === 'components') {
     const row = [...panel.querySelectorAll('[data-component-name]')].find(
       (item) =>
@@ -2744,7 +3043,7 @@ events.onmessage = (message) => {
 // Capture sessions write results to disk, so check for them while one is running.
 setInterval(() => {
   const pending = Object.values(report?.captures ?? {}).some((capture) => capture.pending);
-  if (pending && !ui.refreshing && !dialog.open) load();
+  if (pending && !ui.refreshing) load();
 }, 15000);
 
 await load();

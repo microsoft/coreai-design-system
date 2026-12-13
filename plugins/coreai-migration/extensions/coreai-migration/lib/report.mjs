@@ -358,13 +358,7 @@ export function buildReport({
   const count = (predicate) => tracked.filter(predicate).length;
 
   const queue = tracked
-    .filter(
-      (component) =>
-        !component.done &&
-        !component.awaitingVerification &&
-        !component.inProgress &&
-        component.status !== 'exception',
-    )
+    .filter((component) => !component.done && component.status !== 'exception')
     .sort(
       (a, b) =>
         Number(a.blocked) - Number(b.blocked) ||
@@ -377,6 +371,7 @@ export function buildReport({
       const reasons = [];
       if (component.priority !== undefined) reasons.push(`Owner priority ${component.priority}`);
       if (component.regression) reasons.push('Regressed since the previous scan');
+      if (!component.migration.canStart) reasons.push(...component.migration.reasons);
       if (component.status === 'partial') {
         reasons.push(
           `${component.legacyInstances} of ${component.legacyInstances + component.coreaiInstances} uses still need migration`,
@@ -388,17 +383,19 @@ export function buildReport({
       }
       if (component.flags.length)
         reasons.push(`${plural(component.flags.length, 'style override')} to review`);
-      if (component.blocked) {
-        reasons.push(`Blocked: ${component.blockedBy.map((item) => item.reason).join('; ')}`);
-      }
       if (!component.owner) reasons.push('No owner assigned');
       return {
         name: component.name,
+        isComponent: component.isComponent,
         status: component.status,
         statusLabel: component.statusLabel,
         owner: component.owner,
         workItem: component.workItem,
+        prs: component.prs,
         blocked: component.blocked,
+        regression: component.regression,
+        awaitingVerification: component.awaitingVerification,
+        inProgress: component.inProgress,
         migration: component.migration,
         reasons,
       };

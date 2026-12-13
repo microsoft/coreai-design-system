@@ -481,14 +481,26 @@ export function createMigrationService(
      * manifest, which completes it under "merged-and-verified", or removes it
      * when decision is "undo".
      */
-    async verifyComponent({ component: name, decision, note } = {}) {
+    async verifyComponent({ component: name, decision, note, expectedCommit } = {}) {
       if (typeof name !== 'string' || !name) throw new Error('Provide the component name.');
       if (decision !== 'verify' && decision !== 'undo') {
         throw new Error('Decision must be "verify" or "undo".');
       }
+      if (decision === 'verify' && typeof expectedCommit !== 'string') {
+        throw new Error('Refresh the component review before verifying it.');
+      }
       const info = await loadManifest();
       if (info.invalid) throw new Error(info.errors.join(' '));
       const current = await report();
+      if (decision === 'verify' && current.freshness.code?.commit !== expectedCommit) {
+        const error = new Error(
+          `The scanned commit changed from ${expectedCommit.slice(0, 7)} to ${
+            current.freshness.code?.shortCommit ?? 'unknown'
+          }. Refresh and review the latest commit before verifying.`,
+        );
+        error.code = 'COMMIT_CHANGED';
+        throw error;
+      }
       const component = current.components.find((item) => item.name === name);
       if (!component)
         throw new Error(`${name} isn't in the scanned inventory. Refresh and try again.`);

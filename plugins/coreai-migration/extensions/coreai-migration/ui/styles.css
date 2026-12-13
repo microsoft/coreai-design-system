@@ -667,6 +667,50 @@ button.Stat:hover {
   cursor: pointer;
 }
 
+.FilterSummary {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  color: var(--cm-fg-muted);
+  font-size: 12px;
+}
+
+.ManualReview {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid var(--cm-border);
+  border-radius: var(--cm-radius);
+  cursor: pointer;
+}
+
+.ManualReview[hidden] {
+  display: none;
+}
+
+.ManualReview input {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 2px 0 0;
+  accent-color: var(--cm-accent);
+}
+
+.ManualReview > span {
+  display: grid;
+  gap: 2px;
+}
+
+.Queue-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* Pull requests linked to a component */
 .PrLinks {
   display: grid;

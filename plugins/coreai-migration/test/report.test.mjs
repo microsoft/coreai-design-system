@@ -25,6 +25,7 @@ import {
 } from '../extensions/coreai-migration/lib/report.mjs';
 import { classifyPr, parseMigrationMarker } from '../extensions/coreai-migration/lib/prs.mjs';
 import { createMigrationService } from '../extensions/coreai-migration/lib/service.mjs';
+import { startDashboardServer } from '../extensions/coreai-migration/lib/server.mjs';
 import { scanSource } from '../extensions/coreai-migration/lib/source-scan.mjs';
 import { createStore } from '../extensions/coreai-migration/lib/store.mjs';
 
@@ -88,6 +89,12 @@ test('assigns statuses from evidence and the definition of done', () => {
   const unverified = byName(report(scan, { definitionOfDone: 'merged-and-verified' })).Button;
   assert.equal(unverified.awaitingVerification, true);
   assert.equal(unverified.done, false);
+  assert.equal(
+    report(scan, { definitionOfDone: 'merged-and-verified' }).queue.find(
+      (item) => item.name === 'Button',
+    ).awaitingVerification,
+    true,
+  );
   assert.equal(byName(report(scan, { definitionOfDone: 'merged' })).Button.done, true);
 });
 
@@ -111,7 +118,7 @@ test('exceptions and mappings change status without rescanning', () => {
   assert.equal(after.Card.legacyInstances, 1);
 });
 
-test('closed-unmerged PRs never count as progress and open PRs leave the queue', () => {
+test('closed-unmerged PRs never count as progress and open PRs remain linked in the queue', () => {
   const scan = fixtureScan({
     'src/a.tsx': `${fluent('Menu, Dialog')}const z = <><Menu /><Dialog /></>;`,
   });
@@ -135,8 +142,9 @@ test('closed-unmerged PRs never count as progress and open PRs leave the queue',
   assert.equal(components.Dialog.done, false);
   assert.deepEqual(
     result.queue.map((item) => item.name),
-    ['Dialog'],
+    ['Dialog', 'Menu'],
   );
+  assert.equal(result.queue.find((item) => item.name === 'Menu').prs[0].number, 1);
   assert.deepEqual(
     result.pullRequests.inProgress.map((pr) => pr.number),
     [1, 3],
@@ -346,6 +354,24 @@ test('start migration is offered only for actionable work and stays pending unti
   assert.match(stale.Dialog.migration.reasons.join(' '), /Refresh/);
 });
 
+test('blocked components cannot start a migration and expose the blocking reason', () => {
+  const scan = fixtureScan({
+    'src/a.tsx': `${fluent('Menu')}const menu = <Menu />;`,
+  });
+  const result = report(scan, {
+    components: { Menu: { blockedBy: [{ reason: 'Waiting on an upstream fix' }] } },
+  });
+  const menu = byName(result).Menu;
+  assert.equal(menu.blocked, true);
+  assert.equal(menu.migration.canStart, false);
+  assert.ok(menu.migration.reasons.includes('Blocked: Waiting on an upstream fix'));
+  assert.ok(
+    result.queue
+      .find((item) => item.name === 'Menu')
+      .reasons.includes('Blocked: Waiting on an upstream fix'),
+  );
+});
+
 test('migration brief cites evidence, scopes the work, and asks before opening a PR', () => {
   const scan = fixtureScan({
     'src/a.tsx': `${fluent('Dialog')}const z = <Dialog />;`,
@@ -527,7 +553,11 @@ test('verifyComponent records and undoes design verification in the manifest', a
   const service = createMigrationService(root, { store });
 
   await assert.rejects(
-    service.verifyComponent({ component: 'Label', decision: 'verify' }),
+    service.verifyComponent({
+      component: 'Label',
+      decision: 'verify',
+      expectedCommit: 'a'.repeat(40),
+    }),
     /isn't fully migrated/,
   );
   await assert.rejects(
@@ -539,6 +569,7 @@ test('verifyComponent records and undoes design verification in the manifest', a
       component: 'Button',
       decision: 'verify',
       note: ' Both themes ',
+      expectedCommit: 'a'.repeat(40),
     }),
   ).Button;
   assert.equal(verified.done, true);
@@ -548,11 +579,39 @@ test('verifyComponent records and undoes design verification in the manifest', a
   assert.equal(written.note, 'Both themes');
   assert.equal(written.commit, 'a'.repeat(40));
   await assert.rejects(
-    service.verifyComponent({ component: 'Button', decision: 'verify' }),
+    service.verifyComponent({
+      component: 'Button',
+      decision: 'verify',
+      expectedCommit: 'a'.repeat(40),
+    }),
     /already verified/,
   );
 
+  await assert.rejects(
+    service.verifyComponent({
+      component: 'Label',
+      decision: 'verify',
+      expectedCommit: 'b'.repeat(40),
+    }),
+    (error) => error.code === 'COMMIT_CHANGED',
+  );
   const undone = byName(await service.verifyComponent({ component: 'Button', decision: 'undo' }));
   assert.equal(undone.Button.awaitingVerification, true);
   assert.equal(JSON.parse(await readFile(manifestFile, 'utf8')).components.Button, undefined);
+
+  const server = await startDashboardServer({ service });
+  t.after(() => server.close());
+  const html = await (await fetch(server.url)).text();
+  const token = html.match(/name="dashboard-token" content="([^"]+)"/)[1];
+  const stale = await fetch(`${server.url}api/components/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Dashboard-Token': token },
+    body: JSON.stringify({
+      component: 'Button',
+      decision: 'verify',
+      expectedCommit: 'b'.repeat(40),
+    }),
+  });
+  assert.equal(stale.status, 409);
+  assert.equal((await stale.json()).code, 'COMMIT_CHANGED');
 });
