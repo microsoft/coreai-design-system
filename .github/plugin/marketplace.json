@@ -1,0 +1,17 @@
+{
+  "name": "coreai-design-system",
+  "owner": {
+    "name": "CoreAI Design System"
+  },
+  "metadata": {
+    "description": "CoreAI design-system tools for portal designers and developers."
+  },
+  "plugins": [
+    {
+      "name": "coreai-migration",
+      "description": "Track CoreAI migration completion, review component and pattern scope, and launch migrations and design verification from a dashboard canvas.",
+      "version": "0.1.0",
+      "source": "./plugins/coreai-migration"
+    }
+  ]
+}

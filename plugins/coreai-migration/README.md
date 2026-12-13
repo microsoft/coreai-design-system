@@ -18,7 +18,8 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
   separate session that runs the app before and after the migration, screenshots the pages that
   use the component, shows the pairs in the dialog, and attaches them to the migration PR. An
   open PR is compared against its own base; otherwise the target branch is compared against the
-  commit before the migration.
+  commit before the migration. Migration PRs always include before-and-after screenshots, even
+  when no visual change is expected; the PR should say so explicitly.
   Verifying it records who checked it and marks it complete.
 - **Deterministic progress.** Status comes from scanning the target branch's latest commit and
   checking pull requests with the GitHub CLI. Opening or refreshing the dashboard uses no AI.
@@ -57,15 +58,24 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
 
 ## Quickstart
 
-1. Install the plugin from a clone of this repository, using an absolute path:
+1. Add this repository's marketplace and install the plugin:
 
    ```bash
-   copilot plugin install /path/to/coreai-design-system/plugins/coreai-migration
+   copilot plugin marketplace add microsoft/coreai-design-system
+   copilot plugin install coreai-migration@coreai-design-system
    ```
 
-   This installs a copy; reinstall it to pick up updates. Copilot is deprecating direct installs
-   in favor of marketplace installs, so this step will change once the plugin is listed in a
-   marketplace.
+   Until the plugin PR merges into `main`, use the preview branch when adding the marketplace:
+
+   ```bash
+   copilot plugin marketplace add microsoft/coreai-design-system#unthinkmedia-coreai-migration-plugin
+   copilot plugin install coreai-migration@coreai-design-system
+   ```
+
+   For local development, register your clone's absolute path as the marketplace source instead.
+   Its plugins load from the local files; start a new session after editing them. For remote
+   installs, use `copilot plugin marketplace update coreai-design-system` followed by
+   `copilot plugin update coreai-migration` to pick up published changes.
 
 2. Start a new Copilot session in your portal repository and ask:
 

@@ -30,6 +30,11 @@ meaningful changes, not documentation snapshots or npm package releases.
   person review and verify a migrated component to complete it.
   Review items can be marked as reviewed, which saves the decision to the
   manifest's `patternReviews`.
+- Require before-and-after screenshots in migration PRs even when no visual
+  change is expected; the PR should explicitly note when the UI is expected to
+  remain unchanged.
+- Add a repository marketplace catalog so the migration plugin can be discovered
+  and installed through Copilot's marketplace.
 
 ## Improve docsite typography - 2026-12-10
 

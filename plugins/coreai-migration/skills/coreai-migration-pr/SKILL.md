@@ -11,9 +11,10 @@ user's pull request guidance.
 ## Defer to existing guidance
 
 If the repository or user already has a pull request skill, template, or instructions, follow
-them for the title, description structure, screenshots, and review process. Apply only the
-additions below. If they conflict, report the conflict and ask; never silently override local
-guidance.
+them for the title, description structure, and review process. Always include migration
+screenshots as specified below, even if the change is not expected to alter the UI. Apply only
+the additions below. If other guidance conflicts, report the conflict and ask; never silently
+override local guidance.
 
 ## Migration additions
 
@@ -31,7 +32,9 @@ guidance.
    - any gaps classified with the `coreai-ui-migration` compatibility gate, with links to the
      upstream `microsoft/coreai-design-system` issue and the product follow-up issue;
    - any new or changed entries in `exceptions`, with their reason and review date.
-4. Include before and after screenshots in both themes when the change is visible, following
-   the repository's screenshot guidance.
+4. Always include before-and-after screenshots of the migrated component in the pull request,
+   even when no visual change is expected. When no visual change is expected, say so explicitly
+   next to the screenshots; do not omit them. When a visual change is expected, include both
+   themes and follow the repository's screenshot guidance.
 5. Do not mark the component as verified in the manifest. Design verification is recorded
    separately by a person, using `coreai-migration-verify`.
