@@ -688,8 +688,9 @@ button.Stat:hover {
   cursor: pointer;
 }
 
-.ManualReview[hidden] {
-  display: none;
+/* Component display rules must not reveal elements hidden by the hidden attribute. */
+[hidden] {
+  display: none !important;
 }
 
 .ManualReview input {
