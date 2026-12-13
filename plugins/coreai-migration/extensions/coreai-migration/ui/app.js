@@ -557,6 +557,192 @@ function prLink(pr) {
   );
 }
 
+function captureImageUrl(name, file) {
+  const params = new URLSearchParams({ component: name, file, token });
+  return `/api/captures/image?${params}`;
+}
+
+async function startCapture(name, auth) {
+  try {
+    const result = await api('/api/captures/start', {
+      method: 'POST',
+      body: { component: name, auth },
+    });
+    report = result.report;
+    ui.notice = result.message;
+    ui.error = null;
+    announce(result.message);
+  } catch (error) {
+    ui.error = error.message;
+    announce(error.message);
+  }
+  closeDialog();
+  render();
+}
+
+async function cancelCapture(name) {
+  try {
+    report = await api('/api/captures/cancel', { method: 'POST', body: { component: name } });
+    announce(`Cleared the screenshot request for ${name}.`);
+  } catch (error) {
+    ui.error = error.message;
+    announce(error.message);
+  }
+  closeDialog();
+  render();
+}
+
+function captureShots(name, result) {
+  const label = (side, info) =>
+    `${side}${info?.commit ? ` · ${info.commit.slice(0, 7)}` : ''}${info?.ref ? ` on ${info.ref}` : ''}`;
+  const image = (file, side, shot) =>
+    h(
+      'figure',
+      { class: 'Capture-side' },
+      h(
+        'a',
+        { href: captureImageUrl(name, file), target: '_blank', rel: 'noreferrer' },
+        h('img', {
+          src: captureImageUrl(name, file),
+          alt: `${shot.page} ${side.toLowerCase()} the ${name} migration`,
+          loading: 'lazy',
+        }),
+      ),
+      h('figcaption', { class: 'f6 color-fg-muted' }, label(side, result[side.toLowerCase()])),
+    );
+  return h(
+    'ul',
+    { class: 'Captures' },
+    result.shots.map((shot) =>
+      h(
+        'li',
+        { class: 'Capture' },
+        h(
+          'div',
+          { class: 'Capture-title f6' },
+          h('strong', {}, shot.page),
+          shot.route ? h('code', {}, shot.route) : null,
+        ),
+        h(
+          'div',
+          { class: 'Capture-pair' },
+          image(shot.before, 'Before', shot),
+          image(shot.after, 'After', shot),
+        ),
+        shot.note ? h('p', { class: 'f6 color-fg-muted' }, shot.note) : null,
+      ),
+    ),
+  );
+}
+
+function captureSection(component) {
+  const name = component.name;
+  const state = report.captures?.[name];
+  const linkedPr =
+    component.prs.find((pr) => pr.status === 'open' || pr.status === 'draft') ??
+    component.prs.find((pr) => pr.status === 'merged');
+  const needsAuth = !report.manifest.preview?.auth;
+  const authSelect = h(
+    'select',
+    { class: 'FormControl-select', id: 'capture-auth' },
+    h('option', { value: 'fixtures' }, 'Use test fixtures and mock data'),
+    h('option', { value: 'signed-in' }, 'Use my signed-in dev session'),
+  );
+  const startButton = (label) =>
+    h(
+      'button',
+      {
+        class: 'btn btn-sm',
+        type: 'button',
+        onclick: (event) => {
+          event.currentTarget.disabled = true;
+          startCapture(name, needsAuth ? authSelect.value : undefined);
+        },
+      },
+      label,
+    );
+  const explain = h(
+    'p',
+    { class: 'f6 color-fg-muted' },
+    `Copilot starts a separate worktree session that runs the app before and after the migration, screenshots up to six pages that use ${name}, and ${
+      linkedPr
+        ? `attaches them to #${linkedPr.number}`
+        : 'shows them here (no pull request is linked to attach them to)'
+    }. It doesn’t change code or verify the component.`,
+  );
+
+  if (state?.pending) {
+    return [
+      h(
+        'div',
+        { class: 'Flash' },
+        h(
+          'div',
+          { class: 'Flash-body' },
+          'Capturing screenshots in a separate session, requested ',
+          timeEl(state.request.requestedAt),
+          '. They appear here when it finishes.',
+        ),
+        h(
+          'button',
+          { class: 'btn btn-sm', type: 'button', onclick: () => cancelCapture(name) },
+          'Clear request',
+        ),
+      ),
+    ];
+  }
+  const result = state?.result;
+  if (result?.status === 'ready') {
+    return [
+      h(
+        'p',
+        { class: 'f6 color-fg-muted' },
+        `Captured ${plural(result.shots.length, 'page')} `,
+        timeEl(result.completedAt),
+        result.pr
+          ? [
+              ' · ',
+              h(
+                'a',
+                { href: result.pr.url, target: '_blank', rel: 'noreferrer' },
+                result.pr.number ? `Attached to #${result.pr.number}` : 'Attached to the PR',
+              ),
+            ]
+          : null,
+      ),
+      captureShots(name, result),
+      result.notes ? h('p', { class: 'f6 color-fg-muted' }, result.notes) : null,
+      h('div', { class: 'Capture-actions' }, startButton('Capture again')),
+    ];
+  }
+  return [
+    result?.status === 'failed'
+      ? h(
+          'div',
+          { class: 'Flash Flash--warn' },
+          h('div', { class: 'Flash-body' }, `The last capture didn’t finish: ${result.error}`),
+        )
+      : null,
+    explain,
+    needsAuth
+      ? [
+          h('label', { class: 'f6', for: 'capture-auth' }, 'How the app gets past sign-in'),
+          authSelect,
+          h(
+            'p',
+            { class: 'f6 color-fg-muted' },
+            `Saved to the manifest’s preview settings for ${report.manifest.portal}, so it’s only asked once.`,
+          ),
+        ]
+      : null,
+    h(
+      'div',
+      { class: 'Capture-actions' },
+      startButton(result ? 'Try again' : 'Capture before and after'),
+    ),
+  ];
+}
+
 async function saveVerification(name, decision, note) {
   try {
     report = await api('/api/components/verify', {
@@ -594,7 +780,7 @@ function confirmVerification(name) {
       h(
         'p',
         {},
-        `${name} is fully migrated on ${code.ref}. Check it in the running product, then verify it to mark it complete.`,
+        `${name} is fully migrated on ${code.ref}. Compare it before and after the migration, then verify it to mark it complete.`,
       ),
       h(
         'dl',
@@ -641,6 +827,8 @@ function confirmVerification(name) {
             ),
           )
         : null,
+      h('h3', { class: 'f6' }, 'Before and after'),
+      captureSection(component),
       h('h3', { class: 'f6' }, 'Check'),
       h(
         'ul',
@@ -681,16 +869,28 @@ function confirmVerification(name) {
 
 function verifyControl(component) {
   if (component.awaitingVerification) {
-    return h(
-      'button',
-      {
-        class: 'btn btn-sm',
-        type: 'button',
-        'aria-label': `Review and verify ${component.name}`,
-        onclick: () => confirmVerification(component.name),
-      },
-      'Review and verify',
-    );
+    const capture = report.captures?.[component.name];
+    return [
+      capture?.pending
+        ? h(
+            'span',
+            { class: 'Label', title: 'A session is capturing before-and-after screenshots' },
+            'Capturing screenshots',
+          )
+        : capture?.result?.status === 'ready'
+          ? h('span', { class: 'Label Label--accent' }, 'Screenshots ready')
+          : null,
+      h(
+        'button',
+        {
+          class: 'btn btn-sm',
+          type: 'button',
+          'aria-label': `Review and verify ${component.name}`,
+          onclick: () => confirmVerification(component.name),
+        },
+        'Review and verify',
+      ),
+    ];
   }
   if (component.verified) {
     return h(
@@ -2534,6 +2734,12 @@ events.onmessage = (message) => {
   const event = JSON.parse(message.data);
   if (event.type === 'changed' && !ui.refreshing) load();
 };
+
+// Capture sessions write results to disk, so check for them while one is running.
+setInterval(() => {
+  const pending = Object.values(report?.captures ?? {}).some((capture) => capture.pending);
+  if (pending && !ui.refreshing && !dialog.open) load();
+}, 15000);
 
 await load();
 refresh();

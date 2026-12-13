@@ -120,27 +120,34 @@ export function coordinatorPrompt({
   brief,
   upgradeVersion,
   pattern,
+  capture,
 }) {
   const project = repository
     ? `the configured repository for ${repository} (local checkout ${repoRoot}, which may be a worktree of it)`
     : `the configured repository whose local checkout is ${repoRoot}`;
-  const [opening, work, name] = upgradeVersion
+  const [opening, work, name] = capture
     ? [
-        `The user confirmed upgrading CoreAI to ${upgradeVersion}, creating or reusing a tracking issue, and opening a linked draft PR from the CoreAI migration dashboard.`,
-        'upgrade',
-        `Upgrade CoreAI to ${upgradeVersion}`,
+        `The user asked for before-and-after screenshots of ${capture} from the CoreAI migration dashboard and confirmed it there.`,
+        'capture',
+        `Capture ${capture} before and after`,
       ]
-    : pattern
+    : upgradeVersion
       ? [
-          `The user started aligning the ${pattern} pattern with CoreAI from the CoreAI migration dashboard and confirmed it there.`,
-          'alignment',
-          `Align ${pattern} with CoreAI`,
+          `The user confirmed upgrading CoreAI to ${upgradeVersion}, creating or reusing a tracking issue, and opening a linked draft PR from the CoreAI migration dashboard.`,
+          'upgrade',
+          `Upgrade CoreAI to ${upgradeVersion}`,
         ]
-      : [
-          `The user started a CoreAI migration for ${component.name} from the CoreAI migration dashboard and confirmed it there.`,
-          'migration',
-          `Migrate ${component.name} to CoreAI`,
-        ];
+      : pattern
+        ? [
+            `The user started aligning the ${pattern} pattern with CoreAI from the CoreAI migration dashboard and confirmed it there.`,
+            'alignment',
+            `Align ${pattern} with CoreAI`,
+          ]
+        : [
+            `The user started a CoreAI migration for ${component.name} from the CoreAI migration dashboard and confirmed it there.`,
+            'migration',
+            `Migrate ${component.name} to CoreAI`,
+          ];
   return [
     opening,
     `Create one new worktree session for it with create_session. Do not do the ${work} in this conversation.`,

@@ -441,6 +441,7 @@ export function buildReport({
       definitionOfDone: manifest.definitionOfDone,
       prLabel: manifest.prLabel,
       scope: manifest.scope,
+      preview: manifest.preview ?? {},
     },
     freshness: {
       code: scan

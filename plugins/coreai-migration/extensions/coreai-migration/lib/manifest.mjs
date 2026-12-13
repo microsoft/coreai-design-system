@@ -21,6 +21,7 @@ export const DEFAULT_EXCLUDES = [
 
 const DONE_DEFINITIONS = new Set(['merged', 'merged-and-verified']);
 export const PATTERN_DECISIONS = new Set(['matches', 'not-this-pattern']);
+export const PREVIEW_AUTH = new Set(['fixtures', 'signed-in']);
 
 export function starterManifest({ portal, targetBranch }) {
   return {
@@ -123,6 +124,19 @@ export function normalizeManifest(raw, { defaultBranch, portal }) {
     }
     patternReviews.push({ ...value });
   }
+  const preview = {};
+  if (raw.preview !== undefined) {
+    if (!isObject(raw.preview)) errors.push('"preview" must be an object.');
+    else {
+      if (raw.preview.auth !== undefined && !PREVIEW_AUTH.has(raw.preview.auth)) {
+        errors.push('"preview.auth" must be "fixtures" or "signed-in".');
+      } else if (raw.preview.auth) preview.auth = raw.preview.auth;
+      for (const key of ['command', 'url', 'notes']) {
+        const value = stringOr(raw.preview[key], undefined);
+        if (value) preview[key] = value;
+      }
+    }
+  }
   return {
     manifest: {
       ...raw,
@@ -140,6 +154,7 @@ export function normalizeManifest(raw, { defaultBranch, portal }) {
       exceptions,
       patternReviews,
       standaloneComponents: stringList(raw.standaloneComponents),
+      preview,
     },
     errors,
   };

@@ -719,6 +719,59 @@ button.Stat:hover {
   padding-left: 20px;
 }
 
+/* Before-and-after screenshots */
+.Overlay:has(.Captures) {
+  width: min(960px, calc(100vw - 32px));
+}
+
+.Captures {
+  display: grid;
+  gap: 16px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+}
+
+.Capture-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: baseline;
+  margin-bottom: 4px;
+}
+
+.Capture-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.Capture-side {
+  margin: 0;
+}
+
+.Capture-side img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--cm-border);
+  border-radius: var(--cm-radius);
+  background: var(--cm-bg-muted);
+}
+
+.Capture-side figcaption {
+  margin-top: 4px;
+}
+
+.Capture-actions {
+  margin: 8px 0 12px;
+}
+
+#capture-auth {
+  display: block;
+  margin: 4px 0;
+}
+
 /* Details */
 details summary {
   cursor: pointer;

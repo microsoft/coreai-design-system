@@ -1,17 +1,27 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
+import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { detectDefaultBranch, gitUserName, isPathModified, originRepository } from './git.mjs';
 import {
   MANIFEST_PATH,
   PATTERN_DECISIONS,
+  PREVIEW_AUTH,
   readManifest,
   starterManifest,
   writeManifest,
 } from './manifest.mjs';
 import { coordinatorPrompt, migrationBrief } from './migrations.mjs';
+import {
+  captureBrief,
+  captureDirectory,
+  captureState,
+  clearCaptures,
+  imageType,
+  readCaptureResult,
+} from './captures.mjs';
 import { fetchPullRequests } from './prs.mjs';
 import { buildReport, snapshotFromReport, statusReportMarkdown } from './report.mjs';
 import { fetchPatternCatalog, patternBrief } from './patterns.mjs';
@@ -66,6 +76,22 @@ export function createMigrationService(
   }
 
   async function report() {
+    const result = await buildCurrentReport();
+    const requests = await store.read('capture-requests.json', {});
+    const captures = {};
+    for (const component of result.components) {
+      const request = requests[component.name];
+      if (!request && !component.awaitingVerification && !component.verified) continue;
+      const state = captureState(
+        request,
+        await readCaptureResult(captureDirectory(store.directory, component.name)),
+      );
+      if (state) captures[component.name] = state;
+    }
+    return { ...result, captures };
+  }
+
+  async function buildCurrentReport() {
     const manifestInfo = await loadManifest();
     const [
       scan,
@@ -368,6 +394,87 @@ export function createMigrationService(
       delete requests[name];
       await store.write('pattern-requests.json', requests);
       return report();
+    },
+    /**
+     * Records a request for before-and-after screenshots and returns the
+     * hand-off prompt. The first request for a portal saves how its preview
+     * gets past sign-in to the manifest. The caller must call cancelCapture if
+     * delivering the prompt fails.
+     */
+    async requestCapture({ component: name, auth } = {}) {
+      if (typeof name !== 'string' || !name) throw new Error('Provide the component name.');
+      const startKey = `capture:${name}`;
+      if (starting.has(startKey)) throw new Error(`A capture for ${name} is already starting.`);
+      starting.add(startKey);
+      try {
+        const info = await loadManifest();
+        if (info.invalid) throw new Error(info.errors.join(' '));
+        const current = await report();
+        const component = current.components.find((item) => item.name === name);
+        if (!component)
+          throw new Error(`${name} isn't in the scanned inventory. Refresh and try again.`);
+        if (!component.awaitingVerification) {
+          throw new Error(`${name} isn't awaiting verification, so there's nothing to capture.`);
+        }
+        if (current.captures[name]?.pending) {
+          throw new Error(`Screenshots of ${name} are already being captured.`);
+        }
+        if (!current.manifest.preview.auth) {
+          if (!PREVIEW_AUTH.has(auth)) {
+            throw new Error('Choose how the portal gets past sign-in: "fixtures" or "signed-in".');
+          }
+          const raw = info.exists
+            ? structuredClone(info.raw)
+            : starterManifest({ portal, targetBranch: info.manifest.targetBranch });
+          raw.preview = { ...(raw.preview ?? {}), auth };
+          await writeManifest(root, raw);
+          current.manifest.preview = { ...current.manifest.preview, auth };
+        }
+        const outputDir = captureDirectory(store.directory, name);
+        await clearCaptures(outputDir);
+        const request = {
+          requestedAt: new Date().toISOString(),
+          requestedBy: await gitUserName(root),
+          commit: current.freshness.code.commit,
+        };
+        const brief = captureBrief({
+          component,
+          manifest: current.manifest,
+          code: current.freshness.code,
+          request,
+          outputDir,
+        });
+        const requests = await store.read('capture-requests.json', {});
+        await store.write('capture-requests.json', { ...requests, [name]: request });
+        return coordinatorPrompt({
+          capture: name,
+          repoRoot: root,
+          repository: await originRepository(root),
+          targetBranch: current.manifest.targetBranch,
+          brief,
+        });
+      } finally {
+        starting.delete(startKey);
+      }
+    },
+    async cancelCapture(name) {
+      const requests = await store.read('capture-requests.json', {});
+      delete requests[name];
+      await store.write('capture-requests.json', requests);
+      return report();
+    },
+    /** Reads one screenshot a capture session saved, only from that component's folder. */
+    async captureImage(name, file) {
+      const type = imageType(String(file));
+      if (!type || path.basename(String(file)) !== file) throw new Error('Unknown screenshot.');
+      const { result } = (await report()).captures[name] ?? {};
+      if (!result?.shots.some((shot) => shot.before === file || shot.after === file)) {
+        throw new Error('Unknown screenshot.');
+      }
+      return {
+        type,
+        body: await readFile(path.join(captureDirectory(store.directory, name), file)),
+      };
     },
     /**
      * Records a person's design verification of a migrated component in the

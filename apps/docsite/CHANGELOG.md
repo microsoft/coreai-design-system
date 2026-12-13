@@ -13,7 +13,8 @@ meaningful changes, not documentation snapshots or npm package releases.
   canvas for portal repositories. It reports migrated and remaining components,
   a prioritized queue, blockers, exceptions, and migration pull requests from
   deterministic scans. It can also start a component migration in a separate
-  worktree session.
+  worktree session, and capture before-and-after screenshots of a migrated
+  component for design verification.
 - Bundle the `coreai-ui-migration` skill and three migration-only skills. No
   documentation site or component package change.
 - Support component-specific status and scope review from natural-language

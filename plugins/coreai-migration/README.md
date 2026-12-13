@@ -14,8 +14,10 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
 - **Pull requests and branches on each component.** Each component lists its migration PRs with
   their state, checks, branch, and a link to review the changes.
 - **Review and verify.** When a component is fully migrated, **Review and verify** shows its
-  PRs, the locations to check, and a design checklist. Verifying it records who checked it and
-  marks it complete.
+  PRs, the locations to check, and a design checklist. **Capture before and after** starts a
+  separate session that runs the app before and after the migration, screenshots the pages that
+  use the component, shows the pairs in the dialog, and attaches them to the migration PR.
+  Verifying it records who checked it and marks it complete.
 - **Deterministic progress.** Status comes from scanning the target branch's latest commit and
   checking pull requests with the GitHub CLI. Opening or refreshing the dashboard uses no AI.
 - **Shared decisions.** Owners, priorities, scope, mappings, and exceptions live in
@@ -141,6 +143,11 @@ See the [manifest schema](schema/coreai-migration.schema.json) for every field. 
 When someone chooses **Mark as reviewed** on a pattern review item, the dashboard adds it to
 `patternReviews` with `"decision": "matches"` or `"not-this-pattern"`. Commit the change to share
 it. A review applies to that component name in that file, so new code is still flagged.
+
+The first time someone captures before-and-after screenshots, the dashboard asks how the portal
+gets past sign-in and saves it as `preview.auth`: `"fixtures"` (test fixtures and mock data) or
+`"signed-in"` (the person's local development session). Add `preview.command`, `preview.url`, and
+`preview.notes` to tell the capture session how to run the portal.
 
 ## Development
 

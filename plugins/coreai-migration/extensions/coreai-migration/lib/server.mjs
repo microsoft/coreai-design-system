@@ -92,6 +92,19 @@ export async function startDashboardServer({ service, requestAi, startMigration 
         send(res, 200, await service.statusReport(), 'text/markdown; charset=utf-8');
         return;
       }
+      if (req.method === 'GET' && url.pathname === '/api/captures/image') {
+        const image = await service.captureImage(
+          String(url.searchParams.get('component') ?? ''),
+          String(url.searchParams.get('file') ?? ''),
+        );
+        res.writeHead(200, {
+          'Content-Type': image.type,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(image.body);
+        return;
+      }
       if (req.method !== 'POST') {
         send(res, 405, { error: 'Method not allowed.' });
         return;
@@ -165,6 +178,29 @@ export async function startDashboardServer({ service, requestAi, startMigration 
           decision: String(body.decision ?? ''),
           note: typeof body.note === 'string' ? body.note : undefined,
         });
+        broadcast({ type: 'changed' });
+        send(res, 200, report);
+      } else if (url.pathname === '/api/captures/start') {
+        const name = String(body.component ?? '');
+        const prompt = await service.requestCapture({
+          component: name,
+          auth: typeof body.auth === 'string' ? body.auth : undefined,
+        });
+        try {
+          await startMigration(prompt);
+        } catch (error) {
+          await service.cancelCapture(name);
+          throw new Error(`Could not hand the capture to Copilot: ${error.message}`, {
+            cause: error,
+          });
+        }
+        broadcast({ type: 'changed' });
+        send(res, 200, {
+          report: await service.report(),
+          message: `Asked Copilot to start a worktree session that captures ${name} before and after. The screenshots appear here when it finishes.`,
+        });
+      } else if (url.pathname === '/api/captures/cancel') {
+        const report = await service.cancelCapture(String(body.component ?? ''));
         broadcast({ type: 'changed' });
         send(res, 200, report);
       } else if (url.pathname === '/api/components/verify') {

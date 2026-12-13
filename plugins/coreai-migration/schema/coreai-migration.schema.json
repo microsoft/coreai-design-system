@@ -119,6 +119,26 @@
       "description": "Components to keep as their own row even though their name extends another component's name (for example, TabList is otherwise tracked with Tab). LinkButton, MenuButton, and TagPicker are standalone by default.",
       "items": { "type": "string" }
     },
+    "preview": {
+      "type": "object",
+      "description": "How a capture session runs this portal locally to take before-and-after screenshots for design verification.",
+      "properties": {
+        "auth": {
+          "enum": ["fixtures", "signed-in"],
+          "description": "\"fixtures\": use the portal's test fixtures and mock data. \"signed-in\": use the person's signed-in local development session."
+        },
+        "command": {
+          "type": "string",
+          "description": "Command that starts the portal locally, run from the repository root, for example \"npm --prefix src/Portal run dev\"."
+        },
+        "url": { "type": "string", "description": "Local URL the command serves." },
+        "notes": {
+          "type": "string",
+          "description": "Anything else the capture session needs, such as which fixture or test account to use."
+        }
+      },
+      "additionalProperties": false
+    },
     "patternReviews": {
       "type": "array",
       "description": "People's decisions on design-system pattern review items, so reviewed code is not flagged again.",

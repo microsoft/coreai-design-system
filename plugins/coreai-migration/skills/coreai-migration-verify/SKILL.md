@@ -30,6 +30,10 @@ the dashboard lists for it:
 
 ## Record the result
 
+- When the dashboard has before-and-after screenshots for the component, compare each pair
+  against the checklist. They come from **Capture before and after** in the dashboard's
+  **Review and verify** dialog. Screenshots don't show hover, focus, keyboard, or behavior, so
+  still check those in the running product.
 - If every check passes, ask the user to confirm before recording verification. The easiest
   way is the dashboard's **Review and verify** button on the component, which records the
   reviewer, date, and reviewed commit. Otherwise set `components.<Component>.verified` to
