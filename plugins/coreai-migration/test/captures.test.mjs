@@ -141,3 +141,26 @@ test('capture brief picks the before commit and PR from the linked pull requests
   assert.match(brief, /C:\/cache\/captures\/Button/);
   assert.match(brief, /Don't mark Button as verified/);
 });
+
+test('capture brief compares an open PR against its own base, not the target branch', () => {
+  const brief = captureBrief({
+    component: {
+      name: 'Label',
+      prs: [
+        { number: 12, status: 'merged' },
+        { number: 31, status: 'draft', branch: 'octo/migrate-label' },
+      ],
+      locations: [],
+    },
+    manifest: { preview: { auth: 'fixtures' } },
+    code: { commit: COMMIT, ref: 'origin/main' },
+    request: { requestedAt: '2026-12-12T00:00:00Z' },
+    outputDir: '/cache/captures/Label',
+  });
+  assert.match(brief, /After: the head commit of #31 \(octo\/migrate-label\)/);
+  assert.match(brief, /git fetch origin pull\/31\/head/);
+  assert.match(brief, /Before: the merge base of #31's base branch/);
+  assert.match(brief, /"after":\{"ref":"pull\/31\/head","commit":"<headRefOid>"\}/);
+  assert.match(brief, /#31's description with gh pr edit --attach/);
+  assert.doesNotMatch(brief, new RegExp(COMMIT));
+});

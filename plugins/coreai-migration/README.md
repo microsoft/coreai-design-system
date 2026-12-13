@@ -16,7 +16,9 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
 - **Review and verify.** When a component is fully migrated, **Review and verify** shows its
   PRs, the locations to check, and a design checklist. **Capture before and after** starts a
   separate session that runs the app before and after the migration, screenshots the pages that
-  use the component, shows the pairs in the dialog, and attaches them to the migration PR.
+  use the component, shows the pairs in the dialog, and attaches them to the migration PR. An
+  open PR is compared against its own base; otherwise the target branch is compared against the
+  commit before the migration.
   Verifying it records who checked it and marks it complete.
 - **Deterministic progress.** Status comes from scanning the target branch's latest commit and
   checking pull requests with the GitHub CLI. Opening or refreshing the dashboard uses no AI.

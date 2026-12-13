@@ -111,12 +111,47 @@ const AUTH_INSTRUCTIONS = {
   ],
 };
 
+/**
+ * Chooses what to compare. An open PR is compared against its own base, since
+ * the target branch doesn't contain it yet; a merged PR against the commit
+ * before it merged; otherwise the target branch against its pre-migration commit.
+ */
+export function captureRevisions(component, code) {
+  const open = component.prs.find((pr) => pr.status === 'open' || pr.status === 'draft');
+  if (open) {
+    return {
+      pr: open,
+      kind: 'open',
+      before: `the merge base of #${open.number}'s base branch and its head commit (gh pr view ${open.number} --json baseRefName,headRefOid, then git merge-base origin/<baseRefName> <headRefOid>)`,
+      after: `the head commit of #${open.number}${open.branch ? ` (${open.branch})` : ''}; fetch it with git fetch origin pull/${open.number}/head so forks work too`,
+      afterRef: `pull/${open.number}/head`,
+      afterCommit: '<headRefOid>',
+    };
+  }
+  const merged = component.prs.filter((pr) => pr.status === 'merged');
+  if (merged.length) {
+    return {
+      pr: merged[0],
+      kind: 'merged',
+      before: `the first parent of the merge commit of ${merged.map((pr) => `#${pr.number}`).join(', ')} (gh pr view <number> --json mergeCommit). Use the earliest one if there are several.`,
+      after: `commit ${code.commit} on ${code.ref}, where ${component.name} is fully migrated`,
+      afterRef: code.ref,
+      afterCommit: code.commit,
+    };
+  }
+  return {
+    kind: 'none',
+    before: `the last commit on ${code.ref} before ${component.name} was migrated. No pull request is linked, so find it with git log on the files below (for example, git log -S on the old import) and say which commit you chose and why.`,
+    after: `commit ${code.commit} on ${code.ref}, where ${component.name} is fully migrated`,
+    afterRef: code.ref,
+    afterCommit: code.commit,
+  };
+}
+
 /** Kickoff prompt for the worktree session that captures before-and-after screenshots. */
 export function captureBrief({ component, manifest, code, request, outputDir }) {
   const preview = manifest.preview ?? {};
-  const linked = component.prs.filter((pr) => pr.status !== 'closed-unmerged');
-  const merged = linked.filter((pr) => pr.status === 'merged');
-  const open = linked.filter((pr) => pr.status === 'open' || pr.status === 'draft');
+  const revisions = captureRevisions(component, code);
   const locations = component.locations.filter((location) => location.state === 'coreai');
   const output = outputDir.replaceAll('\\', '/');
 
@@ -127,10 +162,8 @@ export function captureBrief({ component, manifest, code, request, outputDir }) 
     component.parts?.length
       ? `- Compound component: includes ${component.parts.map((part) => part.name).join(', ')}.`
       : null,
-    `- After: commit ${code.commit} on ${code.ref}, where ${component.name} is fully migrated.`,
-    merged.length
-      ? `- Before: the first parent of the merge commit of ${merged.map((pr) => `#${pr.number}`).join(', ')} (gh pr view <number> --json mergeCommit). Use the earliest one if there are several.`
-      : `- Before: the last commit on ${code.ref} before ${component.name} was migrated. No merged pull request is linked, so find it with git log on the files below (for example, git log -S on the old import) and say which commit you chose and why.`,
+    `- After: ${revisions.after}.`,
+    `- Before: ${revisions.before}`,
     preview.command ? `- Start command from the manifest: ${preview.command}` : null,
     preview.url ? `- Local URL from the manifest: ${preview.url}` : null,
     preview.notes ? `- Manifest notes: ${preview.notes}` : null,
@@ -152,17 +185,17 @@ export function captureBrief({ component, manifest, code, request, outputDir }) 
     'Instructions:',
     "1. Don't change product code, commit, or push. Work only with temporary checkouts and the output folder below.",
     `2. Find how to run the portal locally${preview.command ? ' (start with the manifest command)' : ' from its README and package scripts'}. ${AUTH_INSTRUCTIONS[preview.auth ?? 'fixtures'].join(' ')}`,
-    '3. Check out the before commit in a temporary git worktree, install its dependencies there, and run it on a different port from the after build so both can run at once.',
+    '3. Check out the before and after commits in separate temporary git worktrees, install dependencies in each, and run them on different ports so both can run at once.',
     `4. From the files above, find the routes that render ${component.name}. Pick up to ${MAX_PAGES} pages that cover its main uses and states.`,
     '5. Capture each page with the browser canvas at the same viewport (1280×800), theme, data, and scroll position in both builds. Open menus or dialogs when the component only appears inside them.',
     `6. Save the screenshots as PNG files in ${output} (create it if needed), named like 01-settings-before.png and 01-settings-after.png. Look at each pair and note any visible difference that isn't expected from the migration.`,
-    open.length
-      ? `7. Add the pairs to the Before and After section of #${open[0].number}'s description with gh pr edit --attach, preserving the rest of the description.`
-      : merged.length
-        ? `7. Post the pairs as one comment on #${merged[0].number} with gh pr comment --attach, titled "Design verification screenshots for ${component.name}".`
+    revisions.kind === 'open'
+      ? `7. Add the pairs to the Before and After section of #${revisions.pr.number}'s description with gh pr edit --attach, preserving the rest of the description.`
+      : revisions.kind === 'merged'
+        ? `7. Post the pairs as one comment on #${revisions.pr.number} with gh pr comment --attach, titled "Design verification screenshots for ${component.name}".`
         : "7. No pull request is linked, so don't attach the screenshots anywhere else.",
-    `8. Write ${output}/${RESULT_FILE} last, as JSON: {"status":"ready","completedAt":"<ISO time>","before":{"ref":"<ref>","commit":"<sha>"},"after":{"ref":"${code.ref}","commit":"${code.commit}"},"shots":[{"page":"Settings","route":"/settings","before":"01-settings-before.png","after":"01-settings-after.png","note":"<differences, if any>"}],"pr":{"number":<number>,"url":"<description or comment URL>"},"notes":"<how you ran it>"}. Use only file names in "before" and "after". Omit "pr" if you attached nothing. If you can't capture any pair, write {"status":"failed","completedAt":"<ISO time>","error":"<what blocked you and what would fix it>"} instead.`,
-    `9. Stop every server you started and remove the temporary worktree. If you found the run command yourself, suggest adding it to "preview" in .github/coreai-migration.json, but don't edit that file.`,
+    `8. Write ${output}/${RESULT_FILE} last, as JSON: {"status":"ready","completedAt":"<ISO time>","before":{"ref":"<ref>","commit":"<sha>"},"after":{"ref":"${revisions.afterRef}","commit":"${revisions.afterCommit}"},"shots":[{"page":"Settings","route":"/settings","before":"01-settings-before.png","after":"01-settings-after.png","note":"<differences, if any>"}],"pr":{"number":<number>,"url":"<description or comment URL>"},"notes":"<how you ran it>"}. Use full commit SHAs and only file names in "before" and "after". Omit "pr" if you attached nothing. If you can't capture any pair, write {"status":"failed","completedAt":"<ISO time>","error":"<what blocked you and what would fix it>"} instead.`,
+    `9. Stop every server you started and remove the temporary worktrees. If you found the run command yourself, suggest adding it to "preview" in .github/coreai-migration.json, but don't edit that file.`,
     `10. Don't mark ${component.name} as verified. The designer reviews the screenshots and verifies it in the dashboard.`,
   );
   return lines.join('\n');

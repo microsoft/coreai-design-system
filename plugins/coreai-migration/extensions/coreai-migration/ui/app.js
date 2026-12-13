@@ -664,7 +664,13 @@ function captureSection(component) {
   const explain = h(
     'p',
     { class: 'f6 color-fg-muted' },
-    `Copilot starts a separate worktree session that runs the app before and after the migration, screenshots up to six pages that use ${name}, and ${
+    `Copilot starts a separate worktree session that runs ${
+      linkedPr?.status === 'merged'
+        ? `the app from before #${linkedPr.number} merged and the current target branch`
+        : linkedPr
+          ? `#${linkedPr.number}’s base branch and its latest commit`
+          : 'the app from before the migration and the current target branch'
+    } side by side, screenshots up to six pages that use ${name}, and ${
       linkedPr
         ? `attaches them to #${linkedPr.number}`
         : 'shows them here (no pull request is linked to attach them to)'
