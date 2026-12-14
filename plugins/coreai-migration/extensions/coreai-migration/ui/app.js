@@ -135,6 +135,20 @@ const PATTERN_LOCATION = {
   match: ['Label--success', 'Matches'],
   audit: ['Label--attention', 'Audit finding'],
 };
+const RATING = {
+  close: ['Label--success', 'Close'],
+  'some-differences': ['Label--attention', 'Some differences'],
+  'substantially-different': ['Label--danger', 'Substantially different'],
+  'cant-judge': ['', 'Can’t judge'],
+};
+const AREA_TEXT = {
+  structure: 'Structure',
+  behavior: 'Behavior',
+  accessibility: 'Accessibility',
+  styling: 'Styling',
+  responsive: 'Responsive',
+  content: 'Content',
+};
 
 const token = document.querySelector('meta[name="dashboard-token"]').content;
 const app = document.getElementById('app');
@@ -156,6 +170,7 @@ const ui = {
   error: null,
   captureError: null,
   focusComponentsPending: false,
+  openDetails: new Set(),
 };
 let report = null;
 
@@ -2578,57 +2593,69 @@ function decisions() {
   ];
 }
 
+function patternReviewButtons(location, pattern) {
+  const reviewed = location.state === 'reviewed';
+  return [
+    pattern && ['review', 'audit'].includes(location.state) && location.name
+      ? h(
+          'button',
+          {
+            class: 'btn btn-sm',
+            type: 'button',
+            'aria-label': `Mark ${location.name} as reviewed for ${pattern.name}`,
+            onclick: () => confirmPatternReview(pattern, location),
+          },
+          'Mark as reviewed',
+        )
+      : null,
+    pattern && reviewed && location.name
+      ? h(
+          'button',
+          {
+            class: 'btn btn-sm btn-invisible',
+            type: 'button',
+            'aria-label': `Undo the ${pattern.name} review of ${location.name}`,
+            onclick: () => savePatternReview(pattern, location, 'undo'),
+          },
+          'Undo',
+        )
+      : null,
+  ];
+}
+
+function locationLabel(location) {
+  if (location.state !== 'reviewed') return PATTERN_LOCATION[location.state];
+  return location.decision === 'matches'
+    ? ['Label--success', 'Reviewed: matches']
+    : ['', 'Reviewed: not this pattern'];
+}
+
+function reviewedBy(location) {
+  if (location.state !== 'reviewed') return null;
+  const by = [location.reviewedBy, location.reviewedAt].filter(Boolean).join(', ');
+  return location.note || by
+    ? h(
+        'span',
+        { class: 'color-fg-muted f6' },
+        [location.note, by && `Reviewed by ${by}`].filter(Boolean).join(' · '),
+      )
+    : null;
+}
+
 function patternLocationList(locations, pattern) {
   return h(
     'ul',
     { class: 'Details-list' },
     locations.map((location) => {
-      const reviewed = location.state === 'reviewed';
-      const [style, text] = reviewed
-        ? location.decision === 'matches'
-          ? ['Label--success', 'Reviewed: matches']
-          : ['', 'Reviewed: not this pattern']
-        : PATTERN_LOCATION[location.state];
-      const by = reviewed
-        ? [location.reviewedBy, location.reviewedAt].filter(Boolean).join(', ')
-        : '';
+      const [style, text] = locationLabel(location);
       return h(
         'li',
         {},
         h('span', { class: `Label ${style}` }, text),
         h('code', {}, `${location.path}:${location.line}`),
         h('span', { class: 'color-fg-muted' }, location.label),
-        reviewed && (location.note || by)
-          ? h(
-              'span',
-              { class: 'color-fg-muted f6' },
-              [location.note, by && `Reviewed by ${by}`].filter(Boolean).join(' · '),
-            )
-          : null,
-        pattern && ['review', 'audit'].includes(location.state) && location.name
-          ? h(
-              'button',
-              {
-                class: 'btn btn-sm',
-                type: 'button',
-                'aria-label': `Mark ${location.name} as reviewed for ${pattern.name}`,
-                onclick: () => confirmPatternReview(pattern, location),
-              },
-              'Mark as reviewed',
-            )
-          : null,
-        pattern && reviewed && location.name
-          ? h(
-              'button',
-              {
-                class: 'btn btn-sm btn-invisible',
-                type: 'button',
-                'aria-label': `Undo the ${pattern.name} review of ${location.name}`,
-                onclick: () => savePatternReview(pattern, location, 'undo'),
-              },
-              'Undo',
-            )
-          : null,
+        reviewedBy(location),
+        patternReviewButtons(location, pattern),
       );
     }),
   );
@@ -2927,20 +2954,110 @@ function patternAuditControl(pattern) {
   );
 }
 
+function persistentDetails(key, attrs, summary, ...content) {
+  return h(
+    'details',
+    {
+      ...attrs,
+      open: ui.openDetails.has(key) || attrs.open,
+      ontoggle: (event) => {
+        if (event.currentTarget.open) ui.openDetails.add(key);
+        else ui.openDetails.delete(key);
+      },
+    },
+    summary,
+    ...content,
+  );
+}
+
+function ratingLabel(rating, prefix) {
+  const [style, text] = RATING[rating] ?? RATING['cant-judge'];
+  return h('span', { class: `Label ${style}` }, `${prefix}: ${text}`);
+}
+
+function ratingCounts(ratings = {}) {
+  return Object.keys(RATING)
+    .filter((rating) => ratings[rating])
+    .map((rating) => `${ratings[rating]} ${RATING[rating][1].toLowerCase()}`)
+    .join(', ');
+}
+
+function patternAuditItems(pattern) {
+  return h(
+    'ul',
+    { class: 'Details-list AuditFindings' },
+    pattern.audit.items.map((item) => {
+      const [style, text] = locationLabel(item);
+      const { assessment } = item;
+      const differences = assessment?.differences ?? [];
+      return h(
+        'li',
+        { class: 'AuditFinding' },
+        h(
+          'div',
+          { class: 'AuditFinding-head' },
+          h('strong', {}, item.name),
+          assessment
+            ? ratingLabel(assessment.rating, 'AI rating')
+            : h('span', { class: 'Label' }, 'No assessment; refresh the audit'),
+          h('span', { class: `Label ${style}` }, text),
+          h('code', {}, `${item.path}:${item.line}`),
+          patternReviewButtons(item, pattern),
+        ),
+        h('p', { class: 'f6' }, item.summary),
+        assessment ? h('p', { class: 'f6 color-fg-muted' }, assessment.rationale) : null,
+        differences.length
+          ? persistentDetails(
+              `differences:${pattern.name}:${item.path}:${item.line}:${item.name}`,
+              { class: 'AuditDifferences' },
+              h(
+                'summary',
+                { class: 'f6 color-fg-muted' },
+                `${plural(differences.length, 'difference')}`,
+              ),
+              h(
+                'ul',
+                { class: 'Details-list' },
+                differences.map((difference) =>
+                  h(
+                    'li',
+                    {},
+                    h('span', { class: 'Label' }, AREA_TEXT[difference.area] ?? difference.area),
+                    h('code', {}, `${difference.path}:${difference.line}`),
+                    h(
+                      'span',
+                      { class: 'f6' },
+                      h('span', { class: 'color-fg-muted' }, 'Template: '),
+                      difference.template,
+                      h('span', { class: 'color-fg-muted' }, ' · Portal: '),
+                      difference.portal,
+                    ),
+                  ),
+                ),
+              ),
+            )
+          : null,
+        reviewedBy(item),
+      );
+    }),
+  );
+}
+
 function patternAuditResults(pattern) {
   if (pattern.audit.status === 'not-audited') return null;
   const items = pattern.audit.items;
+  const counts = ratingCounts(pattern.audit.ratings);
   const summary =
     pattern.audit.status === 'pending'
       ? 'Structural audit in progress'
       : pattern.audit.status === 'stale'
         ? 'Structural audit is stale'
         : [
-            `Structural audit · ${plural(items.length, 'instance')} · `,
+            `Structural audit · ${plural(items.length, 'instance')}${counts ? ` (${counts})` : ''} · `,
             timeEl(pattern.audit.checkedAt),
           ];
-  return h(
-    'details',
+  return persistentDetails(
+    `audit:${pattern.name}`,
     { class: 'PatternAudit' },
     h('summary', { class: 'f6 color-fg-muted' }, summary),
     pattern.audit.status === 'pending'
@@ -2955,20 +3072,316 @@ function patternAuditResults(pattern) {
             { class: 'color-fg-muted f6' },
             'The source code changed after this audit. Refresh the audit to review current results.',
           )
-        : items.length
-          ? patternLocationList(items, pattern)
-          : h(
+        : [
+            pattern.audit.summary
+              ? h(
+                  'div',
+                  { class: 'AuditSummary' },
+                  h('strong', { class: 'f6' }, 'AI opinion from code'),
+                  h('p', { class: 'f6' }, pattern.audit.summary),
+                  h(
+                    'p',
+                    { class: 'f6 color-fg-muted' },
+                    'Ratings are Copilot’s opinion from reading the code, not a visual check or a decision. Mark each finding as reviewed to record yours.',
+                  ),
+                )
+              : null,
+            items.length
+              ? patternAuditItems(pattern)
+              : h(
+                  'p',
+                  { class: 'color-fg-muted f6' },
+                  'No instances were returned. This does not prove that the pattern is absent; compare with the reference and inspect the source.',
+                ),
+            items.length ? patternEvidenceSection(pattern) : null,
+          ],
+  );
+}
+
+function evidenceImageUrl(name, file) {
+  const params = new URLSearchParams({ pattern: name, file, token });
+  return `/api/patterns/evidence/image?${params}`;
+}
+
+async function startPatternEvidence(name, auth) {
+  try {
+    const result = await api('/api/patterns/evidence/start', {
+      method: 'POST',
+      body: { pattern: name, auth },
+    });
+    report = result.report;
+    ui.notice = result.message;
+    ui.error = null;
+    announce(result.message);
+  } catch (error) {
+    ui.error = error.message;
+    announce(error.message);
+  }
+  render();
+}
+
+async function cancelPatternEvidence(name) {
+  try {
+    report = await api('/api/patterns/evidence/cancel', {
+      method: 'POST',
+      body: { pattern: name },
+    });
+    announce(`Hid the pending screenshot status for ${name}. The session may still finish.`);
+  } catch (error) {
+    ui.error = error.message;
+  }
+  render();
+}
+
+function confirmPatternEvidence(pattern) {
+  const needsAuth = !report.manifest.preview?.auth;
+  const authSelect = h(
+    'select',
+    { class: 'FormControl-select', id: 'evidence-auth' },
+    h('option', { value: 'fixtures' }, 'Use test fixtures and mock data'),
+    h('option', { value: 'signed-in' }, 'Use my signed-in dev session'),
+  );
+  const count = Math.min(
+    6,
+    pattern.audit.items.filter(
+      (item) => !(item.state === 'reviewed' && item.decision === 'not-this-pattern'),
+    ).length,
+  );
+  openDialog(
+    `Capture ${pattern.name} screenshots`,
+    [
+      h(
+        'p',
+        {},
+        `Copilot starts a separate worktree session that runs the portal at commit ${report.freshness.code.shortCommit}, screenshots up to ${plural(count, 'audit finding')}${
+          pattern.templatePreviewUrl ? ' next to the published template' : ''
+        }, and gives a visual rating for each pair.`,
+      ),
+      h(
+        'p',
+        { class: 'color-fg-muted' },
+        'It doesn’t change code, mark findings as reviewed, or attach screenshots anywhere. Findings it can’t reach are listed as skipped instead of replaced with another screen.',
+      ),
+      needsAuth
+        ? [
+            h('label', { class: 'f6', for: 'evidence-auth' }, 'How the app gets past sign-in'),
+            authSelect,
+            h(
               'p',
-              { class: 'color-fg-muted f6' },
-              'No instances were returned. This does not prove that the pattern is absent; compare with the reference and inspect the source.',
+              { class: 'f6 color-fg-muted' },
+              `Saved to the manifest’s preview settings for ${report.manifest.portal}, so it’s only asked once.`,
             ),
+          ]
+        : null,
+    ],
+    [
+      h('button', { class: 'btn', type: 'button', onclick: closeDialog }, 'Cancel'),
+      h(
+        'button',
+        {
+          class: 'btn btn-primary',
+          type: 'button',
+          onclick: async (event) => {
+            event.currentTarget.disabled = true;
+            const auth = needsAuth ? authSelect.value : undefined;
+            closeDialog();
+            await startPatternEvidence(pattern.name, auth);
+          },
+        },
+        'Capture screenshots',
+      ),
+    ],
+  );
+}
+
+function evidenceImage(pattern, file, alt, caption) {
+  return h(
+    'figure',
+    { class: 'Capture-side' },
+    h(
+      'a',
+      {
+        href: evidenceImageUrl(pattern.name, file),
+        target: '_blank',
+        rel: 'noreferrer',
+        'aria-label': `View full-size ${alt}`,
+      },
+      h('img', { src: evidenceImageUrl(pattern.name, file), alt, loading: 'lazy' }),
+    ),
+    h(
+      'figcaption',
+      { class: 'f6 color-fg-muted' },
+      caption,
+      ' · ',
+      h(
+        'a',
+        { href: evidenceImageUrl(pattern.name, file), download: file, class: 'f6' },
+        'Download',
+      ),
+    ),
+  );
+}
+
+function patternEvidenceSection(pattern) {
+  const { evidence } = pattern;
+  const heading = h('h3', { class: 'f5 EvidenceHeading' }, 'Screenshot evidence');
+  if (evidence.pending) {
+    return h(
+      'div',
+      { class: 'Evidence' },
+      heading,
+      h(
+        'div',
+        { class: 'Flash', role: 'status', 'aria-live': 'polite' },
+        h(
+          'div',
+          { class: 'Flash-body' },
+          'Capturing screenshots in a separate session, requested ',
+          timeEl(evidence.request.requestedAt),
+          '. They appear here when it finishes.',
+        ),
+        h(
+          'button',
+          {
+            class: 'btn btn-sm',
+            type: 'button',
+            title: 'This hides the pending indicator but does not stop the separate session.',
+            onclick: () => cancelPatternEvidence(pattern.name),
+          },
+          'Hide pending status',
+        ),
+      ),
+    );
+  }
+  const result = evidence.result;
+  const startButton = h(
+    'button',
+    {
+      class: result?.status === 'ready' ? 'btn btn-sm' : 'btn btn-sm btn-primary',
+      type: 'button',
+      disabled: !evidence.canStart,
+      title: evidence.canStart ? undefined : evidence.reasons.join(' '),
+      'aria-label': `${result ? 'Capture again' : 'Capture screenshots'} for ${pattern.name}`,
+      onclick: () => confirmPatternEvidence(pattern),
+    },
+    result ? 'Capture again' : 'Capture screenshots',
+  );
+  if (result?.status === 'ready') {
+    const commit = result.commit ? result.commit.slice(0, 7) : 'unknown commit';
+    return h(
+      'div',
+      { class: 'Evidence' },
+      heading,
+      h(
+        'p',
+        { class: 'f6 color-fg-muted' },
+        `Captured ${plural(result.shots.length, 'finding')} at ${commit} `,
+        timeEl(result.completedAt),
+        '. Static screenshots for evidence, not a live preview.',
+      ),
+      evidence.stale
+        ? h(
+            'div',
+            { class: 'Flash Flash--warn' },
+            h(
+              'div',
+              { class: 'Flash-body' },
+              'The code changed after these screenshots. Capture again before using them as evidence.',
+            ),
+          )
+        : null,
+      result.summary
+        ? h(
+            'div',
+            { class: 'AuditSummary' },
+            h('strong', { class: 'f6' }, 'AI opinion from screenshots'),
+            h('p', { class: 'f6' }, result.summary),
+          )
+        : null,
+      h(
+        'ul',
+        { class: 'Captures' },
+        result.shots.map((shot) =>
+          h(
+            'li',
+            { class: 'Capture' },
+            h(
+              'div',
+              { class: 'Capture-title f6' },
+              h('strong', {}, shot.item),
+              shot.route ? h('code', {}, shot.route) : null,
+              shot.visual ? ratingLabel(shot.visual.rating, 'Visual') : null,
+            ),
+            h(
+              'div',
+              { class: shot.template ? 'Capture-pair' : 'Capture-single' },
+              evidenceImage(
+                pattern,
+                shot.portal,
+                `${shot.item} in the portal`,
+                `Portal${shot.page ? ` · ${shot.page}` : ''}`,
+              ),
+              shot.template
+                ? evidenceImage(
+                    pattern,
+                    shot.template,
+                    `Published ${pattern.name} template`,
+                    'Published CoreAI template',
+                  )
+                : null,
+            ),
+            shot.visual?.notes ? h('p', { class: 'f6 color-fg-muted' }, shot.visual.notes) : null,
+          ),
+        ),
+      ),
+      result.skipped.length
+        ? h(
+            'ul',
+            { class: 'Details-list' },
+            result.skipped.map((item) =>
+              h(
+                'li',
+                {},
+                h('span', { class: 'Label' }, 'Not captured'),
+                h('strong', { class: 'f6' }, item.item),
+                h('span', { class: 'f6 color-fg-muted' }, item.reason),
+              ),
+            ),
+          )
+        : null,
+      result.notes ? h('p', { class: 'f6 color-fg-muted' }, result.notes) : null,
+      h('div', { class: 'Capture-actions' }, startButton),
+    );
+  }
+  return h(
+    'div',
+    { class: 'Evidence' },
+    heading,
+    result?.status === 'failed'
+      ? h(
+          'div',
+          { class: 'Flash Flash--warn' },
+          h('div', { class: 'Flash-body' }, `The last capture didn’t finish: ${result.error}`),
+        )
+      : null,
+    h(
+      'p',
+      { class: 'f6 color-fg-muted' },
+      `Screenshot each finding in the running portal${
+        pattern.templatePreviewUrl ? ' next to the published template' : ''
+      }, with a visual rating to check the opinion from code.`,
+    ),
+    !evidence.canStart && evidence.reasons.length
+      ? h('p', { class: 'f6 color-fg-muted' }, evidence.reasons.join(' '))
+      : null,
+    h('div', { class: 'Capture-actions' }, startButton),
   );
 }
 
 function patternTemplatePreview(pattern) {
   if (!pattern.templatePreviewUrl) return null;
-  return h(
-    'details',
+  return persistentDetails(
+    `reference:${pattern.name}`,
     { class: 'PatternReference' },
     h(
       'summary',
@@ -3191,7 +3604,9 @@ events.onmessage = (message) => {
 
 // Capture sessions write results to disk, so check for them while one is running.
 setInterval(() => {
-  const pending = Object.values(report?.captures ?? {}).some((capture) => capture.pending);
+  const pending =
+    Object.values(report?.captures ?? {}).some((capture) => capture.pending) ||
+    Boolean(report?.patterns?.items.some((pattern) => pattern.evidence?.pending));
   if (pending && !ui.refreshing) load();
 }, 15000);
 

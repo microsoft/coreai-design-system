@@ -20,7 +20,11 @@ import {
   captureState,
   clearCaptures,
   imageType,
+  patternEvidenceAvailability,
+  patternEvidenceBrief,
+  patternEvidenceDirectory,
   readCaptureResult,
+  readPatternEvidenceResult,
 } from './captures.mjs';
 import { fetchPullRequests } from './prs.mjs';
 import { buildReport, snapshotFromReport, statusReportMarkdown } from './report.mjs';
@@ -93,7 +97,43 @@ export function createMigrationService(
       );
       if (state) captures[component.name] = state;
     }
+    const evidenceRequests = await store.read('pattern-evidence-requests.json', {});
+    for (const pattern of result.patterns.items) {
+      const state = captureState(
+        evidenceRequests[pattern.name],
+        await readPatternEvidenceResult(patternEvidenceDirectory(store.directory, pattern.name)),
+      );
+      pattern.evidence = {
+        ...state,
+        stale: Boolean(
+          state?.result?.commit && state.result.commit !== result.freshness.code.commit,
+        ),
+        ...patternEvidenceAvailability(pattern, {
+          codeStale: result.freshness.code.stale,
+          pending: state?.pending,
+        }),
+      };
+    }
     return { ...result, captures };
+  }
+
+  /**
+   * Returns the portal's saved sign-in choice for screenshot sessions, saving
+   * the first choice to the manifest so it's only asked once.
+   */
+  async function previewAuth(manifest, auth) {
+    if (manifest.preview.auth) return manifest.preview;
+    if (!PREVIEW_AUTH.has(auth)) {
+      throw new Error('Choose how the portal gets past sign-in: "fixtures" or "signed-in".');
+    }
+    const info = await loadManifest();
+    if (info.invalid) throw new Error(info.errors.join(' '));
+    const raw = info.exists
+      ? structuredClone(info.raw)
+      : starterManifest({ portal, targetBranch: info.manifest.targetBranch });
+    raw.preview = { ...(raw.preview ?? {}), auth };
+    await writeManifest(root, raw);
+    return { ...manifest.preview, auth };
   }
 
   async function buildCurrentReport() {
@@ -458,6 +498,71 @@ export function createMigrationService(
       return { report: await report(), saved: result.items.length };
     },
     /**
+     * Records a request for screenshots of a pattern's audit findings and
+     * returns the hand-off prompt. The caller must call cancelPatternEvidence
+     * if delivering the prompt fails.
+     */
+    async requestPatternEvidence({ pattern: name, auth } = {}) {
+      if (typeof name !== 'string' || !name) throw new Error('Provide the pattern name.');
+      const startKey = `pattern-evidence:${name}`;
+      if (starting.has(startKey)) throw new Error(`Screenshots of ${name} are already starting.`);
+      starting.add(startKey);
+      try {
+        const current = await report();
+        const pattern = current.patterns.items.find((item) => item.name === name);
+        if (!pattern) throw new Error(`${name} is not a documented pattern.`);
+        if (!pattern.evidence.canStart) {
+          throw new Error(`Can't capture ${name}: ${pattern.evidence.reasons.join(' ')}`);
+        }
+        current.manifest.preview = await previewAuth(current.manifest, auth);
+        const outputDir = patternEvidenceDirectory(store.directory, name);
+        await clearCaptures(outputDir);
+        const request = {
+          requestedAt: new Date().toISOString(),
+          requestedBy: await gitUserName(root),
+          commit: current.freshness.code.commit,
+        };
+        const brief = patternEvidenceBrief({
+          pattern,
+          manifest: current.manifest,
+          code: current.freshness.code,
+          request,
+          outputDir,
+        });
+        const requests = await store.read('pattern-evidence-requests.json', {});
+        await store.write('pattern-evidence-requests.json', { ...requests, [name]: request });
+        return coordinatorPrompt({
+          patternEvidence: name,
+          repoRoot: root,
+          repository: await originRepository(root),
+          targetBranch: current.manifest.targetBranch,
+          brief,
+        });
+      } finally {
+        starting.delete(startKey);
+      }
+    },
+    async cancelPatternEvidence(name) {
+      const requests = await store.read('pattern-evidence-requests.json', {});
+      delete requests[name];
+      await store.write('pattern-evidence-requests.json', requests);
+      return report();
+    },
+    /** Reads one screenshot an evidence session saved, only from that pattern's folder. */
+    async patternEvidenceImage(name, file) {
+      const type = imageType(String(file));
+      if (!type || path.basename(String(file)) !== file) throw new Error('Unknown screenshot.');
+      const pattern = (await report()).patterns.items.find((item) => item.name === name);
+      const shots = pattern?.evidence.result?.shots ?? [];
+      if (!shots.some((shot) => shot.portal === file || shot.template === file)) {
+        throw new Error('Unknown screenshot.');
+      }
+      return {
+        type,
+        body: await readFile(path.join(patternEvidenceDirectory(store.directory, name), file)),
+      };
+    },
+    /**
      * Records a request for before-and-after screenshots and returns the
      * hand-off prompt. The first request for a portal saves how its preview
      * gets past sign-in to the manifest. The caller must call cancelCapture if
@@ -481,17 +586,7 @@ export function createMigrationService(
         if (current.captures[name]?.pending) {
           throw new Error(`Screenshots of ${name} are already being captured.`);
         }
-        if (!current.manifest.preview.auth) {
-          if (!PREVIEW_AUTH.has(auth)) {
-            throw new Error('Choose how the portal gets past sign-in: "fixtures" or "signed-in".');
-          }
-          const raw = info.exists
-            ? structuredClone(info.raw)
-            : starterManifest({ portal, targetBranch: info.manifest.targetBranch });
-          raw.preview = { ...(raw.preview ?? {}), auth };
-          await writeManifest(root, raw);
-          current.manifest.preview = { ...current.manifest.preview, auth };
-        }
+        current.manifest.preview = await previewAuth(current.manifest, auth);
         const outputDir = captureDirectory(store.directory, name);
         await clearCaptures(outputDir);
         const request = {

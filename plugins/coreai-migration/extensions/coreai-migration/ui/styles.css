@@ -812,7 +812,8 @@ button.Stat:hover {
   margin: 8px 0 12px;
 }
 
-#capture-auth {
+#capture-auth,
+#evidence-auth {
   display: block;
   margin: 4px 0;
 }
@@ -916,6 +917,47 @@ details summary {
 .PatternAudit,
 .PatternReference {
   margin-top: 8px;
+}
+
+.Details-list li.AuditFinding {
+  display: block;
+  padding: 8px 0;
+}
+
+.AuditFinding-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.AuditFinding p,
+.AuditSummary p {
+  margin: 4px 0 0;
+}
+
+.AuditSummary {
+  margin: 8px 0;
+  padding: 8px 12px;
+  border: 1px solid var(--cm-border-muted);
+  border-radius: var(--cm-radius);
+  background: var(--cm-bg-muted);
+}
+
+.AuditDifferences {
+  margin-top: 4px;
+}
+
+.Evidence {
+  margin-top: 12px;
+}
+
+.EvidenceHeading {
+  margin: 0 0 4px;
+}
+
+.Capture-single {
+  max-width: 640px;
 }
 
 .PatternReference iframe {

@@ -43,10 +43,15 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
   CoreAI `llms.txt` and reports whether the portal needs alignment, needs review, matches, or
   isn't checked automatically. React Router links and navigation handlers are checked from code;
   other patterns list name and composition matches for a person to review. **Audit code** asks
-  Copilot to find likely instances by structure on the scanned commit; review the evidence because
-  an audit can miss instances. Expand **View published CoreAI template** to compare against the
-  live reference (not a portal screenshot). **Align to pattern** confirms the guidance and locations,
-  then starts a separate worktree session.
+  Copilot to find likely instances by structure on the scanned commit and give its opinion of how
+  close each one is: **Close**, **Some differences**, **Substantially different**, or **Can't
+  judge**, with the main differences and their source locations. Ratings are an opinion from code;
+  record your own decision with **Mark as reviewed**, and review the evidence because an audit can
+  miss instances. **Capture screenshots** starts a separate worktree session that runs the portal
+  at the audited commit, screenshots each finding next to the published template, and adds a
+  visual rating. It doesn't change code or attach screenshots anywhere; open or download them from
+  the dashboard. Expand **View published CoreAI template** to compare against the live reference.
+  **Align to pattern** confirms the guidance and locations, then starts a separate worktree session.
 - **Upgrade CoreAI with an issue and draft PR.** In **Package versions**, choose **Upgrade CoreAI**
   to review installed versions and the latest stable npm release. After confirmation, a separate
   worktree session reuses or creates a tracking issue, updates CoreAI declarations and lockfiles,

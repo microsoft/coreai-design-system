@@ -3,10 +3,11 @@
 
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import { patternEvidenceDirectory } from '../extensions/coreai-migration/lib/captures.mjs';
 import { normalizeManifest } from '../extensions/coreai-migration/lib/manifest.mjs';
 import { coordinatorPrompt } from '../extensions/coreai-migration/lib/migrations.mjs';
 import {
@@ -166,16 +167,30 @@ test('buildPatterns derives a safe live template preview URL', () => {
   assert.equal(external.templatePreviewUrl, undefined);
 });
 
-test('preparePatternAudit requires current-commit source evidence and unique items', () => {
+test('preparePatternAudit requires current-commit source evidence, assessments, and unique items', () => {
   const scan = {
     ...scanOf({ 'src/Empty.tsx': 'export function EmptyPanel() { return null; }' }),
     commit: 'a'.repeat(40),
   };
   const request = { status: 'pending', pattern: 'EmptyState', commit: scan.commit };
+  const assessment = {
+    rating: 'some-differences',
+    rationale: 'Explains the empty state but has no next action.',
+    differences: [
+      {
+        area: 'content',
+        template: 'offers a primary action',
+        portal: 'shows text only',
+        path: 'src/Empty.tsx',
+        line: 1,
+      },
+    ],
+  };
   const input = {
     pattern: 'EmptyState',
     commit: scan.commit,
     model: 'test-model',
+    summary: 'One empty state is close but lacks an action.',
     items: [
       {
         name: 'EmptyPanel',
@@ -183,12 +198,45 @@ test('preparePatternAudit requires current-commit source evidence and unique ite
         path: 'src/Empty.tsx',
         line: 1,
         evidence: [{ path: 'src/Empty.tsx', line: 1 }],
+        assessment,
       },
     ],
   };
   const result = preparePatternAudit(input, { scan, request });
   assert.equal(result.status, 'complete');
   assert.equal(result.items.length, 1);
+  assert.equal(result.summary, input.summary);
+  assert.deepEqual(result.items[0].assessment, assessment);
+  const withItem = (changes) => ({ ...input, items: [{ ...input.items[0], ...changes }] });
+  assert.throws(
+    () => preparePatternAudit(withItem({ assessment: undefined }), { scan, request }),
+    /needs an assessment/,
+  );
+  assert.throws(
+    () =>
+      preparePatternAudit(withItem({ assessment: { ...assessment, rating: 'great' } }), {
+        scan,
+        request,
+      }),
+    /needs a rating/,
+  );
+  assert.throws(
+    () =>
+      preparePatternAudit(
+        withItem({
+          assessment: {
+            ...assessment,
+            differences: [{ ...assessment.differences[0], line: 99 }],
+          },
+        }),
+        { scan, request },
+      ),
+    /outside the scanned commit/,
+  );
+  assert.throws(
+    () => preparePatternAudit({ ...input, summary: ' ' }, { scan, request }),
+    /overall summary/,
+  );
   assert.throws(
     () => preparePatternAudit({ ...input, commit: 'b'.repeat(40) }, { scan, request }),
     /code changed during this audit/,
@@ -378,6 +426,7 @@ test('reviewPattern saves to and removes from the manifest', async (t) => {
     const saved = await service.savePatternAudit({
       pattern: 'EmptyState',
       commit,
+      summary: 'The only empty state is close.',
       items: [
         {
           name: 'EmptyPanel',
@@ -385,10 +434,15 @@ test('reviewPattern saves to and removes from the manifest', async (t) => {
           path: 'src/Empty.tsx',
           line: 1,
           evidence: [{ path: 'src/Empty.tsx', line: 1 }],
+          assessment: { rating: 'close', rationale: 'Same structure as the template.' },
         },
       ],
     });
     assert.equal(saved.saved, 1);
+    const audited = saved.report.patterns.items.find((item) => item.name === 'EmptyState');
+    assert.equal(audited.audit.summary, 'The only empty state is close.');
+    assert.equal(audited.audit.ratings.close, 1);
+    assert.equal(audited.evidence.canStart, true);
     assert.equal(
       saved.report.patterns.items.find((item) => item.name === 'EmptyState').audit.items[0].state,
       'audit',
@@ -438,4 +492,109 @@ test('reviewPattern saves to and removes from the manifest', async (t) => {
   const undone = await service.reviewPattern({ ...item, decision: 'undo' });
   assert.equal(byName(undone.patterns).EmptyState.status, 'review');
   assert.equal(JSON.parse(await readFile(manifestFile, 'utf8')).patternReviews, undefined);
+});
+
+test('pattern evidence needs a current audit, asks for sign-in once, and reads only saved screenshots', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'coreai-pattern-evidence-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+  git('init', '--quiet', '--initial-branch=main');
+  git('config', 'user.name', 'Test');
+  git('config', 'user.email', 'test@example.com');
+  const store = createStore(root, path.join(root, 'cache'));
+  const commit = 'a'.repeat(40);
+  await store.write('scan-latest.json', {
+    commit,
+    ref: 'main',
+    scannedAt: new Date().toISOString(),
+    files: [{ path: 'src/Empty.tsx' }],
+    notAssessed: [],
+    installed: {},
+    ...scanOf({ 'src/Empty.tsx': 'export function EmptyPanel() { return null; }' }),
+  });
+  const service = createMigrationService(root, { store });
+  await assert.rejects(
+    service.requestPatternEvidence({ pattern: 'EmptyState', auth: 'fixtures' }),
+    /structural audit first/,
+  );
+
+  await service.requestPatternAudit('EmptyState');
+  await service.savePatternAudit({
+    pattern: 'EmptyState',
+    commit,
+    summary: 'Close apart from the missing action.',
+    items: [
+      {
+        name: 'EmptyPanel',
+        summary: 'An empty content panel.',
+        path: 'src/Empty.tsx',
+        line: 1,
+        evidence: [{ path: 'src/Empty.tsx', line: 1 }],
+        assessment: { rating: 'some-differences', rationale: 'No next action.' },
+      },
+    ],
+  });
+  await assert.rejects(
+    service.requestPatternEvidence({ pattern: 'EmptyState' }),
+    /gets past sign-in/,
+  );
+  const prompt = await service.requestPatternEvidence({ pattern: 'EmptyState', auth: 'fixtures' });
+  assert.match(prompt, /- Name: Capture EmptyState pattern evidence/);
+  assert.match(prompt, /EmptyPanel at src\/Empty\.tsx:1 \[Some differences\]/);
+  assert.match(prompt, new RegExp(`Check out ${commit}`));
+  assert.match(prompt, /never substitute a different screen/);
+  assert.match(prompt, /test fixtures and mock data/);
+  const manifest = JSON.parse(
+    await readFile(path.join(root, '.github', 'coreai-migration.json'), 'utf8'),
+  );
+  assert.deepEqual(manifest.preview, { auth: 'fixtures' });
+
+  const evidence = async () => byName((await service.report()).patterns).EmptyState.evidence;
+  assert.equal((await evidence()).pending, true);
+  await assert.rejects(
+    service.requestPatternEvidence({ pattern: 'EmptyState' }),
+    /already being captured/,
+  );
+
+  const directory = patternEvidenceDirectory(store.directory, 'EmptyState');
+  await mkdir(directory, { recursive: true });
+  await writeFile(path.join(directory, '01-empty-portal.png'), 'png');
+  await writeFile(path.join(directory, 'template.png'), 'png');
+  await writeFile(
+    path.join(directory, 'result.json'),
+    JSON.stringify({
+      status: 'ready',
+      completedAt: new Date(Date.now() + 1000).toISOString(),
+      commit,
+      shots: [
+        { item: 'Escapes', portal: '../secret.png', template: 'template.png' },
+        { item: 'Missing template', portal: '01-empty-portal.png', template: 'gone.png' },
+        {
+          item: 'EmptyPanel',
+          route: '/apps',
+          portal: '01-empty-portal.png',
+          template: 'template.png',
+          visual: { rating: 'close', notes: 'Same layout.' },
+        },
+      ],
+      skipped: [{ item: 'Hidden panel', reason: 'Needs a feature flag.' }],
+      summary: 'Visually close.',
+    }),
+  );
+  const ready = await evidence();
+  assert.equal(ready.pending, undefined);
+  assert.equal(ready.stale, false);
+  assert.deepEqual(
+    ready.result.shots.map((shot) => [shot.item, shot.visual?.rating]),
+    [['EmptyPanel', 'close']],
+  );
+  assert.equal(ready.result.skipped[0].item, 'Hidden panel');
+  assert.equal(
+    (await service.patternEvidenceImage('EmptyState', 'template.png')).type,
+    'image/png',
+  );
+  await assert.rejects(
+    service.patternEvidenceImage('EmptyState', 'result.json'),
+    /Unknown screenshot/,
+  );
 });

@@ -15,7 +15,7 @@ meaningful changes, not documentation snapshots or npm package releases.
   deterministic scans. It can also start a component migration in a separate
   worktree session, and capture before-and-after screenshots of a migrated
   component for design verification.
-- Bundle the `coreai-ui-migration` skill and three migration-only skills. No
+- Bundle the `coreai-ui-migration` skill and four migration-only skills. No
   documentation site or component package change.
 - Support component-specific status and scope review from natural-language
   requests. The focused dashboard expands scanned locations and style flags;
@@ -26,7 +26,9 @@ meaningful changes, not documentation snapshots or npm package releases.
 - Add a Patterns tab that checks the portal against every template listed in the
   published `llms.txt` and can start a confirmed pattern-alignment session.
 - Add an on-demand structural audit for likely pattern instances, with commit-pinned evidence,
-  human review decisions, and an embedded live reference to the published template.
+  human review decisions, and an embedded live reference to the published template. The audit
+  rates how close each instance is, and an optional screenshot session captures each finding next
+  to the published template with a visual rating.
 - Track compound components such as Accordion with their parts, show each
   component's pull requests and branches, add per-status filters, and let a
   person review and verify a migrated component to complete it.

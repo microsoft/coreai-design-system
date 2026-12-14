@@ -13,6 +13,18 @@ export const PATTERN_CATALOG_URL = 'https://microsoft.github.io/coreai-design-sy
 const MAX_LOCATIONS = 200;
 const MAX_BRIEF_LOCATIONS = 40;
 const MAX_AUDIT_ITEMS = 100;
+const MAX_DIFFERENCES = 8;
+
+/** How close an instance is to the published pattern, in the AI's opinion. */
+export const AUDIT_RATINGS = ['close', 'some-differences', 'substantially-different', 'cant-judge'];
+export const AUDIT_AREAS = [
+  'structure',
+  'behavior',
+  'accessibility',
+  'styling',
+  'responsive',
+  'content',
+];
 
 const docs = (page) => `https://microsoft.github.io/coreai-design-system/templates/${page}.md`;
 const DOCS_ORIGIN = 'https://microsoft.github.io';
@@ -276,6 +288,13 @@ const STATUS_LABELS = {
   'not-checked': 'Not checked automatically',
 };
 
+export const RATING_TEXT = {
+  close: 'Close',
+  'some-differences': 'Some differences',
+  'substantially-different': 'Substantially different',
+  'cant-judge': 'Can’t judge',
+};
+
 function statusFor(rule, evidence) {
   if (!rule) return 'not-checked';
   if (evidence.mismatches.length) return 'needs-alignment';
@@ -393,6 +412,13 @@ export function buildPatterns({
             commit: audit.commit,
             checkedAt: audit.checkedAt,
             requestedAt: audit.requestedAt,
+            summary: auditCurrent ? audit.summary : undefined,
+            ratings: Object.fromEntries(
+              AUDIT_RATINGS.map((rating) => [
+                rating,
+                auditedItems.filter((item) => item.assessment?.rating === rating).length,
+              ]),
+            ),
             items: auditedItems.slice(0, MAX_AUDIT_ITEMS),
           }
         : { status: 'not-audited', items: [] },
@@ -419,8 +445,49 @@ export function buildPatterns({
   };
 }
 
+function auditText(value, max, message) {
+  if (typeof value !== 'string' || !value.trim()) throw new Error(message);
+  return value.trim().slice(0, max);
+}
+
+function prepareAssessment(assessment, name, locate) {
+  if (!assessment || typeof assessment !== 'object') {
+    throw new Error(`Audit instance "${name}" needs an assessment of how close it is.`);
+  }
+  if (!AUDIT_RATINGS.includes(assessment.rating)) {
+    throw new Error(`Audit instance "${name}" needs a rating: ${AUDIT_RATINGS.join(', ')}.`);
+  }
+  const differences = assessment.differences ?? [];
+  if (!Array.isArray(differences) || differences.length > MAX_DIFFERENCES) {
+    throw new Error(`Audit instance "${name}" can list up to ${MAX_DIFFERENCES} differences.`);
+  }
+  return {
+    rating: assessment.rating,
+    rationale: auditText(
+      assessment.rationale,
+      500,
+      `Audit instance "${name}" needs a rationale for its rating.`,
+    ),
+    differences: differences.map((difference) => {
+      if (!difference || typeof difference !== 'object') {
+        throw new Error(`Each difference for "${name}" must be an object.`);
+      }
+      if (!AUDIT_AREAS.includes(difference.area)) {
+        throw new Error(`Each difference for "${name}" needs an area: ${AUDIT_AREAS.join(', ')}.`);
+      }
+      const message = `Each difference for "${name}" needs what the template does and what the portal does.`;
+      return {
+        area: difference.area,
+        template: auditText(difference.template, 300, message),
+        portal: auditText(difference.portal, 300, message),
+        ...locate(difference),
+      };
+    }),
+  };
+}
+
 /** Validates the agent's structural audit against the exact scanned commit. */
-export function preparePatternAudit({ pattern, commit, model, items }, { scan, request }) {
+export function preparePatternAudit({ pattern, commit, model, summary, items }, { scan, request }) {
   if (!scan || scan.commit !== commit || request?.commit !== commit) {
     throw new Error('The code changed during this audit. Refresh the dashboard and audit again.');
   }
@@ -431,6 +498,16 @@ export function preparePatternAudit({ pattern, commit, model, items }, { scan, r
     throw new Error(`An audit must contain no more than ${MAX_AUDIT_ITEMS} instances.`);
   }
   const seen = new Set();
+  const locate = ({ path: file, line }) => {
+    if (typeof file !== 'string' || !file) {
+      throw new Error('Each audit source location needs a file path.');
+    }
+    const source = scan.findings[file];
+    if (!source || !Number.isInteger(line) || line < 1 || line > source.lineCount) {
+      throw new Error(`Audit evidence ${file}:${line} is outside the scanned commit.`);
+    }
+    return { path: file, line };
+  };
   const validated = items.map((item) => {
     if (
       !item ||
@@ -446,16 +523,7 @@ export function preparePatternAudit({ pattern, commit, model, items }, { scan, r
     if ([item, ...item.evidence].some((location) => !location || typeof location !== 'object')) {
       throw new Error('Each audit instance needs valid source locations.');
     }
-    const locations = [item, ...item.evidence].map(({ path: file, line }) => {
-      if (typeof file !== 'string' || !file) {
-        throw new Error('Each audit source location needs a file path.');
-      }
-      const source = scan.findings[file];
-      if (!source || !Number.isInteger(line) || line < 1 || line > source.lineCount) {
-        throw new Error(`Audit evidence ${file}:${line} is outside the scanned commit.`);
-      }
-      return { path: file, line };
-    });
+    const locations = [item, ...item.evidence].map(locate);
     const id = `${item.path}:${item.line}:${item.name.trim()}`;
     if (seen.has(id)) throw new Error(`The audit returned duplicate instance "${id}".`);
     seen.add(id);
@@ -465,6 +533,7 @@ export function preparePatternAudit({ pattern, commit, model, items }, { scan, r
       path: locations[0].path,
       line: locations[0].line,
       evidence: locations.slice(1),
+      assessment: prepareAssessment(item.assessment, item.name.trim(), locate),
     };
   });
   return {
@@ -473,6 +542,15 @@ export function preparePatternAudit({ pattern, commit, model, items }, { scan, r
     commit,
     checkedAt: new Date().toISOString(),
     model: typeof model === 'string' ? model.slice(0, 100) : undefined,
+    summary: validated.length
+      ? auditText(
+          summary,
+          800,
+          'An audit with instances needs an overall summary of how close they are.',
+        )
+      : typeof summary === 'string' && summary.trim()
+        ? summary.trim().slice(0, 800)
+        : undefined,
     items: validated,
   };
 }
@@ -489,12 +567,25 @@ export function patternAuditContext(report, patternName, scan) {
       summary: pattern.summary,
       checkDescription: pattern.checkDescription,
       deterministicLocations: pattern.locations,
+      templatePreviewUrl: pattern.templatePreviewUrl,
+      designReferenceOnly: pattern.reference,
     },
     commit: scan.commit,
     ref: scan.ref,
     files: scan.files.map(({ path: file }) => file),
+    ratings: {
+      close:
+        'Follows the template’s structure and behavior; only cosmetic or product-specific differences.',
+      'some-differences':
+        'Recognizably the pattern, but one or more areas (for example keyboard support, responsive behavior, or styling tokens) differ from the template.',
+      'substantially-different':
+        'Serves the same purpose with a different structure or interaction model; aligning means reworking it.',
+      'cant-judge':
+        'The code alone doesn’t show enough to compare, for example when the guidance is only a Figma reference or the UI is built at runtime.',
+    },
+    differenceAreas: AUDIT_AREAS,
     instructions:
-      'Read source only at the exact scanned commit (for example, git show <commit>:<path>), not from the working tree. Identify instances by structure and behavior, not only names. Return up to 100 distinct items with name, summary, path, line, and additional evidence locations. Include supported likely instances, skip uncertain guesses, report if the limit is reached, and do not edit files.',
+      'Read the pattern guidance at pattern.url (Markdown, including template source when available) before comparing. Read source only at the exact scanned commit (for example, git show <commit>:<path>), not from the working tree. Identify instances by structure and behavior, not only names. For each instance, give an assessment with one rating, a rationale, and the most important differences (area, what the template does, what the portal does, and the portal source location). Also give an overall summary of how close the portal is to the pattern. This is an opinion from code, not a visual check. Return up to 100 distinct items with name, summary, path, line, and additional evidence locations. Include supported likely instances, skip uncertain guesses, report if the limit is reached, and do not edit files.',
   };
 }
 
@@ -561,7 +652,15 @@ export function patternBrief({ pattern, manifest, code, request, skillsDir }) {
     lines.push(
       ...auditItems
         .slice(0, MAX_BRIEF_LOCATIONS)
-        .map((item) => `- ${item.name}: ${item.path}:${item.line} (${item.summary})`),
+        .flatMap((item) => [
+          `- ${item.name}: ${item.path}:${item.line} (${item.summary})${
+            item.assessment ? ` AI rating from code: ${RATING_TEXT[item.assessment.rating]}.` : ''
+          }`,
+          ...(item.assessment?.differences ?? []).map(
+            (difference) =>
+              `  - ${difference.area} at ${difference.path}:${difference.line}: template ${difference.template}; portal ${difference.portal}`,
+          ),
+        ]),
     );
     if (auditItems.length > MAX_BRIEF_LOCATIONS) {
       lines.push(`- ...and ${auditItems.length - MAX_BRIEF_LOCATIONS} more`);

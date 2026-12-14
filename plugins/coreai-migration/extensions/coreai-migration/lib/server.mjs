@@ -105,6 +105,19 @@ export async function startDashboardServer({ service, requestAi, startMigration 
         res.end(image.body);
         return;
       }
+      if (req.method === 'GET' && url.pathname === '/api/patterns/evidence/image') {
+        const image = await service.patternEvidenceImage(
+          String(url.searchParams.get('pattern') ?? ''),
+          String(url.searchParams.get('file') ?? ''),
+        );
+        res.writeHead(200, {
+          'Content-Type': image.type,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(image.body);
+        return;
+      }
       if (req.method !== 'POST') {
         send(res, 405, { error: 'Method not allowed.' });
         return;
@@ -198,6 +211,29 @@ export async function startDashboardServer({ service, requestAi, startMigration 
           decision: String(body.decision ?? ''),
           note: typeof body.note === 'string' ? body.note : undefined,
         });
+        broadcast({ type: 'changed' });
+        send(res, 200, report);
+      } else if (url.pathname === '/api/patterns/evidence/start') {
+        const name = String(body.pattern ?? '');
+        const prompt = await service.requestPatternEvidence({
+          pattern: name,
+          auth: typeof body.auth === 'string' ? body.auth : undefined,
+        });
+        try {
+          await startMigration(prompt);
+        } catch (error) {
+          await service.cancelPatternEvidence(name);
+          throw new Error(`Could not hand the screenshots to Copilot: ${error.message}`, {
+            cause: error,
+          });
+        }
+        broadcast({ type: 'changed' });
+        send(res, 200, {
+          report: await service.report(),
+          message: `Asked Copilot to start a worktree session that screenshots ${name} findings next to the published template. They appear here when it finishes.`,
+        });
+      } else if (url.pathname === '/api/patterns/evidence/cancel') {
+        const report = await service.cancelPatternEvidence(String(body.pattern ?? ''));
         broadcast({ type: 'changed' });
         send(res, 200, report);
       } else if (url.pathname === '/api/captures/start') {
