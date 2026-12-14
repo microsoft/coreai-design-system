@@ -13,6 +13,7 @@ import {
   BUNDLED_PATTERNS,
   buildPatterns,
   parsePatternCatalog,
+  preparePatternAudit,
   patternBrief,
   patternDetails,
 } from '../extensions/coreai-migration/lib/patterns.mjs';
@@ -88,7 +89,7 @@ test('scanSource reports React Router mismatches and CoreAI adapters', () => {
   assert.deepEqual(scanSource('src/a.css', '.a { color: red; }').patternSignals, []);
 });
 
-test('buildPatterns assigns statuses and blocks alignment when nothing can be done', () => {
+test('buildPatterns assigns statuses and permits an alignment handoff for any fresh pattern', () => {
   const scan = scanOf({
     'src/Nav.tsx': 'import { Link } from \'react-router\';\nconst a = <Link to="/" />;',
     'src/NoResults.tsx': 'export function NoResultsState() { return null; }',
@@ -110,7 +111,7 @@ test('buildPatterns assigns statuses and blocks alignment when nothing can be do
   assert.equal(items.EmptyState.status, 'review');
   assert.match(items.EmptyState.locations[0].label, /NoResultsState/);
   assert.equal(items.TopNav.status, 'not-found');
-  assert.equal(items.TopNav.alignment.canStart, false);
+  assert.equal(items.TopNav.alignment.canStart, true);
   assert.equal(items.Wizard.status, 'not-checked');
   assert.equal(items.Wizard.alignment.canStart, true);
 
@@ -133,6 +134,80 @@ test('buildPatterns falls back to the bundled list and keeps the fetch error', (
   assert.deepEqual(
     result.items.map((item) => item.name),
     BUNDLED_PATTERNS.map((item) => item.name),
+  );
+});
+
+test('buildPatterns derives a safe live template preview URL', () => {
+  const [pattern] = buildPatterns({
+    scan: scanOf({}),
+    catalog: {
+      patterns: [
+        {
+          name: 'EmptyState',
+          url: 'https://microsoft.github.io/coreai-design-system/templates/EmptyState.md',
+          summary: '',
+        },
+        { name: 'External', url: 'https://example.test/templates/External.md', summary: '' },
+      ],
+    },
+  }).items;
+  assert.equal(
+    pattern.templatePreviewUrl,
+    'https://microsoft.github.io/coreai-design-system/templates/EmptyState/#templates-empty-state--default',
+  );
+  const external = buildPatterns({
+    scan: scanOf({}),
+    catalog: {
+      patterns: [
+        { name: 'External', url: 'https://example.test/templates/External.md', summary: '' },
+      ],
+    },
+  }).items[0];
+  assert.equal(external.templatePreviewUrl, undefined);
+});
+
+test('preparePatternAudit requires current-commit source evidence and unique items', () => {
+  const scan = {
+    ...scanOf({ 'src/Empty.tsx': 'export function EmptyPanel() { return null; }' }),
+    commit: 'a'.repeat(40),
+  };
+  const request = { status: 'pending', pattern: 'EmptyState', commit: scan.commit };
+  const input = {
+    pattern: 'EmptyState',
+    commit: scan.commit,
+    model: 'test-model',
+    items: [
+      {
+        name: 'EmptyPanel',
+        summary: 'Renders a no-content panel.',
+        path: 'src/Empty.tsx',
+        line: 1,
+        evidence: [{ path: 'src/Empty.tsx', line: 1 }],
+      },
+    ],
+  };
+  const result = preparePatternAudit(input, { scan, request });
+  assert.equal(result.status, 'complete');
+  assert.equal(result.items.length, 1);
+  assert.throws(
+    () => preparePatternAudit({ ...input, commit: 'b'.repeat(40) }, { scan, request }),
+    /code changed during this audit/,
+  );
+  assert.throws(
+    () =>
+      preparePatternAudit({ ...input, items: [...input.items, ...input.items] }, { scan, request }),
+    /duplicate instance/,
+  );
+  assert.throws(
+    () =>
+      preparePatternAudit(
+        {
+          ...input,
+          items: [{ ...input.items[0], evidence: [{ path: 'src/Empty.tsx', line: 99 }] }],
+        },
+        { scan, request },
+      ),
+    /outside the scanned commit/,
   );
 });
 
@@ -217,14 +292,14 @@ test('pattern reviews close review items and decide the status', () => {
     review('NotFoundPage', 'not-this-pattern', 'src/Gone.tsx'),
   ]);
   assert.equal(matched.status, 'aligned');
-  assert.equal(matched.alignment.canStart, false);
+  assert.equal(matched.alignment.canStart, true);
 
   const none = status([
     review('NoResultsState', 'not-this-pattern', 'src/Empty.tsx'),
     review('NotFoundPage', 'not-this-pattern', 'src/Gone.tsx'),
   ]);
   assert.equal(none.status, 'not-found');
-  assert.match(none.alignment.reasons[0], /reviewed as not this pattern/);
+  assert.equal(none.alignment.canStart, true);
 
   // A review for another file does not hide new code with the same name.
   assert.equal(status([review('NoResultsState', 'matches', 'src/Other.tsx')]).counts.reviewed, 0);
@@ -259,6 +334,79 @@ test('reviewPattern saves to and removes from the manifest', async (t) => {
     notAssessed: [],
     installed: {},
     ...scanOf({ 'src/Empty.tsx': 'export function NoResultsState() { return null; }' }),
+  });
+
+  test('pattern audit results persist and can be reviewed', async (t) => {
+    const root = await mkdtemp(path.join(tmpdir(), 'coreai-pattern-audit-'));
+    t.after(() => rm(root, { recursive: true, force: true }));
+    const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' });
+    git('init', '--quiet', '--initial-branch=main');
+    git('config', 'user.name', 'Test');
+    git('config', 'user.email', 'test@example.com');
+    const store = createStore(root, path.join(root, 'cache'));
+    const commit = 'a'.repeat(40);
+    await store.write('scan-latest.json', {
+      commit,
+      ref: 'main',
+      scannedAt: new Date().toISOString(),
+      files: [{ path: 'src/Empty.tsx' }],
+      notAssessed: [],
+      installed: {},
+      ...scanOf({ 'src/Empty.tsx': 'export function EmptyPanel() { return null; }' }),
+    });
+    const service = createMigrationService(root, { store });
+    const started = await service.requestPatternAudit('EmptyState');
+    assert.equal(started.commit, commit);
+    assert.equal(
+      started.report.patterns.items.find((item) => item.name === 'EmptyState').audit.status,
+      'pending',
+    );
+    const context = await service.getPatternAuditContext('EmptyState');
+    assert.equal(context.commit, commit);
+    const empty = await service.savePatternAudit({
+      pattern: 'EmptyState',
+      commit,
+      items: [],
+    });
+    assert.equal(empty.saved, 0);
+    assert.equal(
+      empty.report.patterns.items.find((item) => item.name === 'EmptyState').audit.status,
+      'complete',
+    );
+    await service.requestPatternAudit('EmptyState');
+
+    const saved = await service.savePatternAudit({
+      pattern: 'EmptyState',
+      commit,
+      items: [
+        {
+          name: 'EmptyPanel',
+          summary: 'An empty content panel.',
+          path: 'src/Empty.tsx',
+          line: 1,
+          evidence: [{ path: 'src/Empty.tsx', line: 1 }],
+        },
+      ],
+    });
+    assert.equal(saved.saved, 1);
+    assert.equal(
+      saved.report.patterns.items.find((item) => item.name === 'EmptyState').audit.items[0].state,
+      'audit',
+    );
+    const reviewed = await service.reviewPattern({
+      pattern: 'EmptyState',
+      path: 'src/Empty.tsx',
+      name: 'EmptyPanel',
+      decision: 'not-this-pattern',
+    });
+    assert.equal(
+      reviewed.patterns.items.find((item) => item.name === 'EmptyState').audit.items[0].state,
+      'reviewed',
+    );
+    assert.equal(
+      reviewed.patterns.items.find((item) => item.name === 'EmptyState').audit.items[0].decision,
+      'not-this-pattern',
+    );
   });
   const service = createMigrationService(root, { store });
   const item = { pattern: 'EmptyState', path: 'src/Empty.tsx', name: 'NoResultsState' };

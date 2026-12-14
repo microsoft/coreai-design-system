@@ -204,6 +204,7 @@ export function buildReport({
   migrationRequests = {},
   patternCatalog,
   patternRequests = {},
+  patternAudits = {},
   now = new Date(),
 }) {
   const today = now.toISOString().slice(0, 10);
@@ -526,6 +527,7 @@ export function buildReport({
       scan,
       catalog: patternCatalog,
       requests: patternRequests,
+      audits: patternAudits,
       reviews: manifest.patternReviews ?? [],
       codeStale,
     }),

@@ -170,6 +170,26 @@ export async function startDashboardServer({ service, requestAi, startMigration 
         const report = await service.cancelPatternAlignment(String(body.pattern));
         broadcast({ type: 'changed' });
         send(res, 200, report);
+      } else if (url.pathname === '/api/patterns/audit') {
+        const name = String(body.pattern ?? '');
+        const request = await service.requestPatternAudit(name);
+        try {
+          await requestAi('pattern-audit', request.candidateFiles, { pattern: name });
+        } catch (error) {
+          await service.cancelPatternAudit(name);
+          throw new Error(`Could not hand the audit to Copilot: ${error.message}`, {
+            cause: error,
+          });
+        }
+        broadcast({ type: 'changed' });
+        send(res, 200, {
+          report: await service.report(),
+          message: `Asked Copilot to audit ${name}. Results appear here for human review.`,
+        });
+      } else if (url.pathname === '/api/patterns/audit/cancel') {
+        const report = await service.cancelPatternAudit(String(body.pattern ?? ''));
+        broadcast({ type: 'changed' });
+        send(res, 200, report);
       } else if (url.pathname === '/api/patterns/review') {
         const report = await service.reviewPattern({
           pattern: String(body.pattern ?? ''),

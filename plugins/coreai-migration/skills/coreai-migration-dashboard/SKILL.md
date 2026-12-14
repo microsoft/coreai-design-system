@@ -63,7 +63,11 @@ FilterableList, React Router, and ShellAndNavigation.
    automatically" means the plugin has no rules for it. Say when the catalog is the bundled
    fallback or the scan is stale. If someone says a flagged item is fine, point them to
    **Mark as reviewed** on that location; don't edit `patternReviews` yourself.
-3. For "align our empty states" or similar, don't edit files or create a session in this
+3. Use **Audit code** when someone wants implementations found by structure rather than names.
+   The audit is read-only and pinned to the current scan commit. Review every returned location
+   with the person; the results are suggestions and a missing result does not prove absence.
+   Compare against the live published template reference, not a portal screenshot.
+4. For "align our empty states" or similar, don't edit files or create a session in this
    conversation. Show the focused canvas and explain that **Align to pattern** opens a
    confirmation with the guidance and locations; a session is handed off only after the person
    confirms.

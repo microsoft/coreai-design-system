@@ -615,3 +615,39 @@ test('verifyComponent records and undoes design verification in the manifest', a
   assert.equal(stale.status, 409);
   assert.equal((await stale.json()).code, 'COMMIT_CHANGED');
 });
+
+test('structural audit endpoint requests an audit and can clear it', async (t) => {
+  const calls = [];
+  const service = {
+    async requestPatternAudit(pattern) {
+      return { candidateFiles: 12, pattern };
+    },
+    async report() {
+      return { patterns: { items: [] } };
+    },
+    async cancelPatternAudit(pattern) {
+      return { cleared: pattern };
+    },
+  };
+  const server = await startDashboardServer({
+    service,
+    requestAi: async (...args) => calls.push(args),
+  });
+  t.after(() => server.close());
+  const html = await (await fetch(server.url)).text();
+  const token = html.match(/name="dashboard-token" content="([^"]+)"/)[1];
+  const post = (route) =>
+    fetch(`${server.url}${route}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Dashboard-Token': token },
+      body: JSON.stringify({ pattern: 'EmptyState' }),
+    });
+
+  const started = await post('api/patterns/audit');
+  assert.equal(started.status, 200);
+  assert.deepEqual(calls, [['pattern-audit', 12, { pattern: 'EmptyState' }]]);
+  assert.match((await started.json()).message, /audit EmptyState/);
+
+  const cleared = await post('api/patterns/audit/cancel');
+  assert.deepEqual(await cleared.json(), { cleared: 'EmptyState' });
+});

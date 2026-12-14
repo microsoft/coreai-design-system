@@ -133,6 +133,7 @@ const PATTERN_LOCATION = {
   mismatch: ['Label--danger', 'Align'],
   review: ['Label--attention', 'Review'],
   match: ['Label--success', 'Matches'],
+  audit: ['Label--attention', 'Audit finding'],
 };
 
 const token = document.querySelector('meta[name="dashboard-token"]').content;
@@ -2604,7 +2605,7 @@ function patternLocationList(locations, pattern) {
               [location.note, by && `Reviewed by ${by}`].filter(Boolean).join(' · '),
             )
           : null,
-        pattern && location.state === 'review' && location.name
+        pattern && ['review', 'audit'].includes(location.state) && location.name
           ? h(
               'button',
               {
@@ -2681,9 +2682,11 @@ function confirmPatternReview(pattern, location) {
       h(
         'p',
         {},
-        'Flagged for ',
+        location.state === 'audit'
+          ? 'Found by a structural audit of the scanned code: '
+          : 'Flagged for ',
         h('a', { href: pattern.url, target: '_blank', rel: 'noreferrer' }, pattern.name),
-        ' because of its name or composition: ',
+        location.state === 'audit' ? ': ' : ' because of its name or composition: ',
         h('code', {}, `${location.path}:${location.line}`),
         '.',
       ),
@@ -2855,6 +2858,150 @@ function patternControl(pattern) {
   );
 }
 
+async function requestPatternAudit(pattern) {
+  try {
+    const result = await api('/api/patterns/audit', {
+      method: 'POST',
+      body: { pattern: pattern.name },
+    });
+    report = result.report;
+    ui.notice = result.message;
+    ui.error = null;
+    announce(result.message);
+  } catch (error) {
+    ui.error = error.message;
+    announce(error.message);
+  }
+  render();
+}
+
+async function cancelPatternAudit(pattern) {
+  try {
+    report = await api('/api/patterns/audit/cancel', {
+      method: 'POST',
+      body: { pattern: pattern.name },
+    });
+    announce(`Cleared the audit request for ${pattern.name}.`);
+  } catch (error) {
+    ui.error = error.message;
+  }
+  render();
+}
+
+function patternAuditControl(pattern) {
+  if (pattern.audit.status === 'pending') {
+    return h(
+      'div',
+      { class: 'MigrationRequest' },
+      h(
+        'span',
+        { class: 'Label Label--accent' },
+        'Audit requested ',
+        timeEl(pattern.audit.requestedAt),
+      ),
+      h(
+        'button',
+        {
+          class: 'btn btn-sm btn-invisible',
+          type: 'button',
+          'aria-label': `Clear the audit request for ${pattern.name}`,
+          onclick: () => cancelPatternAudit(pattern),
+        },
+        'Clear',
+      ),
+    );
+  }
+  return h(
+    'button',
+    {
+      class: 'btn btn-sm',
+      type: 'button',
+      disabled: report.freshness.code.stale,
+      'aria-label': `Audit code for ${pattern.name}`,
+      title: report.freshness.code.stale ? 'Refresh the scan before auditing.' : undefined,
+      onclick: () => requestPatternAudit(pattern),
+    },
+    pattern.audit.status === 'complete' || pattern.audit.status === 'stale'
+      ? 'Refresh audit'
+      : 'Audit code',
+  );
+}
+
+function patternAuditResults(pattern) {
+  if (pattern.audit.status === 'not-audited') return null;
+  const items = pattern.audit.items;
+  const summary =
+    pattern.audit.status === 'pending'
+      ? 'Structural audit in progress'
+      : pattern.audit.status === 'stale'
+        ? 'Structural audit is stale'
+        : [
+            `Structural audit · ${plural(items.length, 'instance')} · `,
+            timeEl(pattern.audit.checkedAt),
+          ];
+  return h(
+    'details',
+    { class: 'PatternAudit' },
+    h('summary', { class: 'f6 color-fg-muted' }, summary),
+    pattern.audit.status === 'pending'
+      ? h(
+          'p',
+          { class: 'color-fg-muted f6' },
+          'Copilot is inspecting source files. Results are suggestions, not a complete guarantee.',
+        )
+      : pattern.audit.status === 'stale'
+        ? h(
+            'p',
+            { class: 'color-fg-muted f6' },
+            'The source code changed after this audit. Refresh the audit to review current results.',
+          )
+        : items.length
+          ? patternLocationList(items, pattern)
+          : h(
+              'p',
+              { class: 'color-fg-muted f6' },
+              'No instances were returned. This does not prove that the pattern is absent; compare with the reference and inspect the source.',
+            ),
+  );
+}
+
+function patternTemplatePreview(pattern) {
+  if (!pattern.templatePreviewUrl) return null;
+  return h(
+    'details',
+    { class: 'PatternReference' },
+    h(
+      'summary',
+      { class: 'f6 color-fg-muted' },
+      pattern.reference
+        ? 'Open published CoreAI design reference'
+        : 'View published CoreAI template',
+    ),
+    h(
+      'p',
+      { class: 'color-fg-muted f6' },
+      pattern.reference
+        ? 'This pattern is a design reference and does not have a runnable template preview.'
+        : 'Live published template reference; this is not a screenshot of your portal.',
+      ' ',
+      h(
+        'a',
+        { href: pattern.templatePreviewUrl, target: '_blank', rel: 'noreferrer' },
+        'Open in new tab',
+      ),
+    ),
+    pattern.reference
+      ? null
+      : h('iframe', {
+          src: pattern.templatePreviewUrl,
+          title: `${pattern.name} published CoreAI template`,
+          loading: 'lazy',
+          referrerpolicy: 'no-referrer',
+          sandbox: 'allow-scripts',
+        }),
+  );
+}
+
 function patternRow(pattern) {
   const focused =
     Boolean(ui.focusPattern) && patternKey(ui.focusPattern) === patternKey(pattern.name);
@@ -2909,11 +3056,13 @@ function patternRow(pattern) {
             patternLocationList(pattern.locations, pattern),
           )
         : null,
+      patternAuditResults(pattern),
+      patternTemplatePreview(pattern),
       !pattern.alignment.canStart && !pattern.alignment.pending && pattern.alignment.reasons.length
         ? h('div', { class: 'Box-row-meta' }, pattern.alignment.reasons.join(' '))
         : null,
     ),
-    h('div', { class: 'Box-row-actions' }, patternControl(pattern)),
+    h('div', { class: 'Box-row-actions' }, patternAuditControl(pattern), patternControl(pattern)),
   );
 }
 
@@ -2955,7 +3104,7 @@ function patternsView() {
     h(
       'p',
       { class: 'color-fg-muted f6' },
-      'Mismatches come from reliable code signals. Review items match names or component combinations and need a person to confirm them. Templates are copy-and-adapt source, so a portal’s own copy also appears for review. Mark an item as reviewed to save the decision to the manifest.',
+      'Static matches are limited. Run a structural audit to find likely instances by implementation, then review each result. Audits are suggestions, not proof of completeness. Compare them with the published template before aligning.',
     ),
     h('section', { class: 'Box', 'aria-label': 'Patterns' }, items.map(patternRow)),
   ];

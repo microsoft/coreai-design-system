@@ -913,6 +913,21 @@ details summary {
   margin-left: auto;
 }
 
+.PatternAudit,
+.PatternReference {
+  margin-top: 8px;
+}
+
+.PatternReference iframe {
+  display: block;
+  width: 100%;
+  height: min(680px, 70vh);
+  margin-top: 8px;
+  border: 1px solid var(--cm-border-muted);
+  border-radius: var(--cm-radius);
+  background: var(--cm-bg);
+}
+
 .ReviewOptions {
   display: grid;
   gap: 8px;

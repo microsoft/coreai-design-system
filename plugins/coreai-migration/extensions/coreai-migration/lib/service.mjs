@@ -24,7 +24,12 @@ import {
 } from './captures.mjs';
 import { fetchPullRequests } from './prs.mjs';
 import { buildReport, snapshotFromReport, statusReportMarkdown } from './report.mjs';
-import { fetchPatternCatalog, patternBrief } from './patterns.mjs';
+import {
+  fetchPatternCatalog,
+  patternAuditContext,
+  patternBrief,
+  preparePatternAudit,
+} from './patterns.mjs';
 import { scanCommit } from './scan.mjs';
 import { createStore } from './store.mjs';
 import { aiContext, applyApproval, prepareSuggestions } from './suggestions.mjs';
@@ -105,6 +110,7 @@ export function createMigrationService(
       upgradeRequest,
       patternCatalog,
       patternRequests,
+      patternAudits,
     ] = await Promise.all([
       store.read('scan-latest.json'),
       store.read('scan-status.json', {}),
@@ -117,6 +123,7 @@ export function createMigrationService(
       store.read('upgrade-request.json'),
       store.read('pattern-catalog.json'),
       store.read('pattern-requests.json', {}),
+      store.read('pattern-audits.json', {}),
     ]);
     return buildReport({
       repo: { root, name: portal },
@@ -135,6 +142,7 @@ export function createMigrationService(
       upgradeRequest,
       patternCatalog,
       patternRequests,
+      patternAudits,
     });
   }
 
@@ -395,6 +403,60 @@ export function createMigrationService(
       await store.write('pattern-requests.json', requests);
       return report();
     },
+    async requestPatternAudit(name) {
+      const startKey = `pattern-audit:${name}`;
+      if (starting.has(startKey)) throw new Error(`An audit for ${name} is already starting.`);
+      starting.add(startKey);
+      try {
+        const current = await report();
+        const pattern = current.patterns.items.find((item) => item.name === name);
+        if (!pattern) throw new Error(`${name} is not a documented pattern.`);
+        if (current.freshness.code.stale) {
+          throw new Error('The code scan is out of date. Refresh before auditing.');
+        }
+        const audits = await store.read('pattern-audits.json', {});
+        if (
+          audits[name]?.status === 'pending' &&
+          audits[name].commit === current.freshness.code.commit
+        ) {
+          throw new Error(`An audit for ${name} is already in progress.`);
+        }
+        const request = {
+          status: 'pending',
+          pattern: name,
+          requestedAt: new Date().toISOString(),
+          requestedBy: await gitUserName(root),
+          commit: current.freshness.code.commit,
+        };
+        await store.write('pattern-audits.json', { ...audits, [name]: request });
+        return {
+          pattern,
+          commit: request.commit,
+          candidateFiles: (await store.read('scan-latest.json'))?.files.length ?? 0,
+          report: await report(),
+        };
+      } finally {
+        starting.delete(startKey);
+      }
+    },
+    async cancelPatternAudit(name) {
+      const audits = await store.read('pattern-audits.json', {});
+      if (audits[name]?.status === 'pending') delete audits[name];
+      await store.write('pattern-audits.json', audits);
+      return report();
+    },
+    async getPatternAuditContext(name) {
+      return patternAuditContext(await report(), name, await store.read('scan-latest.json'));
+    },
+    async savePatternAudit(input) {
+      const audits = await store.read('pattern-audits.json', {});
+      const result = preparePatternAudit(input, {
+        scan: await store.read('scan-latest.json'),
+        request: audits[input?.pattern],
+      });
+      await store.write('pattern-audits.json', { ...audits, [result.pattern]: result });
+      return { report: await report(), saved: result.items.length };
+    },
     /**
      * Records a request for before-and-after screenshots and returns the
      * hand-off prompt. The first request for a portal saves how its preview
@@ -554,7 +616,13 @@ export function createMigrationService(
           entry.name === name &&
           entry.state === (decision === 'undo' ? 'reviewed' : 'review'),
       );
-      if (!location) {
+      const auditLocation = item?.audit.items.find(
+        (entry) =>
+          entry.path === file &&
+          entry.name === name &&
+          entry.state === (decision === 'undo' ? 'reviewed' : 'audit'),
+      );
+      if (!location && !auditLocation) {
         throw new Error(
           decision === 'undo'
             ? `${name} in ${file} has no ${pattern} review to undo.`

@@ -7,11 +7,39 @@
 // mismatches, name and composition heuristics are listed for human review, and
 // patterns without rules are reported as not checked.
 
+import path from 'node:path';
+
 export const PATTERN_CATALOG_URL = 'https://microsoft.github.io/coreai-design-system/llms.txt';
 const MAX_LOCATIONS = 200;
 const MAX_BRIEF_LOCATIONS = 40;
+const MAX_AUDIT_ITEMS = 100;
 
 const docs = (page) => `https://microsoft.github.io/coreai-design-system/templates/${page}.md`;
+const DOCS_ORIGIN = 'https://microsoft.github.io';
+
+function templatePreviewUrl(patternUrl) {
+  try {
+    const url = new URL(patternUrl);
+    if (
+      url.origin !== DOCS_ORIGIN ||
+      !url.pathname.startsWith('/coreai-design-system/templates/') ||
+      !url.pathname.endsWith('.md')
+    ) {
+      return undefined;
+    }
+    const page = path.basename(url.pathname, '.md');
+    const slug = page
+      .replace(/([a-z0-9])([A-Z])/g, '$1-$2')
+      .replace(/[^a-zA-Z0-9]+/g, '-')
+      .replace(/^-|-$/g, '')
+      .toLowerCase();
+    url.pathname = url.pathname.slice(0, -3) + '/';
+    url.hash = `templates-${slug}--default`;
+    return url.href;
+  } catch {
+    return undefined;
+  }
+}
 
 /** Used until the published catalog has been read at least once. */
 export const BUNDLED_PATTERNS = [
@@ -283,24 +311,22 @@ function applyReviews(patternName, evidence, reviews) {
 }
 
 function availability(pattern, { codeStale, request }) {
-  const settled = pattern.status === 'aligned' || pattern.status === 'not-found';
-  const pending = request && !settled ? request : undefined;
+  const pending = request;
   const reasons = [];
-  if (pattern.status === 'aligned') reasons.push('It already matches the pattern.');
-  if (pattern.status === 'not-found') {
-    reasons.push(
-      pattern.counts.reviewed
-        ? 'Everything the scan found was reviewed as not this pattern.'
-        : 'No code to align was found in the scan.',
-    );
-  }
   if (pending) reasons.push('An alignment has already been requested. Check its worktree session.');
   if (codeStale) reasons.push('The code scan is out of date. Refresh before starting.');
   return { canStart: reasons.length === 0, reasons, pending };
 }
 
 /** Builds the pattern view model. Pure: identical inputs give identical output. */
-export function buildPatterns({ scan, catalog, requests = {}, reviews = [], codeStale }) {
+export function buildPatterns({
+  scan,
+  catalog,
+  requests = {},
+  audits = {},
+  reviews = [],
+  codeStale,
+}) {
   const fetched = catalog?.patterns?.length ? catalog : undefined;
   const list = fetched?.patterns ?? BUNDLED_PATTERNS;
   const items = list.map((entry) => {
@@ -313,8 +339,35 @@ export function buildPatterns({ scan, catalog, requests = {}, reviews = [], code
       reviews,
     );
     const status = statusFor(rule, evidence);
+    const audit = audits[entry.name];
+    const auditCurrent = Boolean(audit && audit.commit === scan?.commit);
+    const auditedItems =
+      auditCurrent && Array.isArray(audit.items)
+        ? audit.items.map((item) => {
+            const review = reviews.find(
+              (candidate) =>
+                key(candidate.pattern) === key(entry.name) &&
+                candidate.path === item.path &&
+                candidate.name === item.name,
+            );
+            return {
+              ...item,
+              state: review ? 'reviewed' : 'audit',
+              label: item.summary,
+              ...(review
+                ? {
+                    decision: review.decision,
+                    note: review.note,
+                    reviewedBy: review.reviewedBy,
+                    reviewedAt: review.reviewedAt,
+                  }
+                : {}),
+            };
+          })
+        : [];
     const pattern = {
       ...entry,
+      templatePreviewUrl: templatePreviewUrl(entry.url),
       check: rule?.check ?? 'none',
       reference: Boolean(rule?.reference),
       checkDescription:
@@ -334,6 +387,15 @@ export function buildPatterns({ scan, catalog, requests = {}, reviews = [], code
         ...evidence.matches.map((item) => ({ ...item, state: 'match' })),
         ...evidence.reviewed.map((item) => ({ ...item, state: 'reviewed' })),
       ].slice(0, MAX_LOCATIONS),
+      audit: audit
+        ? {
+            status: auditCurrent ? audit.status : 'stale',
+            commit: audit.commit,
+            checkedAt: audit.checkedAt,
+            requestedAt: audit.requestedAt,
+            items: auditedItems.slice(0, MAX_AUDIT_ITEMS),
+          }
+        : { status: 'not-audited', items: [] },
     };
     pattern.alignment = availability(pattern, { codeStale, request: requests[entry.name] });
     return pattern;
@@ -357,6 +419,85 @@ export function buildPatterns({ scan, catalog, requests = {}, reviews = [], code
   };
 }
 
+/** Validates the agent's structural audit against the exact scanned commit. */
+export function preparePatternAudit({ pattern, commit, model, items }, { scan, request }) {
+  if (!scan || scan.commit !== commit || request?.commit !== commit) {
+    throw new Error('The code changed during this audit. Refresh the dashboard and audit again.');
+  }
+  if (request?.status !== 'pending' || request.pattern !== pattern) {
+    throw new Error(`There is no pending audit for ${pattern}.`);
+  }
+  if (!Array.isArray(items) || items.length > MAX_AUDIT_ITEMS) {
+    throw new Error(`An audit must contain no more than ${MAX_AUDIT_ITEMS} instances.`);
+  }
+  const seen = new Set();
+  const validated = items.map((item) => {
+    if (
+      !item ||
+      typeof item.name !== 'string' ||
+      !item.name.trim() ||
+      typeof item.summary !== 'string' ||
+      !item.summary.trim() ||
+      !Array.isArray(item.evidence) ||
+      !item.evidence.length
+    ) {
+      throw new Error('Each audit instance needs a name, summary, and source evidence.');
+    }
+    if ([item, ...item.evidence].some((location) => !location || typeof location !== 'object')) {
+      throw new Error('Each audit instance needs valid source locations.');
+    }
+    const locations = [item, ...item.evidence].map(({ path: file, line }) => {
+      if (typeof file !== 'string' || !file) {
+        throw new Error('Each audit source location needs a file path.');
+      }
+      const source = scan.findings[file];
+      if (!source || !Number.isInteger(line) || line < 1 || line > source.lineCount) {
+        throw new Error(`Audit evidence ${file}:${line} is outside the scanned commit.`);
+      }
+      return { path: file, line };
+    });
+    const id = `${item.path}:${item.line}:${item.name.trim()}`;
+    if (seen.has(id)) throw new Error(`The audit returned duplicate instance "${id}".`);
+    seen.add(id);
+    return {
+      name: item.name.trim().slice(0, 120),
+      summary: item.summary.trim().slice(0, 500),
+      path: locations[0].path,
+      line: locations[0].line,
+      evidence: locations.slice(1),
+    };
+  });
+  return {
+    status: 'complete',
+    pattern,
+    commit,
+    checkedAt: new Date().toISOString(),
+    model: typeof model === 'string' ? model.slice(0, 100) : undefined,
+    items: validated,
+  };
+}
+
+/** Provides bounded, deterministic context for an on-demand structural audit. */
+export function patternAuditContext(report, patternName, scan) {
+  const pattern = report.patterns.items.find((item) => key(item.name) === key(patternName));
+  if (!pattern) throw new Error(`${patternName} is not a documented pattern.`);
+  if (!scan) throw new Error('Refresh the dashboard before auditing pattern instances.');
+  return {
+    pattern: {
+      name: pattern.name,
+      url: pattern.url,
+      summary: pattern.summary,
+      checkDescription: pattern.checkDescription,
+      deterministicLocations: pattern.locations,
+    },
+    commit: scan.commit,
+    ref: scan.ref,
+    files: scan.files.map(({ path: file }) => file),
+    instructions:
+      'Read source only at the exact scanned commit (for example, git show <commit>:<path>), not from the working tree. Identify instances by structure and behavior, not only names. Return up to 100 distinct items with name, summary, path, line, and additional evidence locations. Include supported likely instances, skip uncertain guesses, report if the limit is reached, and do not edit files.',
+  };
+}
+
 export function patternDetails(report, name) {
   const requested = typeof name === 'string' ? key(name) : '';
   if (!requested) throw new Error('Provide a pattern name.');
@@ -370,6 +511,8 @@ export function patternDetails(report, name) {
     pattern,
     catalog: report.patterns.source,
     freshness: report.freshness.code,
+    audit: pattern.audit,
+    templatePreviewUrl: pattern.templatePreviewUrl,
     analysisLimits:
       'Pattern checks are static. Mismatches come from reliable code signals; review items are name and composition heuristics that a person must confirm.',
   };
@@ -382,6 +525,9 @@ function plural(count, word) {
 /** Kickoff prompt for the worktree session that aligns one pattern. */
 export function patternBrief({ pattern, manifest, code, request, skillsDir }) {
   const locations = pattern.locations.filter((item) => ['mismatch', 'review'].includes(item.state));
+  const auditItems = (pattern.audit?.items ?? []).filter(
+    (item) => item.state !== 'reviewed' || item.decision === 'matches',
+  );
   const lines = [
     `Align this repository's UI with the CoreAI ${pattern.name} pattern.`,
     '',
@@ -401,11 +547,25 @@ export function patternBrief({ pattern, manifest, code, request, skillsDir }) {
     if (locations.length > MAX_BRIEF_LOCATIONS) {
       lines.push(`- ...and ${locations.length - MAX_BRIEF_LOCATIONS} more`);
     }
-  } else {
+  } else if (!auditItems.length) {
     lines.push(
       '',
       'The dashboard has no automatic check for this pattern. Find implementations yourself and list them before editing.',
     );
+  }
+  if (auditItems.length) {
+    lines.push(
+      '',
+      `Structural audit suggestions (${auditItems.length}; review each before editing):`,
+    );
+    lines.push(
+      ...auditItems
+        .slice(0, MAX_BRIEF_LOCATIONS)
+        .map((item) => `- ${item.name}: ${item.path}:${item.line} (${item.summary})`),
+    );
+    if (auditItems.length > MAX_BRIEF_LOCATIONS) {
+      lines.push(`- ...and ${auditItems.length - MAX_BRIEF_LOCATIONS} more`);
+    }
   }
   lines.push(
     '',
