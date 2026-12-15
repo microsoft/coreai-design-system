@@ -78,6 +78,10 @@ test('link control IDs keep only the site path or the destination category', () 
   );
   const external = element('a', { href: 'https://github.com/someone/private?x=1' }, nav);
   assert.equal(controlId(external, { basePath, currentOrigin: origin }), 'navigation/link/github');
+  const anchor = element('a', { href: '#private-heading' }, nav);
+  assert.equal(controlId(anchor, { basePath, currentOrigin: origin }), 'navigation/link/anchor');
+  const radio = element('input', { type: 'radio', value: 'jane@example.com' }, nav);
+  assert.equal(controlId(radio, { basePath, currentOrigin: origin }), 'navigation/input-radio');
   const example = element('div', { 'data-example-id': 'button-default' });
   const inside = element('button', {}, example);
   assert.equal(
@@ -133,6 +137,11 @@ test('the browser client is opt-in, cookieless and storage-free', () => {
   ])
     assert.ok(client.includes(setting), setting);
   assert.match(client, /delete base\.refUri/);
+  assert.match(client, /trace\.name = operation/);
+  assert.ok(
+    client.indexOf('utlDisableStorage();') < client.indexOf('new ApplicationInsights('),
+    'storage is disabled before the SDK initializes',
+  );
 });
 
 test('search telemetry sends counts, never the query', () => {

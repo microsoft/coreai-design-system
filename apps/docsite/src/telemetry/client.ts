@@ -61,6 +61,11 @@ function withCommon(properties: TelemetryProperties): TelemetryProperties {
 function stripAutomaticData(item: ITelemetryItem): void {
   item.tags ??= {};
   item.tags['ai.cloud.role'] = 'coreai-docsite';
+  // The SDK names the operation after pathname + hash. Replace it with the bare site path.
+  const operation = currentSitePath();
+  item.tags['ai.operation.name'] = operation;
+  const trace = item.ext?.trace as { name?: string } | undefined;
+  if (trace) trace.name = operation;
   const base = item.baseData as Record<string, unknown> | undefined;
   if (base) {
     delete base.refUri;
@@ -98,8 +103,14 @@ function enqueue(item: PendingItem): void {
 /** Loads Application Insights when the build enables telemetry. Safe to call more than once. */
 export function startTelemetry(): void {
   if (!telemetryEnabled || loading) return;
-  loading = import('@microsoft/applicationinsights-web')
-    .then(({ ApplicationInsights }) => {
+  loading = Promise.all([
+    import('@microsoft/applicationinsights-core-js'),
+    import('@microsoft/applicationinsights-web'),
+  ])
+    .then(([{ utlDisableStorage }, { ApplicationInsights }]) => {
+      // The SDK probes browser storage while it sets up user context, before it reads
+      // isStorageUseDisabled. Turning storage off first prevents any storage access.
+      utlDisableStorage();
       const instance = new ApplicationInsights({
         config: {
           connectionString,
