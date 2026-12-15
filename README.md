@@ -122,9 +122,14 @@ the [MIT license](LICENSE-CODE).
 For Microsoft's privacy practices, see the
 [Microsoft Privacy Statement](https://privacy.microsoft.com/privacystatement).
 
-The application code does not collect or transmit product-usage telemetry. Optional services that
-users configure, such as Azure OpenAI, may process data that users choose to send and are subject to
-the terms and privacy policies of those services.
+The `@coreai-ds/react-components` package, Storybook and the prototype app do not collect or
+transmit product-usage telemetry. The public documentation site can collect usage telemetry when
+its deployment enables it. It sends page views and interactions to Azure Application Insights
+without cookies, browser storage, typed text, search queries or full referrers. An optional
+documentation proxy can log requests for documentation files, including the requesting user agent
+and referrer, but not client IP addresses. See [docsite telemetry](apps/docsite/README.md#telemetry).
+Optional services that users configure, such as Azure OpenAI, may process data that users choose to
+send and are subject to the terms and privacy policies of those services.
 
 ### Third-party materials
 

@@ -218,6 +218,133 @@ task quality.
 Known heading-anchor and broader architecture options are tracked in
 [the review record](https://github.com/microsoft/coreai-design-system/issues/50).
 
+## Telemetry
+
+Telemetry is off by default. Local builds, previews and pull request builds send
+nothing. A `main` build turns on browser telemetry only when the
+`DOCSITE_APPINSIGHTS_CONNECTION_STRING` repository variable is set. The
+[documentation workflow](../../.github/workflows/docs.yml) passes that value to
+the build as `VITE_DOCSITE_APPINSIGHTS_CONNECTION_STRING`. A connection string
+is public client configuration, so it is a repository variable, not a secret.
+
+### What the browser sends
+
+The client in `src/telemetry/` loads Application Insights lazily and sends these
+custom events, plus one page view per loaded page:
+
+| Event                            | Properties                                                                 |
+| -------------------------------- | -------------------------------------------------------------------------- |
+| Page view                        | Site path, previous path, navigation type, referrer category, file type    |
+| `docsite.click`                  | Stable control ID, control kind, page region                               |
+| `docsite.copy`, `copy_failed`    | Control ID                                                                 |
+| `docsite.tab_selected`           | Control ID, selected state                                                 |
+| `docsite.disclosure_toggled`     | Control ID, expanded state                                                 |
+| `docsite.outbound_link`          | Control ID, destination category, such as `github` or `npm`                |
+| `docsite.agent_resource_link`    | Control ID, target path and file type of a linked `.md`, `.txt` or `.json` |
+| `docsite.search_used`            | Result count, zero-result flag                                             |
+| `docsite.search_result_selected` | Target path, rank, result count                                            |
+| `docsite.page_engagement`        | Path, scroll milestone, visible time and maximum scroll percentage         |
+| `docsite.page_load_failed`       | Path, HTTP status                                                          |
+| `docsite.shortcut_used`          | Shortcut action                                                            |
+| `docsite.theme_changed`          | Mode, theme or custom-color flag                                           |
+| `docsite.error`                  | Source and standard error category                                         |
+
+Every item also carries the site path, theme, viewport size bucket, a random
+per-tab ID held in memory and a sequence number.
+
+Privacy rules, covered by `test/Telemetry.test.mjs`:
+
+- No cookies and no browser storage. The tab ID is never stored.
+- No DOM text, input values, copied text or search queries.
+- No full referrers, query strings or fragments. Referrers become a category.
+- No error messages or stacks. Errors become a standard category.
+- Automatic exception, ajax and fetch collection are off.
+- Session replay tools such as Microsoft Clarity are not loaded. They need a
+  privacy and consent review first.
+
+Name new controls with `data-telemetry="area/control"` so click reports stay
+stable when labels change. Controls without a name get an ID from their region,
+role and link target.
+
+### Test locally
+
+Point the build at a local endpoint to inspect payloads without Azure:
+
+```bash
+VITE_DOCSITE_APPINSIGHTS_CONNECTION_STRING="InstrumentationKey=00000000-0000-0000-0000-000000000000;IngestionEndpoint=http://127.0.0.1:8099/" \
+VITE_DOCSITE_TELEMETRY_ENVIRONMENT=local \
+npm --workspace apps/docsite run build
+```
+
+Run any HTTP server on port 8099 that accepts `POST /v2/track` with CORS, then
+start the preview.
+
+### Agent reads
+
+Agents that fetch `.md`, `llms.txt` or `version.json` files run no JavaScript,
+and GitHub Pages has no access logs. The [agent proxy](agent-proxy/README.md)
+counts those reads.
+
+### Queries
+
+Run these in the Application Insights **Logs** view.
+
+Page views by page in the last 30 days:
+
+```kusto
+pageViews
+| where timestamp > ago(30d)
+| summarize views = count() by page = name
+| order by views desc
+```
+
+Pages with few or no views. Compare this list with the navigation:
+
+```kusto
+pageViews
+| where timestamp > ago(90d)
+| summarize views = count() by page = name
+| where views < 5
+| order by views asc
+```
+
+Most used controls:
+
+```kusto
+customEvents
+| where timestamp > ago(30d) and name == "docsite.click"
+| summarize clicks = count() by control = tostring(customDimensions.control)
+| order by clicks desc
+```
+
+Navigation paths between pages:
+
+```kusto
+pageViews
+| where timestamp > ago(30d) and isnotempty(customDimensions.previousPath)
+| summarize moves = count() by from = tostring(customDimensions.previousPath), to = name
+| order by moves desc
+```
+
+Searches with no results:
+
+```kusto
+customEvents
+| where timestamp > ago(30d) and name == "docsite.search_used"
+| summarize searches = count(), zeroResults = countif(tostring(customDimensions.zeroResults) == "true")
+```
+
+Time on page and scroll depth:
+
+```kusto
+customEvents
+| where timestamp > ago(30d) and name == "docsite.page_engagement"
+| summarize visibleSeconds = sum(todouble(customMeasurements.visibleMs)) / 1000,
+    medianScroll = percentile(todouble(customMeasurements.maxScrollPercent), 50)
+    by path = tostring(customDimensions.path)
+| order by visibleSeconds desc
+```
+
 ## Hosting
 
 [The documentation workflow](../../.github/workflows/docs.yml) validates pull
