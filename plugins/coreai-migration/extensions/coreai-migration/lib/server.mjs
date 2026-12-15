@@ -118,6 +118,19 @@ export async function startDashboardServer({ service, requestAi, startMigration 
         res.end(image.body);
         return;
       }
+      if (req.method === 'GET' && url.pathname === '/api/components/evidence/image') {
+        const image = await service.componentEvidenceImage(
+          String(url.searchParams.get('component') ?? ''),
+          String(url.searchParams.get('file') ?? ''),
+        );
+        res.writeHead(200, {
+          'Content-Type': image.type,
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+        });
+        res.end(image.body);
+        return;
+      }
       if (req.method !== 'POST') {
         send(res, 405, { error: 'Method not allowed.' });
         return;
@@ -141,7 +154,10 @@ export async function startDashboardServer({ service, requestAi, startMigration 
         await requestAi(String(body.kind), context.candidates.length);
         send(res, 200, {
           started: true,
-          message: `Asked Copilot to analyze ${context.candidates.length} items. Suggestions appear here for approval.`,
+          message:
+            body.kind === 'complexity'
+              ? `Asked Copilot to assess ${context.candidates.length} work items. Evidence-backed assessments appear here; they do not complete work.`
+              : `Asked Copilot to analyze ${context.candidates.length} items. Suggestions appear here for approval.`,
         });
       } else if (url.pathname === '/api/migrations/start') {
         const name = String(body.component);
@@ -161,6 +177,29 @@ export async function startDashboardServer({ service, requestAi, startMigration 
         });
       } else if (url.pathname === '/api/migrations/cancel') {
         const report = await service.cancelMigration(String(body.component));
+        broadcast({ type: 'changed' });
+        send(res, 200, report);
+      } else if (url.pathname === '/api/components/evidence/start') {
+        const name = String(body.component ?? '');
+        const prompt = await service.requestComponentEvidence({
+          component: name,
+          auth: typeof body.auth === 'string' ? body.auth : undefined,
+        });
+        try {
+          await startMigration(prompt);
+        } catch (error) {
+          await service.cancelComponentEvidence(name);
+          throw new Error(`Could not hand the screenshots to Copilot: ${error.message}`, {
+            cause: error,
+          });
+        }
+        broadcast({ type: 'changed' });
+        send(res, 200, {
+          report: await service.report(),
+          message: `Asked Copilot to capture the current ${name} UI. Screenshots appear in its component details when ready.`,
+        });
+      } else if (url.pathname === '/api/components/evidence/cancel') {
+        const report = await service.cancelComponentEvidence(String(body.component ?? ''));
         broadcast({ type: 'changed' });
         send(res, 200, report);
       } else if (url.pathname === '/api/patterns/align') {

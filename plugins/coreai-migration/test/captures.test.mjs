@@ -8,8 +8,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {
+  componentEvidenceBrief,
+  componentEvidenceDirectory,
   captureBrief,
   captureDirectory,
+  readComponentEvidenceResult,
   readCaptureResult,
 } from '../extensions/coreai-migration/lib/captures.mjs';
 import { createMigrationService } from '../extensions/coreai-migration/lib/service.mjs';
@@ -92,6 +95,52 @@ test('requestCapture asks for sign-in once, saves it, and stays pending until a 
   assert.match(await service.requestCapture({ component: 'Button' }), /Capture Button/);
 });
 
+test('component work screenshots stay pinned to the current commit and never attach or verify', async (t) => {
+  const { root, store } = await migratedRepo(t);
+  const service = createMigrationService(root, { store });
+
+  await assert.rejects(
+    service.requestComponentEvidence({ component: 'Label' }),
+    /gets past sign-in/,
+  );
+  const prompt = await service.requestComponentEvidence({
+    component: 'Label',
+    auth: 'fixtures',
+  });
+  assert.match(prompt, /Capture Label work screenshots/);
+  assert.match(prompt, /current UI/);
+  assert.match(prompt, /Don't change product code, commit, push, or attach screenshots/);
+
+  const directory = componentEvidenceDirectory(store.directory, 'Label');
+  await mkdir(directory, { recursive: true });
+  await writeFile(path.join(directory, '01-settings.png'), 'png');
+  await writeFile(
+    path.join(directory, 'result.json'),
+    JSON.stringify({
+      status: 'ready',
+      completedAt: new Date(Date.now() + 1000).toISOString(),
+      commit: COMMIT,
+      shots: [{ page: 'Settings', route: '/settings', image: '01-settings.png' }],
+    }),
+  );
+  const state = (await service.report()).componentEvidence.Label;
+  assert.equal(state.result.status, 'ready');
+  assert.deepEqual(state.result.shots[0], {
+    page: 'Settings',
+    route: '/settings',
+    image: '01-settings.png',
+    note: undefined,
+  });
+  assert.equal(
+    (await service.componentEvidenceImage('Label', '01-settings.png')).type,
+    'image/png',
+  );
+  await assert.rejects(
+    service.componentEvidenceImage('Label', '../secret.png'),
+    /Unknown screenshot/,
+  );
+});
+
 test('capture results only reference image files saved in the capture folder', async (t) => {
   const directory = await mkdtemp(path.join(tmpdir(), 'coreai-capture-result-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
@@ -119,6 +168,50 @@ test('capture results only reference image files saved in the capture folder', a
 
   await writeFile(path.join(directory, 'result.json'), JSON.stringify({ status: 'ready' }));
   assert.equal((await readCaptureResult(directory)).status, 'failed');
+});
+
+test('component evidence results accept only saved images and safe skipped paths', async (t) => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'coreai-component-evidence-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  assert.equal(await readComponentEvidenceResult(directory), undefined);
+  await writeFile(path.join(directory, 'settings.png'), 'png');
+  await writeFile(
+    path.join(directory, 'result.json'),
+    JSON.stringify({
+      status: 'ready',
+      commit: COMMIT,
+      shots: [
+        { page: 'Unsafe', image: '../secret.png' },
+        { page: 'Missing', image: 'missing.png' },
+        { page: 'Settings', image: 'settings.png' },
+      ],
+      skipped: [{ path: 'src/a.tsx', reason: 'Route unavailable' }, { reason: 'No path' }],
+    }),
+  );
+  const result = await readComponentEvidenceResult(directory);
+  assert.deepEqual(
+    result.shots.map((shot) => shot.page),
+    ['Settings'],
+  );
+  assert.deepEqual(result.skipped, [{ path: 'src/a.tsx', reason: 'Route unavailable' }]);
+});
+
+test('component evidence brief is pinned to current source and local only', () => {
+  const brief = componentEvidenceBrief({
+    component: {
+      name: 'Label',
+      locations: [{ path: 'src/settings.tsx', line: 2, label: 'Fluent Label' }],
+    },
+    manifest: { preview: { auth: 'fixtures', command: 'npm run dev' } },
+    code: { commit: COMMIT, ref: 'origin/main' },
+    request: { requestedAt: '2026-12-12T00:00:00Z', requestedBy: 'Test' },
+    outputDir: 'C:\\cache\\component-evidence\\Label',
+  });
+  assert.match(brief, /current implementation/);
+  assert.match(brief, /src\/settings\.tsx:2/);
+  assert.match(brief, /Capture this commit only/);
+  assert.match(brief, /don't change product code, commit, push, or attach screenshots/i);
+  assert.match(brief, /test fixtures and mock data/);
 });
 
 test('capture brief picks the before commit and PR from the linked pull requests', () => {

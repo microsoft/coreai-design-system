@@ -19,10 +19,13 @@ import {
   captureDirectory,
   captureState,
   clearCaptures,
+  componentEvidenceBrief,
+  componentEvidenceDirectory,
   imageType,
   patternEvidenceAvailability,
   patternEvidenceBrief,
   patternEvidenceDirectory,
+  readComponentEvidenceResult,
   readCaptureResult,
   readPatternEvidenceResult,
 } from './captures.mjs';
@@ -38,6 +41,7 @@ import { scanCommit } from './scan.mjs';
 import { createStore } from './store.mjs';
 import { aiContext, applyApproval, prepareSuggestions } from './suggestions.mjs';
 import { fetchLatestVersion, upgradeBrief } from './upgrades.mjs';
+import { prepareWorkAssessments, workAssessmentContext } from './work-assessments.mjs';
 
 export const VERSION_URL = 'https://microsoft.github.io/coreai-design-system/version.json';
 const HISTORY_LIMIT = 100;
@@ -88,7 +92,31 @@ export function createMigrationService(
     const result = await buildCurrentReport();
     const requests = await store.read('capture-requests.json', {});
     const captures = {};
+    const componentEvidenceRequests = await store.read('component-evidence-requests.json', {});
+    const componentEvidence = {};
+    const assessments = await store.read('work-assessments.json', []);
     for (const component of result.components) {
+      const savedAssessment = assessments.find((item) => item.component === component.name);
+      component.workAssessment =
+        savedAssessment?.commit === result.freshness.code.commit ? savedAssessment : undefined;
+      const queueItem = result.queue.find((item) => item.name === component.name);
+      if (queueItem) queueItem.workAssessment = component.workAssessment;
+      const evidenceRequest = componentEvidenceRequests[component.name];
+      const evidenceState = captureState(
+        evidenceRequest,
+        await readComponentEvidenceResult(
+          componentEvidenceDirectory(store.directory, component.name),
+        ),
+      );
+      if (evidenceState) {
+        componentEvidence[component.name] = {
+          ...evidenceState,
+          stale: Boolean(
+            evidenceState.result?.commit &&
+            evidenceState.result.commit !== result.freshness.code.commit,
+          ),
+        };
+      }
       const request = requests[component.name];
       if (!request && !component.awaitingVerification && !component.verified) continue;
       const state = captureState(
@@ -114,7 +142,7 @@ export function createMigrationService(
         }),
       };
     }
-    return { ...result, captures };
+    return { ...result, captures, componentEvidence };
   }
 
   /**
@@ -272,11 +300,29 @@ export function createMigrationService(
     },
     async aiContext(kind) {
       const { manifest } = await loadManifest();
+      const scan = await store.read('scan-latest.json');
+      if (kind === 'complexity') {
+        return workAssessmentContext(await report(), scan);
+      }
       return aiContext(kind, {
-        scan: await store.read('scan-latest.json'),
+        scan,
         manifest,
         suggestions: await store.read('suggestions.json', []),
       });
+    },
+    async saveWorkAssessments(input) {
+      const scan = await store.read('scan-latest.json');
+      const current = await report();
+      if (current.freshness.code.stale) {
+        throw new Error('The code scan is out of date. Refresh before saving work assessments.');
+      }
+      const result = prepareWorkAssessments(input, {
+        scan,
+        report: current,
+        existing: await store.read('work-assessments.json', []),
+      });
+      await store.write('work-assessments.json', result.assessments);
+      return { saved: result.saved.length, rejected: result.rejected };
     },
     async saveSuggestions(input) {
       const result = prepareSuggestions(input, {
@@ -560,6 +606,78 @@ export function createMigrationService(
       return {
         type,
         body: await readFile(path.join(patternEvidenceDirectory(store.directory, name), file)),
+      };
+    },
+    /**
+     * Captures the current UI for an unfinished component when its details are
+     * opened. It never attaches images or marks the work complete.
+     */
+    async requestComponentEvidence({ component: name, auth } = {}) {
+      if (typeof name !== 'string' || !name) throw new Error('Provide the component name.');
+      const startKey = `component-evidence:${name}`;
+      if (starting.has(startKey)) throw new Error(`Screenshots of ${name} are already starting.`);
+      starting.add(startKey);
+      try {
+        const current = await report();
+        const component = current.components.find((item) => item.name === name);
+        if (!component)
+          throw new Error(`${name} isn't in the scanned inventory. Refresh and try again.`);
+        if (current.freshness.code.stale) {
+          throw new Error('The code scan is out of date. Refresh before capturing screenshots.');
+        }
+        if (
+          !component.isComponent ||
+          component.done ||
+          (!component.legacyInstances && !component.flags.length && !component.blocked)
+        ) {
+          throw new Error(`${name} has no unfinished component work to illustrate.`);
+        }
+        if (current.componentEvidence[name]?.pending) {
+          throw new Error(`Screenshots of ${name} are already being captured.`);
+        }
+        current.manifest.preview = await previewAuth(current.manifest, auth);
+        const outputDir = componentEvidenceDirectory(store.directory, name);
+        await clearCaptures(outputDir);
+        const request = {
+          requestedAt: new Date().toISOString(),
+          requestedBy: await gitUserName(root),
+          commit: current.freshness.code.commit,
+        };
+        const brief = componentEvidenceBrief({
+          component,
+          manifest: current.manifest,
+          code: current.freshness.code,
+          request,
+          outputDir,
+        });
+        const requests = await store.read('component-evidence-requests.json', {});
+        await store.write('component-evidence-requests.json', { ...requests, [name]: request });
+        return coordinatorPrompt({
+          componentEvidence: name,
+          component,
+          repoRoot: root,
+          repository: await originRepository(root),
+          targetBranch: current.manifest.targetBranch,
+          brief,
+        });
+      } finally {
+        starting.delete(startKey);
+      }
+    },
+    async cancelComponentEvidence(name) {
+      const requests = await store.read('component-evidence-requests.json', {});
+      delete requests[name];
+      await store.write('component-evidence-requests.json', requests);
+      return report();
+    },
+    async componentEvidenceImage(name, file) {
+      const type = imageType(String(file));
+      if (!type || path.basename(String(file)) !== file) throw new Error('Unknown screenshot.');
+      const shots = (await report()).componentEvidence[name]?.result?.shots ?? [];
+      if (!shots.some((shot) => shot.image === file)) throw new Error('Unknown screenshot.');
+      return {
+        type,
+        body: await readFile(path.join(componentEvidenceDirectory(store.directory, name), file)),
       };
     },
     /**

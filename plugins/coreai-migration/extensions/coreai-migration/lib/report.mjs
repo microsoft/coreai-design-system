@@ -398,6 +398,12 @@ export function buildReport({
         awaitingVerification: component.awaitingVerification,
         inProgress: component.inProgress,
         migration: component.migration,
+        workTypes: [
+          ...(component.legacyInstances ? ['import-migration'] : []),
+          ...(component.flags.length ? ['override-review'] : []),
+          ...(component.awaitingVerification ? ['visual-verification'] : []),
+          ...(component.blocked ? ['environment-blocker'] : []),
+        ],
         reasons,
       };
     });

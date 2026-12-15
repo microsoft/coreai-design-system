@@ -8,8 +8,10 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
 - **A migration dashboard canvas.** See completed components, partial and remaining work, a
   prioritized queue grouped into needs attention, ready to start, and repository cleanup,
   blockers, regressions, approved exceptions, and migration pull requests that are open, draft,
-  or closed without merging. Filter components by any status, such as not started, needs review,
-  in progress, or awaiting verification; active filters and a clear action stay visible.
+  or closed without merging. Filter components by status and queue work by type, AI attention
+  assessment, or complexity. Unassessed and unsupported assessments remain unknown. If filters
+  match no work, the queue says so and offers to clear them. **View work details** opens the
+  component evidence from its queue row.
 - **Compound components stay together.** Parts such as `AccordionItem` and `AccordionPanel` are
   tracked and migrated with `Accordion`, so a migration doesn't leave parts on the old package.
 - **Pull requests and branches on each component.** Each component lists its migration PRs with
@@ -33,12 +35,24 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
   requests.
 - **Optional AI suggestions.** On request, Copilot proposes CoreAI replacements for custom
   components and triages style overrides. Each suggestion cites code and changes nothing until a
-  person approves it.
+  person approves it. An approved intentional override is recorded as an exception; it does not
+  change product code. **Assess work with AI** estimates complexity and whether attention is
+  required, with source evidence. “May need no code change” remains a suggestion and never closes
+  migration work by itself.
+- **See current work before starting.** Opening the details for an unfinished component
+  automatically starts a separate session that captures up to six current portal screens at the
+  scanned commit. New pattern audits automatically start a similar evidence session after results
+  are saved, comparing each finding with its published template when one is available. Screenshots
+  appear in the dashboard and are not attached to a PR or counted as design verification. The
+  first capture asks once how the portal gets past sign-in; fixture mode avoids real credentials
+  and customer data. **Not now** dismisses automatic setup for the current visit; a designer can
+  start a capture from a work item later.
 - **Start a migration from the dashboard.** Choose **Start migration** on a component, confirm
   its details, and Copilot creates a separate worktree session that migrates it with
   `coreai-ui-migration`. The component shows **Migration requested** until its pull request
   appears. Components that are complete, excepted, blocked, or covered by an open pull request
-  can't be started.
+  can't be started. Components with only CoreAI style overrides offer **Review overrides**
+  instead; opening them shows the flagged code without starting a migration.
 - **Check design-system patterns.** The **Patterns** tab lists every template from the published
   CoreAI `llms.txt` and reports whether the portal needs alignment, needs review, matches, or
   isn't checked automatically. React Router links and navigation handlers are checked from code;
@@ -47,7 +61,8 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
   close each one is: **Close**, **Some differences**, **Substantially different**, or **Can't
   judge**, with the main differences and their source locations. Ratings are an opinion from code;
   record your own decision with **Mark as reviewed**, and review the evidence because an audit can
-  miss instances. **Capture screenshots** starts a separate worktree session that runs the portal
+  miss instances. Screenshots are captured automatically after a new audit; **Capture screenshots**
+  can rerun them. A separate worktree session runs the portal
   at the audited commit, screenshots each finding next to the published template, and adds a
   visual rating. It doesn't change code or attach screenshots anywhere; open or download them from
   the dashboard. Expand **View published CoreAI template** to compare against the live reference.

@@ -26,7 +26,9 @@ export function migrationAvailability(component, { codeStale, request }) {
   else if (component.done) reasons.push('It is already complete.');
   else if (component.awaitingVerification)
     reasons.push('It is migrated and waiting for design verification.');
-  else if (component.status === 'exception') reasons.push('An approved exception covers it.');
+  else if (!component.legacyInstances && component.flags.length) {
+    reasons.push('No legacy imports need migration; review the CoreAI style overrides instead.');
+  } else if (component.status === 'exception') reasons.push('An approved exception covers it.');
   if (component.inProgress) reasons.push('An open pull request already covers it.');
   if (pending) reasons.push('A migration has already been requested.');
   if (codeStale) reasons.push('The code scan is out of date. Refresh before starting.');
@@ -122,39 +124,46 @@ export function coordinatorPrompt({
   pattern,
   capture,
   patternEvidence,
+  componentEvidence,
 }) {
   const project = repository
     ? `the configured repository for ${repository} (local checkout ${repoRoot}, which may be a worktree of it)`
     : `the configured repository whose local checkout is ${repoRoot}`;
-  const [opening, work, name] = patternEvidence
+  const [opening, work, name] = componentEvidence
     ? [
-        `The user asked for screenshot evidence of the ${patternEvidence} pattern from the CoreAI migration dashboard and confirmed it there.`,
+        `The user opened ${componentEvidence} component details in the CoreAI migration dashboard and requested automatic screenshot evidence of its current UI.`,
         'capture',
-        `Capture ${patternEvidence} pattern evidence`,
+        `Capture ${componentEvidence} work screenshots`,
       ]
-    : capture
+    : patternEvidence
       ? [
-          `The user asked for before-and-after screenshots of ${capture} from the CoreAI migration dashboard and confirmed it there.`,
+          `The user asked for screenshot evidence of the ${patternEvidence} pattern from the CoreAI migration dashboard and confirmed it there.`,
           'capture',
-          `Capture ${capture} before and after`,
+          `Capture ${patternEvidence} pattern evidence`,
         ]
-      : upgradeVersion
+      : capture
         ? [
-            `The user confirmed upgrading CoreAI to ${upgradeVersion}, creating or reusing a tracking issue, and opening a linked draft PR from the CoreAI migration dashboard.`,
-            'upgrade',
-            `Upgrade CoreAI to ${upgradeVersion}`,
+            `The user asked for before-and-after screenshots of ${capture} from the CoreAI migration dashboard and confirmed it there.`,
+            'capture',
+            `Capture ${capture} before and after`,
           ]
-        : pattern
+        : upgradeVersion
           ? [
-              `The user started aligning the ${pattern} pattern with CoreAI from the CoreAI migration dashboard and confirmed it there.`,
-              'alignment',
-              `Align ${pattern} with CoreAI`,
+              `The user confirmed upgrading CoreAI to ${upgradeVersion}, creating or reusing a tracking issue, and opening a linked draft PR from the CoreAI migration dashboard.`,
+              'upgrade',
+              `Upgrade CoreAI to ${upgradeVersion}`,
             ]
-          : [
-              `The user started a CoreAI migration for ${component.name} from the CoreAI migration dashboard and confirmed it there.`,
-              'migration',
-              `Migrate ${component.name} to CoreAI`,
-            ];
+          : pattern
+            ? [
+                `The user started aligning the ${pattern} pattern with CoreAI from the CoreAI migration dashboard and confirmed it there.`,
+                'alignment',
+                `Align ${pattern} with CoreAI`,
+              ]
+            : [
+                `The user started a CoreAI migration for ${component.name} from the CoreAI migration dashboard and confirmed it there.`,
+                'migration',
+                `Migrate ${component.name} to CoreAI`,
+              ];
   return [
     opening,
     `Create one new worktree session for it with create_session. Do not do the ${work} in this conversation.`,

@@ -354,6 +354,17 @@ test('start migration is offered only for actionable work and stays pending unti
   assert.match(stale.Dialog.migration.reasons.join(' '), /Refresh/);
 });
 
+test('style-only CoreAI work is reviewed instead of starting a migration', () => {
+  const scan = fixtureScan({
+    'src/a.tsx': `${coreai('Button')}const button = <Button className="custom" />;`,
+  });
+  const button = byName(report(scan)).Button;
+  assert.equal(button.legacyInstances, 0);
+  assert.equal(button.flags.length, 1);
+  assert.equal(button.migration.canStart, false);
+  assert.match(button.migration.reasons.join(' '), /review the CoreAI style overrides/);
+});
+
 test('blocked components cannot start a migration and expose the blocking reason', () => {
   const scan = fixtureScan({
     'src/a.tsx': `${fluent('Menu')}const menu = <Menu />;`,

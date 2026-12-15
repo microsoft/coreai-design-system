@@ -7,6 +7,20 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Add migration work previews - 2026-12-15
+
+- Capture current portal screenshots automatically when a designer opens the
+  details of unfinished component work, and capture pattern evidence when a new
+  structural audit completes. Evidence stays pinned to the scanned commit and
+  does not count as design verification.
+- Add on-demand AI estimates for work type, complexity, and whether attention
+  is likely required, with evidence-backed unknowns and filters in the queue.
+  Intentional no-code-change suggestions still require a human decision.
+- Match actions to the work: style-only items open their override evidence rather
+  than starting a migration, and every queue item can open its details. Empty
+  filters now offer recovery, and dismissing screenshot setup keeps it closed
+  until the designer starts a capture.
+
 ## Add the CoreAI migration plugin - 2026-12-12
 
 - Add a Copilot plugin under `plugins/coreai-migration` with a migration dashboard

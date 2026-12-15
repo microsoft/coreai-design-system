@@ -9,6 +9,7 @@ import { componentDetails } from './lib/report.mjs';
 import { startDashboardServer } from './lib/server.mjs';
 import { createMigrationService } from './lib/service.mjs';
 import { SUGGESTION_KINDS, TRIAGE_CLASSIFICATIONS } from './lib/suggestions.mjs';
+import { ATTENTION_LEVELS, COMPLEXITY_LEVELS } from './lib/work-assessments.mjs';
 
 const CANVAS_ID = 'coreai-migration';
 const panels = new Map();
@@ -59,6 +60,16 @@ function aiPrompt(kind, instanceId, count, details = {}) {
       'For each instance, add an assessment: a rating from the returned ratings, a one- or two-sentence rationale, and up to 8 of the most important differences (area, what the template does, what the portal does, and the portal path and line). Also write an overall summary of how close the portal is. Base this on code; do not claim a visual check.',
       `Call "save_pattern_audit" with pattern ${pattern}, the returned commit, the summary, and the complete list of supported items. Do not edit code.`,
       'Then reply with your overall opinion and a short table of instances, ratings, and the main differences. Mention that Capture screenshots in the dashboard adds portal and template screenshots with a visual assessment.',
+    ].join('\n');
+  }
+  if (kind === 'complexity') {
+    return [
+      `Assess the complexity and whether attention is needed for up to ${count} migration work items. This is an evidence-backed opinion, not a completion decision.`,
+      `Call invoke_canvas_action on instance "${instanceId}" with action "get_ai_context" and input {"kind":"complexity"}.`,
+      'Read only the cited source files, using the exact returned commit. Do not infer runtime behavior from import counts or scan signals.',
+      `For each supported candidate, return attention (${ATTENTION_LEVELS.join(', ')}), complexity (${COMPLEXITY_LEVELS.join(', ')}), a concise rationale, confidence (high, medium, or low), and one or more exact evidence lines from that component's listed work locations.`,
+      'Use intentional-no-change only when code evidence supports leaving the implementation unchanged; it still needs a person to confirm. Use blocked only for a concrete blocker evidenced in the repository. Use unknown whenever evidence is insufficient. Omit candidates you cannot support.',
+      'Call "save_work_assessments" once with the exact returned commit and supported items. Then summarize saved assessments and rejected candidates. Do not edit code or the migration manifest.',
     ].join('\n');
   }
   const task =
@@ -317,15 +328,63 @@ await joinSession({
           {
             name: 'get_ai_context',
             description:
-              'Return deterministic candidates for an on-demand AI suggestion task (mapping or triage).',
+              'Return deterministic candidates for on-demand component mapping, override triage, or migration complexity assessment.',
             inputSchema: {
               type: 'object',
-              properties: { kind: { type: 'string', enum: SUGGESTION_KINDS } },
+              properties: {
+                kind: { type: 'string', enum: [...SUGGESTION_KINDS, 'complexity'] },
+              },
               required: ['kind'],
               additionalProperties: false,
             },
             handler: async ({ instanceId, input }) =>
               serviceFor(panelFor(instanceId).root).aiContext(input.kind),
+          },
+          {
+            name: 'save_work_assessments',
+            description:
+              'Save evidence-backed AI assessments of migration complexity and whether work needs attention. Assessments never mark work complete or approve no-change decisions.',
+            inputSchema: {
+              type: 'object',
+              properties: {
+                commit: { type: 'string' },
+                model: { type: 'string' },
+                items: {
+                  type: 'array',
+                  maxItems: 40,
+                  items: {
+                    type: 'object',
+                    properties: {
+                      component: { type: 'string' },
+                      attention: { type: 'string', enum: ATTENTION_LEVELS },
+                      complexity: { type: 'string', enum: COMPLEXITY_LEVELS },
+                      rationale: { type: 'string' },
+                      confidence: { type: 'string', enum: ['high', 'medium', 'low'] },
+                      evidence: {
+                        type: 'array',
+                        minItems: 1,
+                        maxItems: 8,
+                        items: {
+                          type: 'object',
+                          properties: { path: { type: 'string' }, line: { type: 'integer' } },
+                          required: ['path', 'line'],
+                        },
+                      },
+                    },
+                    required: ['component', 'attention', 'complexity', 'rationale', 'evidence'],
+                    additionalProperties: false,
+                  },
+                },
+              },
+              required: ['commit', 'items'],
+              additionalProperties: false,
+            },
+            handler: async ({ instanceId, input }) => {
+              const panel = panelFor(instanceId);
+              const result = await serviceFor(panel.root).saveWorkAssessments(input);
+              notifyRepository(panel.root);
+              return result;
+            },
           },
           {
             name: 'save_suggestions',
