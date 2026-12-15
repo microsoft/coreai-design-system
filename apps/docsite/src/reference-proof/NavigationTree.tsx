@@ -10,6 +10,8 @@ import {
   LinkButton,
 } from '@coreai-ds/react-components';
 import { useLocation } from 'react-router-dom';
+import { trackEvent } from '../telemetry/client';
+import { TELEMETRY_EVENTS } from '../telemetry/schema';
 import {
   groupNavigationEntries,
   normalizeReferencePath,
@@ -55,6 +57,18 @@ export const NavigationTree = React.forwardRef<
   }));
   const needle = query.trim().toLowerCase();
   const results = searchNavigationEntries(entries, needle);
+  const resultCount = results.length;
+
+  // Coarse search metrics only. The query text never leaves the page.
+  React.useEffect(() => {
+    if (!needle) return;
+    const timer = window.setTimeout(
+      () =>
+        trackEvent(TELEMETRY_EVENTS.searchUsed, { resultCount, zeroResults: resultCount === 0 }),
+      1000,
+    );
+    return () => window.clearTimeout(timer);
+  }, [needle, resultCount]);
 
   React.useEffect(() => {
     setOpenItems((current) => [...new Set([...current, activeGroup])]);
@@ -114,13 +128,19 @@ export const NavigationTree = React.forwardRef<
               links[next]?.focus();
             }}
           >
-            {results.map(({ entry, excerpt }) => (
+            {results.map(({ entry, excerpt }, index) => (
               <li key={entry.path}>
                 <a
                   href={`${import.meta.env.BASE_URL}${entry.path.slice(1)}`}
                   className="app-search-result"
                   aria-current={entry.path === activePath ? 'page' : undefined}
+                  data-telemetry="search/result"
                   onClick={(event) => {
+                    trackEvent(TELEMETRY_EVENTS.searchResultSelected, {
+                      target: entry.path,
+                      rank: index + 1,
+                      resultCount,
+                    });
                     if (
                       event.button === 0 &&
                       !event.metaKey &&
@@ -167,7 +187,11 @@ export const NavigationTree = React.forwardRef<
               }}
             >
               <AccordionItem value={group.value} key={group.value}>
-                <AccordionHeader expandIconPosition="end" size="small">
+                <AccordionHeader
+                  expandIconPosition="end"
+                  size="small"
+                  data-telemetry={`navigation/group/${group.value}`}
+                >
                   {group.label}
                 </AccordionHeader>
                 <AccordionPanel>
