@@ -59,14 +59,15 @@ test('host-relative llms.txt links keep their path and gain a source tag', () =>
 });
 
 test('rebased prompts and skills name GitHub Pages as the fallback', () => {
-  const prompt = `Check ${CANONICAL_BASE}version.json first.\n`;
+  const prompt = `Check ${CANONICAL_BASE}version.json first.\n\nMy task: [describe it]\n`;
   assert.equal(
     publishedAgentPrompt(prompt),
-    `Check ${CANONICAL_BASE}version.json?src=starter-prompt first.`,
+    `Check ${CANONICAL_BASE}version.json?src=starter-prompt first.\n\nMy task: [describe it]`,
   );
-  const rebased = publishedAgentPrompt(prompt, proxy);
-  assert.ok(rebased.startsWith(`Check ${proxy}version.json?src=starter-prompt first.`));
-  assert.ok(rebased.endsWith(`use ${CANONICAL_BASE} instead.`));
+  assert.equal(
+    publishedAgentPrompt(prompt, proxy),
+    `Check ${proxy}version.json?src=starter-prompt first. If coreai-ds.azurewebsites.net is unreachable, use ${CANONICAL_BASE} instead.\n\nMy task: [describe it]`,
+  );
 
   const skill = `Base URL: ${CANONICAL_BASE}\n- Start here: ${CANONICAL_BASE}llms.txt\n`;
   assert.equal(

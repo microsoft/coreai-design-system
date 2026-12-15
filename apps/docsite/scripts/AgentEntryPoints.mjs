@@ -61,9 +61,11 @@ export function tagSiteLinks(markdown, basePath, src) {
 /** Builds the published starter prompt, with a GitHub Pages fallback when rebased. */
 export function publishedAgentPrompt(source, base = CANONICAL_BASE) {
   const prompt = rewriteAgentLinks(source.trim(), 'starter-prompt', base);
-  return base === CANONICAL_BASE
-    ? prompt
-    : `${prompt} If ${new URL(base).host} is unreachable, use ${CANONICAL_BASE} instead.`;
+  if (base === CANONICAL_BASE) return prompt;
+  // The fallback belongs with the instructions, before the user's task placeholder.
+  const [instructions, ...rest] = prompt.split('\n\n');
+  const fallback = `If ${new URL(base).host} is unreachable, use ${CANONICAL_BASE} instead.`;
+  return [`${instructions} ${fallback}`, ...rest].join('\n\n');
 }
 
 /** Builds the published skill body, with a GitHub Pages fallback when rebased. */
