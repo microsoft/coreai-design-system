@@ -32,6 +32,11 @@ jobs:
         run: npm run check:public-source && npm run license:check
       - run: npm ci --prefer-offline
       - name: Build static documentation
+        env:
+          # Telemetry is public client configuration from repository variables. Only main
+          # builds that deploy receive it, so pull request builds stay uninstrumented.
+          VITE_DOCSITE_APPINSIGHTS_CONNECTION_STRING: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DOCSITE_APPINSIGHTS_CONNECTION_STRING || '' }}
+          VITE_DOCSITE_TELEMETRY_ENVIRONMENT: production
         run: npm --workspace apps/docsite run build -- --base=/coreai-design-system/
       - name: Test documentation contracts
         run: npm --workspace apps/docsite test && node --test shared/guidance.test.mjs .github/workflows/scripts/docs-deploy.test.mjs
