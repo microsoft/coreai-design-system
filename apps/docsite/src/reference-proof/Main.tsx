@@ -15,11 +15,16 @@ import { NavigationTree, type NavigationEntry, type NavigationTreeHandle } from 
 import { PageContent, type ReferencePage } from './PageContent';
 import { clientNavigationTarget, normalizeReferencePath } from './Navigation.mjs';
 import { readStoredValue, writeStoredValue, revealFragment } from '../BrowserState.mjs';
+import { startTelemetry, trackError, trackEvent } from '../telemetry/client';
+import { idFor, installTelemetryListeners, recordPageView } from '../telemetry/interactions';
+import { TELEMETRY_EVENTS } from '../telemetry/schema';
 import '../styles/Fonts.css';
 import '../styles/Docsite.css';
 import './ReferenceProof.css';
 
 const basePath = import.meta.env.BASE_URL;
+startTelemetry();
+installTelemetryListeners();
 const container = document.getElementById('reference-root');
 const content = document.getElementById('reference-content');
 if (!container || !content) throw new Error('Missing static documentation content.');
@@ -184,10 +189,12 @@ function DocumentationShell({
     }
     const controller = new AbortController();
     async function loadPage() {
+      let httpStatus = 0;
       try {
         const response = await fetch(`${basePath}${pathname.slice(1)}`, {
           signal: controller.signal,
         });
+        httpStatus = response.status;
         if (!response.ok) throw new Error(`HTTP ${response.status} while loading ${pathname}`);
         if (!response.headers.get('content-type')?.includes('text/html'))
           throw new Error(`Expected HTML at ${pathname}`);
@@ -209,6 +216,7 @@ function DocumentationShell({
       } catch (error) {
         if (controller.signal.aborted) return;
         console.error('Could not load documentation page.', error);
+        trackEvent(TELEMETRY_EVENTS.pageLoadFailed, { path: pathname, httpStatus });
         onPageChange({
           path: pathname,
           title: 'Documentation unavailable | CoreAI design system',
@@ -225,6 +233,9 @@ function DocumentationShell({
   React.useEffect(() => {
     document.title = page.title;
   }, [page.title]);
+  React.useEffect(() => {
+    if (page.status === 'ready' && page.path === pathname) recordPageView(pathname, navigationType);
+  }, [page, pathname, navigationType]);
   React.useLayoutEffect(() => {
     if (!renderedPage || renderedPage.status !== 'ready') return;
     const markdown = contentRef.current?.querySelector<HTMLAnchorElement>('[data-agent-markdown]');
@@ -481,6 +492,7 @@ class DocumentationBoundary extends React.Component<
   }
   componentDidCatch(error: Error) {
     console.error('Interactive documentation failed; restoring the static page.', error);
+    trackError('render', error);
     delete document.documentElement.dataset.referenceEnhanced;
   }
   render() {
@@ -517,6 +529,7 @@ container.addEventListener('click', async (event) => {
     status.textContent = 'Copied.';
   } catch (error) {
     console.error('Could not copy reference source.', error);
+    trackEvent(TELEMETRY_EVENTS.copyFailed, { control: idFor(button) });
     status.textContent = 'Copy failed. Select the source text or use Download source.';
   }
 });
