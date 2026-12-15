@@ -83,10 +83,15 @@ export default function HomeView({ model, sourceHtml }: PageWidgetProps) {
                         ...triggerProps,
                         ...promptMenuFocusTarget,
                         'aria-label': 'Starter prompt options',
+                        ...{ 'data-telemetry': 'home/starter-prompt-options' },
                       }}
                       primaryActionButton={{
                         type: 'button',
-                        ...{ 'data-copy': prompt, 'data-copy-label': 'starter prompt' },
+                        ...{
+                          'data-copy': prompt,
+                          'data-copy-label': 'starter prompt',
+                          'data-telemetry': 'copy/starter-prompt/home',
+                        },
                       }}
                     >
                       Copy starter prompt
@@ -96,7 +101,9 @@ export default function HomeView({ model, sourceHtml }: PageWidgetProps) {
                 <MenuPopover>
                   <MenuList>
                     <DialogTrigger disableButtonEnhancement>
-                      <MenuItem>Show starter prompt</MenuItem>
+                      <MenuItem data-telemetry="home/show-starter-prompt">
+                        Show starter prompt
+                      </MenuItem>
                     </DialogTrigger>
                   </MenuList>
                 </MenuPopover>
@@ -109,7 +116,9 @@ export default function HomeView({ model, sourceHtml }: PageWidgetProps) {
                   </DialogContent>
                   <DialogActions>
                     <DialogTrigger disableButtonEnhancement>
-                      <Button appearance="secondary">Close</Button>
+                      <Button appearance="secondary" data-telemetry="home/close-starter-prompt">
+                        Close
+                      </Button>
                     </DialogTrigger>
                   </DialogActions>
                 </DialogBody>

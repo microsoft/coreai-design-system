@@ -124,6 +124,7 @@ function ShowcaseToolbar({
               shape="rounded"
               aria-label={`Choose ${title} example`}
               className="reference-showcase-menu__trigger"
+              data-telemetry="example/choose"
             >
               Example: {selectedOption.label}
             </MenuButton>
@@ -135,6 +136,7 @@ function ShowcaseToolbar({
                   key={option.id}
                   name="showcase"
                   value={option.id}
+                  data-telemetry={`example/select/${option.id}`}
                   onClick={() => onSelect(option.id)}
                 >
                   {option.label}
@@ -416,7 +418,9 @@ export function PageContent({
         return createPortal(
           <ExampleBoundary key={renderedId} id={renderedId}>
             {inactive ? (
-              <Button onClick={() => setActiveExample(id)}>Run this example</Button>
+              <Button data-telemetry={`example/run/${id}`} onClick={() => setActiveExample(id)}>
+                Run this example
+              </Button>
             ) : (
               <Example />
             )}

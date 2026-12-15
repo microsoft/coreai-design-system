@@ -298,6 +298,7 @@ function IntroAgentCards({ sourceHtml }: PageWidgetProps) {
                   icon={<Copy20Regular />}
                   data-copy={card.prompt}
                   data-copy-label="starter prompt"
+                  data-telemetry={`copy/starter-prompt/${card.id}`}
                 >
                   {card.label}
                 </Button>
@@ -326,7 +327,11 @@ function FaqsView({ sourceHtml }: PageWidgetProps) {
           <Accordion className="faq-list" multiple collapsible>
             {group.items.map((item) => (
               <AccordionItem key={item.id} value={item.id}>
-                <AccordionHeader expandIconPosition="end" size="large">
+                <AccordionHeader
+                  expandIconPosition="end"
+                  size="large"
+                  data-telemetry={`faq/${item.id}`}
+                >
                   <Text size={400} weight="regular" foreground={1}>
                     {item.question}
                   </Text>
@@ -522,7 +527,12 @@ function GuideAccordionsView({ sourceHtml, renderExample }: PageWidgetProps) {
       >
         {model.sections.map((section) => (
           <AccordionItem id={section.id} key={section.id} value={section.id}>
-            <AccordionHeader as="h2" expandIconPosition="end" size="large">
+            <AccordionHeader
+              as="h2"
+              expandIconPosition="end"
+              size="large"
+              data-telemetry={`section/${section.id}`}
+            >
               <Text size={400} weight="regular" foreground={1}>
                 <span dangerouslySetInnerHTML={{ __html: section.title }} />
               </Text>
@@ -613,7 +623,11 @@ Follow the README's instructions for npm installation, optional Aptos setup and 
           </MessageBarBody>
           <MessageBarActions
             containerAction={
-              <CopyButton aria-label="Copy package setup prompt" contentToCopy={setupPrompt} />
+              <CopyButton
+                aria-label="Copy package setup prompt"
+                contentToCopy={setupPrompt}
+                data-telemetry="copy/package-setup-prompt"
+              />
             }
           />
         </MessageBar>
@@ -1160,7 +1174,11 @@ function ContentView({ sourceHtml }: PageWidgetProps) {
           {model.principles.map((principle, index) => (
             <AccordionItem className="content-principle" key={principle.id} value={principle.id}>
               <ContentPrincipleConnector />
-              <AccordionHeader expandIconPosition="end" size="large">
+              <AccordionHeader
+                expandIconPosition="end"
+                size="large"
+                data-telemetry={`content-principle/${principle.id}`}
+              >
                 <span className="content-principle__trigger">
                   <span className="content-principle__number">{index + 1}</span>
                   <span className="content-principle__heading">

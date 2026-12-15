@@ -451,6 +451,7 @@ export function PageTabs({
             value={value}
             id={`${targets.prefix}-${value}-tab`}
             aria-controls={`${targets.prefix}-${value}-panel`}
+            data-telemetry={`page-tabs/${value}`}
           >
             {value === 'usage' ? 'Guidance' : 'Samples'}
           </Tab>

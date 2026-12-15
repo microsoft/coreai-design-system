@@ -147,6 +147,7 @@ export function ThemeSwitcher({ isApplePlatform }: { isApplePlatform: boolean })
           icon={<Options20Regular />}
           aria-label="Settings"
           title="Settings"
+          data-telemetry="settings/open"
         />
       </PopoverTrigger>
       <PopoverSurface
@@ -172,13 +173,20 @@ export function ThemeSwitcher({ isApplePlatform }: { isApplePlatform: boolean })
               }
             }}
           >
-            <Tab value="system">System</Tab>
-            <Tab value="dark">Dark</Tab>
-            <Tab value="light">Light</Tab>
+            <Tab value="system" data-telemetry="settings/mode/system">
+              System
+            </Tab>
+            <Tab value="dark" data-telemetry="settings/mode/dark">
+              Dark
+            </Tab>
+            <Tab value="light" data-telemetry="settings/mode/light">
+              Light
+            </Tab>
           </TabList>
           <Field className="docsite-settings__brand-field" label="Theme">
             <Dropdown
               id="docsite-theme"
+              data-telemetry="settings/theme"
               className="docsite-settings__brand"
               size="medium"
               style={{ width: '100%', minWidth: 0, maxWidth: '100%' }}
@@ -199,7 +207,11 @@ export function ThemeSwitcher({ isApplePlatform }: { isApplePlatform: boolean })
         </div>
         <Accordion className="docsite-settings__shortcuts" collapsible>
           <AccordionItem value="keyboard-shortcuts">
-            <AccordionHeader expandIconPosition="end" size="small">
+            <AccordionHeader
+              expandIconPosition="end"
+              size="small"
+              data-telemetry="settings/keyboard-shortcuts"
+            >
               Keyboard shortcuts
             </AccordionHeader>
             <AccordionPanel>

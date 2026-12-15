@@ -21,6 +21,7 @@ export function Header({ menuButtonRef, navigationOpen, onNavigationOpen }: Head
           aria-controls="app-navigation"
           aria-expanded="false"
           aria-keyshortcuts="Alt+s"
+          data-telemetry="header/open-navigation"
           onClick={onNavigationOpen}
         >
           <span />
