@@ -1,6 +1,6 @@
 ---
 name: coreai-migration-pr
-description: Use only when preparing or updating a pull request for a CoreAI design-system component migration, to add migration tracking (label, manifest link, exceptions, upstream issues) on top of the repository's normal pull request workflow.
+description: Use only when preparing or updating a pull request for a CoreAI design-system component migration, to add migration tracking (label, CoreAI-Migration line, upstream issues) on top of the repository's normal pull request workflow.
 ---
 
 # CoreAI migration pull request
@@ -21,20 +21,18 @@ override local guidance.
 1. Add the label named in `.github/coreai-migration.json` (`prLabel`, default
    `coreai-migration`). Create the label only with the user's approval.
 2. Add a line `CoreAI-Migration: <Component>` to the description (for example
-   `CoreAI-Migration: Accordion`), so the dashboard links the open PR to that component and
-   shows its branch. Use the dashboard's component name; parts such as `AccordionItem` are
-   tracked with their parent. Also add the PR number to `components.<Component>.prs` in the
-   manifest, which keeps the link after the PR merges. Keep this to the migrated component's
-   entry.
+   `CoreAI-Migration: Accordion`), so the dashboard shows the open PR on that component. Use the
+   dashboard's component name; parts such as `AccordionItem` are tracked with their parent. If
+   the work began from a dashboard audit, also add `Started from: CoreAI migration dashboard` so
+   teams can count dashboard-started PRs.
 3. In the description, state:
    - which component family was migrated, and that every instance in scope was covered;
-   - CoreAI props, variants, or tokens adopted and custom code removed;
+   - CoreAI props, variants, or tokens adopted and custom code or style overrides removed;
    - any gaps classified with the `coreai-ui-migration` compatibility gate, with links to the
      upstream `microsoft/coreai-design-system` issue and the product follow-up issue;
-   - any new or changed entries in `exceptions`, with their reason and review date.
+   - any style overrides kept on purpose, with the reason. Suggest the team record them with
+     **Ignore** in the dashboard; don't edit `ignored` in the manifest yourself.
 4. Always include before-and-after screenshots of the migrated component in the pull request,
    even when no visual change is expected. When no visual change is expected, say so explicitly
    next to the screenshots; do not omit them. When a visual change is expected, include both
    themes and follow the repository's screenshot guidance.
-5. Do not mark the component as verified in the manifest. Design verification is recorded
-   separately by a person, using `coreai-migration-verify`.

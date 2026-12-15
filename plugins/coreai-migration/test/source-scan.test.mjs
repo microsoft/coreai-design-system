@@ -19,10 +19,13 @@ test('classifies CoreAI, retired, Fluent v8, direct Fluent v9, and ignored packa
   assert.equal(classifyPackage('@fluentui/react-components'), 'fluent-direct');
   assert.equal(classifyPackage('@fluentui/react-button'), 'fluent-direct');
   assert.equal(classifyPackage('@fluentui/react-icons'), null);
+  assert.equal(classifyPackage('@fluentui/react-charts'), null, 'CoreAI does not re-export charts');
+  assert.equal(classifyPackage('@fluentui/react-datepicker-compat'), null);
+  assert.equal(classifyPackage('@fluentui/react-migration-v8-v9'), null);
   assert.equal(classifyPackage('react'), null);
 });
 
-test('counts JSX uses per family, honoring aliases and namespaces', () => {
+test('records JSX uses per family, honoring aliases and namespaces, and skips local components', () => {
   const findings = scanSource(
     'src/Page.tsx',
     [
@@ -41,18 +44,13 @@ test('counts JSX uses per family, honoring aliases and namespaces', () => {
       '}',
     ].join('\n'),
   );
-  const families = findings.usages.map((usage) => `${usage.family}:${usage.kind}:${usage.line}`);
-  assert.deepEqual(families, [
-    'Card:coreai:6',
-    'Button:coreai:7',
-    'Badge:fluent-direct:8',
-    'Dialog:legacy-coreai:9',
-  ]);
-  assert.deepEqual(findings.customUsages, [{ name: 'FancyCard', lines: [10] }]);
-  assert.deepEqual(findings.definitions, [{ name: 'Page', line: 4 }]);
+  assert.deepEqual(
+    findings.usages.map((usage) => `${usage.family}:${usage.kind}:${usage.line}`),
+    ['Card:coreai:6', 'Button:coreai:7', 'Badge:fluent-direct:8', 'Dialog:legacy-coreai:9'],
+  );
 });
 
-test('flags className and style on the element itself, not on nested render props', () => {
+test('flags className and style on the element itself, not on nested render props or plain elements', () => {
   const findings = scanSource(
     'src/Toolbar.tsx',
     [
@@ -61,32 +59,49 @@ test('flags className and style on the element itself, not on nested render prop
       'const b = <Button style={{ color: "red" }} />;',
       'const c = <Tooltip content={<span className="x" />} relationship="label" />;',
       'const d = <Button\n  appearance="subtle"\n  className="y"\n/>;',
+      'const e = <div className="layout" />;',
     ].join('\n'),
   );
-  const flags = findings.usages.map((usage) => [usage.family, usage.line, usage.attrs]);
-  assert.deepEqual(flags, [
-    ['Button', 2, { className: true, style: false }],
-    ['Button', 3, { className: false, style: true }],
-    ['Tooltip', 4, { className: false, style: false }],
-    ['Button', 5, { className: true, style: false }],
-  ]);
+  assert.deepEqual(
+    findings.usages.map((usage) => [usage.family, usage.line, usage.styled]),
+    [
+      ['Button', 2, ['className']],
+      ['Button', 3, ['style']],
+      ['Tooltip', 4, undefined],
+      ['Button', 5, ['className']],
+    ],
+  );
 });
 
-test('ignores comments, type-only imports, prop types, and TypeScript generics', () => {
+test('finds Fluent internal .fui-* selectors in CSS and in style objects, but not in comments', () => {
+  const css = scanSource(
+    'src/page.module.css',
+    '/* .fui-Card */\n.root :global(.fui-Button__icon) { color: red; }\n.root .fui-AccordionHeader { }',
+  );
+  assert.deepEqual(css.selectors, [
+    { line: 2, family: 'Button', selector: '.fui-Button__icon' },
+    { line: 3, family: 'AccordionHeader', selector: '.fui-AccordionHeader' },
+  ]);
+  const code = scanSource(
+    'src/styles.ts',
+    "// '& .fui-Old'\nconst useStyles = makeStyles({ root: { '& .fui-Input__input': { padding: 0 } } });",
+  );
+  assert.deepEqual(code.selectors, [{ line: 2, family: 'Input', selector: '.fui-Input__input' }]);
+});
+
+test('ignores comments, type-only imports, and prop types', () => {
   const findings = scanSource(
     'src/types.tsx',
     [
       "import type { ButtonProps } from '@fluentui/react-components';",
-      "import { InfoLabelProps, DialogState } from '@coreai-ds/react-components';",
+      "import { InfoLabelProps, DialogState, InputOnChangeData } from '@coreai-ds/react-components';",
       "// import { Button } from '@fluentui/react-components';",
       '/* <Button /> */',
       'const ref = useRef<HTMLDivElement>(null);',
-      'const list: Array<Item> = [];',
-      "const url = 'https://example.com'; // <Link />",
     ].join('\n'),
   );
   assert.deepEqual(findings.usages, []);
-  assert.deepEqual(findings.customUsages, []);
+  assert.deepEqual(findings.selectors, []);
 });
 
 test('records imports without JSX use, non-component APIs, and re-exports', () => {
@@ -100,57 +115,25 @@ test('records imports without JSX use, non-component APIs, and re-exports', () =
   assert.deepEqual(
     findings.usages.map((usage) => [usage.family, usage.via, usage.line]),
     [
+      [NON_COMPONENT_FAMILY, 'import', 1],
+      [NON_COMPONENT_FAMILY, 'import', 1],
       ['Button', 're-export', 2],
-      [NON_COMPONENT_FAMILY, 'import', 1],
-      [NON_COMPONENT_FAMILY, 'import', 1],
-    ].sort((a, b) => a[2] - b[2] || a[0].localeCompare(b[0])),
+    ],
   );
 });
 
-test('finds hard-coded colors in strings and CSS but not private fields', () => {
-  const code = scanSource(
-    'src/styles.ts',
-    "const s = { color: '#ff0000', background: 'rgba(0, 0, 0, 0.5)' };\nclass A { #fade = 1; }",
-  );
-  assert.deepEqual(code.colors, [
-    { line: 1, value: '#ff0000' },
-    { line: 1, value: 'rgba(0' },
-  ]);
-  const css = scanSource('src/a.module.css', '/* #000 */\n.a { color: #fff; }');
-  assert.deepEqual(css.colors, [{ line: 2, value: '#fff' }]);
-});
-
-test('scanning is deterministic', () => {
-  const text = "import { Button } from '@coreai-ds/react-components';\nconst a = <Button />;";
-  assert.deepEqual(scanSource('a.tsx', text), scanSource('a.tsx', text));
-});
-
-test('reads installed versions from npm, pnpm, and yarn lockfiles', () => {
-  const npm = JSON.stringify({
-    packages: {
-      'node_modules/@coreai-ds/react-components': { version: '0.12.1' },
-      'node_modules/@fluentui/react-components': { version: '9.70.0' },
-    },
-  });
-  assert.deepEqual(parseLockfileVersions('package-lock.json', npm), {
-    '@coreai-ds/react-components': ['0.12.1'],
-    '@fluentui/react-components': ['9.70.0'],
-  });
+test('reads installed CoreAI versions from npm, pnpm, and yarn lockfiles', () => {
   assert.deepEqual(
     parseLockfileVersions(
       'package-lock.json',
       JSON.stringify({
         packages: {
-          'node_modules/@coreai-ds/react-components': {
-            resolved: 'packages/react-components',
-            link: true,
-          },
-          'packages/react-components': { version: '0.12.3' },
+          'node_modules/@coreai-ds/react-components': { version: '0.12.1' },
+          'node_modules/@fluentui/react-components': { version: '9.70.0' },
         },
       }),
     ),
-    { '@coreai-ds/react-components': ['0.12.3'] },
-    'linked workspace packages report the workspace version',
+    { '@coreai-ds/react-components': ['0.12.1'] },
   );
   assert.deepEqual(
     parseLockfileVersions('pnpm-lock.yaml', "  '@coreai-ds/react-components@0.12.0':\n"),
@@ -165,15 +148,12 @@ test('reads installed versions from npm, pnpm, and yarn lockfiles', () => {
   );
 });
 
-test('detects an npm alias of the retired package and resolves it from the nearest declaring package.json', () => {
+test('detects an npm alias of the retired package from the nearest declaring package.json', () => {
   const deps = (spec) => JSON.stringify({ dependencies: { '@coreai/fluentui-react': spec } });
   assert.equal(legacyDeclaration(deps('npm:@coreai-ds/react-components@0.12.1')), true);
   assert.equal(legacyDeclaration(deps('^0.11.0')), false);
-  assert.equal(legacyDeclaration(JSON.stringify({ dependencies: { react: '19.0.0' } })), undefined);
   assert.equal(legacyDeclaration('not json'), undefined);
-
   const declarations = { '': false, portal: true };
   assert.equal(isAliasedToCoreai('portal/src/deep/a.tsx', declarations), true);
   assert.equal(isAliasedToCoreai('tools/b.tsx', declarations), false);
-  assert.equal(isAliasedToCoreai('c.tsx', {}), false);
 });

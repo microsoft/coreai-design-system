@@ -7,62 +7,24 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
-## Add migration work previews - 2026-12-15
+## Add the CoreAI migration plugin - 2026-12-15
 
-- Capture current portal screenshots automatically when a designer opens the
-  details of unfinished component work, and capture pattern evidence when a new
-  structural audit completes. Evidence stays pinned to the scanned commit and
-  does not count as design verification.
-- Add on-demand AI estimates for work type, complexity, and whether attention
-  is likely required, with evidence-backed unknowns and filters in the queue.
-  Intentional no-code-change suggestions still require a human decision.
-- Match actions to the work: style-only items open their override evidence rather
-  than starting a migration, and every queue item can open its details. Empty
-  filters now offer recovery, and dismissing screenshot setup keeps it closed
-  until the designer starts a capture.
-- Review a component migration or style override from **Next up** with its scanned
-  locations, screenshots, AI rationale when available, and blockers in one view.
-  Designers can pass with a note saved to the portal manifest without marking the
-  work complete. They can reopen it manually, and changed source evidence brings
-  the recommendation back with the previous note.
-
-## Add the CoreAI migration plugin - 2026-12-12
-
-- Add a Copilot plugin under `plugins/coreai-migration` with a migration dashboard
-  canvas for portal repositories. It reports migrated and remaining components,
-  a prioritized queue, blockers, exceptions, and migration pull requests from
-  deterministic scans. It can also start a component migration in a separate
-  worktree session, and capture before-and-after screenshots of a migrated
-  component for design verification.
-- Bundle the `coreai-ui-migration` skill and four migration-only skills. No
-  documentation site or component package change.
-- Support component-specific status and scope review from natural-language
-  requests. The focused dashboard expands scanned locations and style flags;
-  starting a migration still requires confirmation.
-- Add a confirmed CoreAI package-upgrade handoff that checks npm's latest stable
-  release and requests an isolated worktree session to reuse or create a tracking
-  issue, update dependencies, validate, and open a linked draft PR.
-- Add a Patterns tab that checks the portal against every template listed in the
-  published `llms.txt` and can start a confirmed pattern-alignment session.
-- Add an on-demand structural audit for likely pattern instances, with commit-pinned evidence,
-  human review decisions, and an embedded live reference to the published template. The audit
-  rates how close each instance is, and an optional screenshot session captures each finding next
-  to the published template with a visual rating.
-- Track compound components such as Accordion with their parts, show each
-  component's pull requests and branches, add per-status filters, and let a
-  person review and verify a migrated component to complete it.
-  Review items can be marked as reviewed, which saves the decision to the
-  manifest's `patternReviews`.
-- Require before-and-after screenshots in migration PRs even when no visual
-  change is expected; the PR should explicitly note when the UI is expected to
-  remain unchanged.
-- Add a repository marketplace catalog so the migration plugin can be discovered
-  and installed through Copilot's marketplace.
-- Simplify migration triage: group the queue into Needs attention, Ready to
-  start, and Repository cleanup; show active filters with a Clear action; use one
-  set of exclusive progress states for the bar, legend, and filters; and prevent
-  blocked components from starting. Verification is pinned to the scanned commit
-  and requires ready screenshots or a confirmed manual test.
+- Add a Copilot plugin under `plugins/coreai-migration` with a dashboard canvas
+  for portal repositories. It scans the target branch and shows two lists:
+  components that still import from Fluent UI instead of
+  `@coreai-ds/react-components`, and style overrides (`className` or `style` on
+  a component, and Fluent `.fui-*` selectors). Each row expands to file and line
+  locations and shows linked open migration pull requests.
+- Designers can start a read-only **Audit with Copilot** in a separate worktree
+  session. The audit groups locations by shared cause, sorts recommendations by
+  evidence-backed priority, distinguishes CoreAI alignment from optional cleanup,
+  conditionally requests visual evidence, and asks before editing code.
+- **Ignore** saves a reason and evidence snapshot in the portal's
+  `.github/coreai-migration.json`; a source change resurfaces the finding with
+  the old reason and changed file(s) for review.
+- Bundle the `coreai-ui-migration` skill with dashboard and pull request
+  skills, and add a repository marketplace catalog. No documentation site or
+  component package change.
 
 ## Improve docsite typography - 2026-12-10
 

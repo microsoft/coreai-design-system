@@ -2,26 +2,24 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/microsoft/coreai-design-system/main/plugins/coreai-migration/schema/coreai-migration.schema.json",
   "title": "CoreAI migration manifest",
-  "description": "Shared migration decisions for one portal repository. Stored at .github/coreai-migration.json.",
+  "description": "Settings and team decisions for the CoreAI migration dashboard. Stored at .github/coreai-migration.json in a portal repository.",
   "type": "object",
   "required": ["version"],
   "properties": {
     "$schema": { "type": "string" },
     "version": { "const": 1 },
-    "portal": { "type": "string", "description": "Display name for the portal." },
+    "portal": {
+      "type": "string",
+      "description": "Display name. Defaults to the repository folder name."
+    },
     "targetBranch": {
       "type": "string",
-      "description": "Branch whose latest commit defines completed work. Defaults to the repository's default branch."
-    },
-    "definitionOfDone": {
-      "enum": ["merged", "merged-and-verified"],
-      "default": "merged-and-verified",
-      "description": "Whether completion also requires recorded design verification."
+      "description": "Branch to scan. Defaults to the repository's default branch."
     },
     "prLabel": {
       "type": "string",
       "default": "coreai-migration",
-      "description": "Label that identifies migration pull requests."
+      "description": "Label used to find migration pull requests."
     },
     "scope": {
       "type": "object",
@@ -29,151 +27,70 @@
         "include": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "Paths or globs to scan. Empty scans the whole repository."
+          "description": "Globs to scan. Empty scans the whole repository."
         },
         "exclude": {
           "type": "array",
           "items": { "type": "string" },
-          "description": "Paths or globs to skip. Omit to use the defaults (dependencies, builds, tests, and stories)."
+          "description": "Globs to skip. Defaults to build output, tests, and stories."
         }
       },
       "additionalProperties": false
     },
     "components": {
       "type": "object",
-      "description": "Decisions keyed by CoreAI component name, such as Button.",
+      "description": "Per-component settings, keyed by component name.",
       "additionalProperties": {
         "type": "object",
         "properties": {
-          "owner": { "type": "string" },
-          "priority": { "type": "number", "description": "Lower numbers are migrated first." },
-          "workItem": { "type": "string", "format": "uri" },
-          "notes": { "type": "string" },
-          "prs": { "type": "array", "items": { "type": "integer" } },
-          "blockedBy": {
+          "prs": {
             "type": "array",
-            "items": {
-              "type": "object",
-              "required": ["reason"],
-              "properties": {
-                "reason": { "type": "string" },
-                "url": { "type": "string", "format": "uri" }
-              }
-            }
-          },
-          "verified": {
-            "type": "object",
-            "required": ["by", "date"],
-            "properties": {
-              "by": { "type": "string" },
-              "date": { "type": "string", "format": "date" },
-              "commit": {
-                "type": "string",
-                "description": "Target-branch commit that was reviewed."
-              },
-              "note": { "type": "string" }
-            }
-          },
-          "reviewNotes": { "type": "array", "items": { "type": "object" } }
+            "items": { "type": "integer" },
+            "description": "Pull requests to show on this component, in addition to PRs whose description has a CoreAI-Migration line."
+          }
         }
       }
     },
-    "mappings": {
-      "type": "object",
-      "description": "Custom components that should be replaced by a CoreAI component.",
-      "additionalProperties": {
-        "type": "object",
-        "required": ["coreai"],
-        "properties": {
-          "coreai": { "type": "string" },
-          "rationale": { "type": "string" },
-          "approvedBy": { "type": "string" },
-          "approvedAt": { "type": "string", "format": "date" },
-          "evidence": { "type": "array", "items": { "type": "object" } }
-        }
-      }
-    },
-    "exceptions": {
+    "ignored": {
       "type": "array",
-      "description": "Approved product-specific differences that do not count as remaining work.",
+      "description": "Findings the team chose not to fix. Each hides one component's Fluent imports or style overrides from the dashboard totals.",
       "items": {
         "type": "object",
-        "required": ["component", "reason"],
+        "required": ["component", "type", "reason"],
         "properties": {
           "component": { "type": "string" },
-          "files": {
-            "type": "array",
-            "items": { "type": "string" },
-            "description": "Files the exception covers. Empty covers every file."
-          },
-          "reason": { "type": "string" },
-          "owner": { "type": "string" },
-          "reviewBy": { "type": "string", "format": "date" },
-          "issue": { "type": "string", "format": "uri" },
-          "approvedAt": { "type": "string", "format": "date" }
-        }
+          "type": { "enum": ["fluent", "override"] },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "by": { "type": "string" },
+          "date": { "type": "string", "format": "date" },
+          "evidence": {
+            "type": "object",
+            "required": ["fingerprint", "files"],
+            "properties": {
+              "fingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["path", "blob"],
+                  "properties": {
+                    "path": { "type": "string" },
+                    "blob": { "type": "string" }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
       }
     },
     "standaloneComponents": {
       "type": "array",
-      "description": "Components to keep as their own row even though their name extends another component's name (for example, TabList is otherwise tracked with Tab). LinkButton, MenuButton, and TagPicker are standalone by default.",
-      "items": { "type": "string" }
-    },
-    "preview": {
-      "type": "object",
-      "description": "How a capture session runs this portal locally to take before-and-after screenshots for design verification.",
-      "properties": {
-        "auth": {
-          "enum": ["fixtures", "signed-in"],
-          "description": "\"fixtures\": use the portal's test fixtures and mock data. \"signed-in\": use the person's signed-in local development session."
-        },
-        "command": {
-          "type": "string",
-          "description": "Command that starts the portal locally, run from the repository root, for example \"npm --prefix src/Portal run dev\"."
-        },
-        "url": { "type": "string", "description": "Local URL the command serves." },
-        "notes": {
-          "type": "string",
-          "description": "Anything else the capture session needs, such as which fixture or test account to use."
-        }
-      },
-      "additionalProperties": false
-    },
-    "workPasses": {
-      "type": "array",
-      "description": "Human decisions to set aside a Next up recommendation while its scanned source evidence is unchanged. Does not mark work complete.",
-      "items": {
-        "type": "object",
-        "required": ["component", "evidence", "note"],
-        "properties": {
-          "component": { "type": "string", "minLength": 1 },
-          "evidence": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
-          "note": { "type": "string", "minLength": 1, "maxLength": 1000 }
-        }
-      }
-    },
-    "patternReviews": {
-      "type": "array",
-      "description": "People's decisions on design-system pattern review items, so reviewed code is not flagged again.",
-      "items": {
-        "type": "object",
-        "required": ["pattern", "path", "name", "decision"],
-        "properties": {
-          "pattern": {
-            "type": "string",
-            "description": "Pattern name from llms.txt, such as EmptyState."
-          },
-          "path": { "type": "string", "description": "File containing the reviewed code." },
-          "name": { "type": "string", "description": "Component or import that was flagged." },
-          "decision": {
-            "enum": ["matches", "not-this-pattern"],
-            "description": "\"matches\": it follows the pattern. \"not-this-pattern\": it is not an instance of it."
-          },
-          "note": { "type": "string" },
-          "reviewedBy": { "type": "string" },
-          "reviewedAt": { "type": "string", "format": "date" }
-        }
-      }
+      "items": { "type": "string" },
+      "description": "Names that extend another component's name but should get their own row, such as a custom AccordionLike component."
     }
   }
 }

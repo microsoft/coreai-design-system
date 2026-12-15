@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "coreai-migration",
-      "description": "Track CoreAI migration completion, review component and pattern scope, and launch migrations and design verification from a dashboard canvas.",
+      "description": "See which portal components still use Fluent instead of CoreAI and where styles are overridden, then hand fixes to Copilot.",
       "version": "0.1.0",
       "source": "./plugins/coreai-migration"
     }

@@ -19,10 +19,8 @@ export const DEFAULT_EXCLUDES = [
   '**/*.stories.*',
 ];
 
-const DONE_DEFINITIONS = new Set(['merged', 'merged-and-verified']);
-export const PATTERN_DECISIONS = new Set(['matches', 'not-this-pattern']);
-export const PREVIEW_AUTH = new Set(['fixtures', 'signed-in']);
-export const MAX_WORK_PASS_NOTE = 1000;
+export const FINDING_TYPES = ['fluent', 'override'];
+export const MAX_IGNORE_REASON = 500;
 
 export function starterManifest({ portal, targetBranch }) {
   return {
@@ -30,12 +28,10 @@ export function starterManifest({ portal, targetBranch }) {
     version: 1,
     portal,
     targetBranch,
-    definitionOfDone: 'merged-and-verified',
     prLabel: 'coreai-migration',
     scope: { include: [], exclude: DEFAULT_EXCLUDES },
     components: {},
-    mappings: {},
-    exceptions: [],
+    ignored: [],
   };
 }
 
@@ -45,7 +41,10 @@ const stringOr = (value, fallback) =>
 const stringList = (value) =>
   Array.isArray(value) ? value.filter((item) => typeof item === 'string' && item) : [];
 
-/** Validates a manifest, dropping invalid fields and reporting why. */
+/**
+ * Validates a manifest, dropping invalid fields and reporting why. Fields the
+ * dashboard doesn't use are left in the raw file untouched.
+ */
 export function normalizeManifest(raw, { defaultBranch, portal }) {
   const errors = [];
   if (!isObject(raw)) {
@@ -55,11 +54,6 @@ export function normalizeManifest(raw, { defaultBranch, portal }) {
     };
   }
   if (raw.version !== 1) errors.push('Unsupported "version"; expected 1.');
-  let definitionOfDone = raw.definitionOfDone ?? 'merged-and-verified';
-  if (!DONE_DEFINITIONS.has(definitionOfDone)) {
-    errors.push('"definitionOfDone" must be "merged" or "merged-and-verified".');
-    definitionOfDone = 'merged-and-verified';
-  }
   const scope = isObject(raw.scope) ? raw.scope : {};
   const components = {};
   for (const [name, value] of Object.entries(isObject(raw.components) ? raw.components : {})) {
@@ -67,121 +61,70 @@ export function normalizeManifest(raw, { defaultBranch, portal }) {
       errors.push(`Component "${name}" must be an object.`);
       continue;
     }
-    const priority = Number.isFinite(value.priority) ? value.priority : undefined;
-    if (value.priority !== undefined && priority === undefined) {
-      errors.push(`Component "${name}" has a non-numeric priority.`);
-    }
     components[name] = {
-      owner: stringOr(value.owner, undefined),
-      priority,
-      workItem: stringOr(value.workItem, undefined),
-      notes: stringOr(value.notes, undefined),
       prs: Array.isArray(value.prs) ? value.prs.filter((pr) => Number.isInteger(pr)) : [],
-      blockedBy: Array.isArray(value.blockedBy)
-        ? value.blockedBy
-            .filter(isObject)
-            .map((item) => ({ reason: stringOr(item.reason, 'Blocked'), url: item.url }))
-        : [],
-      verified: isObject(value.verified)
-        ? {
-            by: stringOr(value.verified.by, 'Unknown'),
-            date: value.verified.date,
-            note: stringOr(value.verified.note, undefined),
-          }
-        : undefined,
-      reviewNotes: Array.isArray(value.reviewNotes) ? value.reviewNotes.filter(isObject) : [],
     };
   }
-  const mappings = {};
-  for (const [name, value] of Object.entries(isObject(raw.mappings) ? raw.mappings : {})) {
-    if (isObject(value) && typeof value.coreai === 'string' && /^[A-Z]/.test(value.coreai)) {
-      mappings[name] = { ...value };
-    } else {
-      errors.push(`Mapping "${name}" needs a "coreai" component name.`);
-    }
+  const ignored = [];
+  const seen = new Set();
+  if (raw.ignored !== undefined && !Array.isArray(raw.ignored)) {
+    errors.push('"ignored" must be an array.');
   }
-  const exceptions = [];
-  for (const [index, value] of (Array.isArray(raw.exceptions) ? raw.exceptions : []).entries()) {
-    if (!isObject(value) || typeof value.component !== 'string' || !value.reason) {
-      errors.push(`Exception ${index + 1} needs "component" and "reason".`);
-      continue;
-    }
-    exceptions.push({ ...value, files: stringList(value.files) });
-  }
-  const patternReviews = [];
-  for (const [index, value] of (Array.isArray(raw.patternReviews)
-    ? raw.patternReviews
-    : []
-  ).entries()) {
-    if (
-      !isObject(value) ||
-      ![value.pattern, value.path, value.name].every((item) => typeof item === 'string' && item) ||
-      !PATTERN_DECISIONS.has(value.decision)
-    ) {
-      errors.push(
-        `Pattern review ${index + 1} needs "pattern", "path", "name", and a "decision" of "matches" or "not-this-pattern".`,
-      );
-      continue;
-    }
-    patternReviews.push({ ...value });
-  }
-  const preview = {};
-  const workPasses = [];
-  const passedComponents = new Set();
-  if (raw.workPasses !== undefined && !Array.isArray(raw.workPasses)) {
-    errors.push('"workPasses" must be an array.');
-  }
-  for (const [index, value] of (Array.isArray(raw.workPasses) ? raw.workPasses : []).entries()) {
+  for (const [index, value] of (Array.isArray(raw.ignored) ? raw.ignored : []).entries()) {
+    const key = isObject(value) ? `${value.component}\u0000${value.type}` : '';
     if (
       !isObject(value) ||
       typeof value.component !== 'string' ||
       !value.component.trim() ||
-      passedComponents.has(value.component) ||
-      typeof value.evidence !== 'string' ||
-      !/^[a-f0-9]{64}$/.test(value.evidence) ||
-      typeof value.note !== 'string' ||
-      !value.note.trim() ||
-      value.note.trim().length > MAX_WORK_PASS_NOTE
+      !FINDING_TYPES.includes(value.type) ||
+      typeof value.reason !== 'string' ||
+      !value.reason.trim() ||
+      seen.has(key)
     ) {
       errors.push(
-        `Work pass ${index + 1} needs a unique component, evidence fingerprint, and note (up to ${MAX_WORK_PASS_NOTE} characters).`,
+        `Ignored entry ${index + 1} needs a unique "component" and "type" ("fluent" or "override") with a "reason".`,
       );
       continue;
     }
-    workPasses.push({ ...value, note: value.note.trim() });
-    passedComponents.add(value.component);
-  }
-  if (raw.preview !== undefined) {
-    if (!isObject(raw.preview)) errors.push('"preview" must be an object.');
-    else {
-      if (raw.preview.auth !== undefined && !PREVIEW_AUTH.has(raw.preview.auth)) {
-        errors.push('"preview.auth" must be "fixtures" or "signed-in".');
-      } else if (raw.preview.auth) preview.auth = raw.preview.auth;
-      for (const key of ['command', 'url', 'notes']) {
-        const value = stringOr(raw.preview[key], undefined);
-        if (value) preview[key] = value;
-      }
-    }
+    seen.add(key);
+    const evidence =
+      isObject(value.evidence) &&
+      /^[a-f0-9]{64}$/.test(value.evidence.fingerprint) &&
+      Array.isArray(value.evidence.files)
+        ? {
+            fingerprint: value.evidence.fingerprint,
+            files: value.evidence.files.filter(
+              (file) =>
+                isObject(file) &&
+                typeof file.path === 'string' &&
+                file.path &&
+                typeof file.blob === 'string' &&
+                file.blob,
+            ),
+          }
+        : undefined;
+    ignored.push({
+      component: value.component,
+      type: value.type,
+      reason: value.reason.trim(),
+      by: stringOr(value.by, undefined),
+      date: stringOr(value.date, undefined),
+      evidence,
+    });
   }
   return {
     manifest: {
-      ...raw,
       version: 1,
       portal: stringOr(raw.portal, portal),
       targetBranch: stringOr(raw.targetBranch, defaultBranch),
-      definitionOfDone,
       prLabel: stringOr(raw.prLabel, 'coreai-migration'),
       scope: {
         include: stringList(scope.include),
         exclude: scope.exclude === undefined ? DEFAULT_EXCLUDES : stringList(scope.exclude),
       },
       components,
-      mappings,
-      exceptions,
-      patternReviews,
-      workPasses,
+      ignored,
       standaloneComponents: stringList(raw.standaloneComponents),
-      preview,
     },
     errors,
   };

@@ -5,7 +5,7 @@
 // RULES_VERSION always produce the same findings. Bump RULES_VERSION whenever
 // any rule below changes so cached findings are recomputed.
 
-export const RULES_VERSION = '5';
+export const RULES_VERSION = '8';
 export const COREAI_PACKAGE = '@coreai-ds/react-components';
 export const LEGACY_PACKAGE = '@coreai/fluentui-react';
 export const NON_COMPONENT_FAMILY = 'Styling and utility imports';
@@ -14,11 +14,10 @@ const CODE_EXTENSIONS = new Set(['.js', '.jsx', '.mjs', '.cjs', '.ts', '.tsx', '
 const JSX_EXTENSIONS = new Set(['.js', '.jsx', '.mjs', '.tsx']);
 const STYLE_EXTENSIONS = new Set(['.css', '.scss']);
 
-export const LEGACY_KIND_LABELS = {
-  'legacy-coreai': 'Retired @coreai/fluentui-react package',
+export const SOURCE_LABELS = {
+  'legacy-coreai': 'Retired @coreai/fluentui-react',
   'fluent-v8': 'Fluent UI v8 (@fluentui/react)',
-  'fluent-direct': 'Direct Fluent UI v9 import that bypasses CoreAI',
-  'custom-mapped': 'Custom component mapped to a CoreAI component',
+  'fluent-direct': 'Fluent UI v9',
 };
 
 export function extensionOf(path) {
@@ -32,16 +31,19 @@ export function isScannable(path) {
   return CODE_EXTENSIONS.has(extension) || STYLE_EXTENSIONS.has(extension);
 }
 
+// Fluent packages outside @fluentui/react-components, which CoreAI re-exports. They
+// have no CoreAI equivalent, so importing them directly isn't migration work.
+const OUTSIDE_COREAI =
+  /^@fluentui\/react-(?:icons|charts?|charting|virtualizer|experiments|northstar[\w-]*|migration-[\w-]+|[\w-]+-(?:compat|preview))(?:\/|$)/;
+
 export function classifyPackage(source) {
   if (source === COREAI_PACKAGE || source.startsWith(`${COREAI_PACKAGE}/`)) {
     return 'coreai';
   }
-  if (source === '@coreai/fluentui-react' || source.startsWith('@coreai/fluentui-react/')) {
+  if (source === LEGACY_PACKAGE || source.startsWith(`${LEGACY_PACKAGE}/`)) {
     return 'legacy-coreai';
   }
-  if (source === '@fluentui/react-icons' || source.startsWith('@fluentui/react-icons/')) {
-    return null;
-  }
+  if (OUTSIDE_COREAI.test(source)) return null;
   if (source === '@fluentui/react' || source.startsWith('@fluentui/react/')) {
     return 'fluent-v8';
   }
@@ -108,7 +110,8 @@ function lineIndex(text) {
   };
 }
 
-const TYPE_NAME = /(?:Props|State|Slots)$/;
+// Fluent's type-only exports follow these naming conventions.
+const TYPE_NAME = /(?:Props|State|Slots|Data|Event|EventHandler|Handler|Options)$/;
 
 function familyFor(importedName) {
   if (TYPE_NAME.test(importedName)) return null;
@@ -124,7 +127,6 @@ function parseImportClause(clause) {
     if (!part) continue;
     const ns = /^\*\s+as\s+([\w$]+)$/.exec(part);
     if (ns) namespace = ns[1];
-    else if (/^[\w$]+$/.test(part)) names.push({ imported: 'default', local: part });
   }
   if (braces) {
     for (const raw of braces[1].split(',')) {
@@ -173,20 +175,17 @@ function readTagAttributes(code, start) {
   return attrs;
 }
 
-const HEX_COLOR =
-  /(?<=['"`\s:(,])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])(?!\s*[=(])/g;
-const FUNCTION_COLOR = /\b(?:rgba?|hsla?)\(\s*\d/g;
+// Fluent's internal class names, such as .fui-Button or .fui-AccordionHeader__button.
+const FUI_SELECTOR = /\.fui-([A-Z][A-Za-z0-9]*)((?:__|--)[\w-]+)?/g;
 
-function findColors(code, lineOf) {
-  const colors = [];
-  for (const pattern of [HEX_COLOR, FUNCTION_COLOR]) {
-    pattern.lastIndex = 0;
-    let match;
-    while ((match = pattern.exec(code))) {
-      colors.push({ line: lineOf(match.index), value: match[0].trim() });
-    }
+function findFuiSelectors(text, lineOf) {
+  const selectors = [];
+  FUI_SELECTOR.lastIndex = 0;
+  let match;
+  while ((match = FUI_SELECTOR.exec(text))) {
+    selectors.push({ line: lineOf(match.index), family: match[1], selector: match[0] });
   }
-  return colors.sort((a, b) => a.line - b.line || a.value.localeCompare(b.value));
+  return selectors;
 }
 
 /**
@@ -195,23 +194,13 @@ function findColors(code, lineOf) {
  */
 export function scanSource(path, text) {
   const extension = extensionOf(path);
-  const lineCount = text.length ? text.split('\n').length : 0;
   if (STYLE_EXTENSIONS.has(extension)) {
     const css = stripCssComments(text);
-    return {
-      lineCount,
-      imports: [],
-      usages: [],
-      customUsages: [],
-      definitions: [],
-      patternSignals: [],
-      colors: findColors(css, lineIndex(css)),
-    };
+    return { usages: [], selectors: findFuiSelectors(css, lineIndex(css)) };
   }
 
   const code = stripComments(text);
   const lineOf = lineIndex(code);
-  const imports = [];
   const locals = new Map();
   const namespaces = new Map();
   const usages = [];
@@ -224,25 +213,12 @@ export function scanSource(path, text) {
     if (!kind) continue;
     const line = lineOf(match.index);
     const { names, namespace } = parseImportClause(match[2]);
-    imports.push({ source: match[3], kind, line, names: names.map((name) => name.imported) });
     for (const name of names) {
-      if (name.imported === 'default') continue;
       const family = familyFor(name.imported);
       if (family) locals.set(name.local, { family, kind, line, used: false });
     }
     if (namespace) namespaces.set(namespace, { kind, line });
   }
-
-  // React Router imports feed the React Router pattern check.
-  const routerLocals = new Map();
-  const routerImport = /\bimport\s+(type\s+)?([^'";]+?)\s+from\s+['"]react-router(?:-dom)?['"]/g;
-  while ((match = routerImport.exec(code))) {
-    if (match[1]) continue;
-    for (const name of parseImportClause(match[2]).names) {
-      if (name.imported !== 'default') routerLocals.set(name.local, name.imported);
-    }
-  }
-  const patternSignals = [];
 
   const reexportPattern = /\bexport\s+(type\s+)?\{([^}]*)\}\s*from\s+['"]([^'"]+)['"]/g;
   while ((match = reexportPattern.exec(code))) {
@@ -258,40 +234,28 @@ export function scanSource(path, text) {
     }
   }
 
-  const customCounts = new Map();
   if (JSX_EXTENSIONS.has(extension)) {
     const tagPattern = /<([A-Z][\w$]*(?:\.[\w$]+)*)(?=[\s/>])/g;
     while ((match = tagPattern.exec(code))) {
       const before = code[match.index - 1];
       if (before && /[\w$)\]]/.test(before)) continue;
-      const name = match[1];
-      const line = lineOf(match.index);
-      const attributes = readTagAttributes(code, match.index + match[0].length);
-      const attrs = {
-        className: /(?:^|\s)className\s*=/.test(attributes),
-        style: /(?:^|\s)style\s*=/.test(attributes),
-      };
-      const [head, ...rest] = name.split('.');
+      const [head, ...rest] = match[1].split('.');
       const namespace = rest.length ? namespaces.get(head) : undefined;
-      const local = rest.length ? undefined : locals.get(name);
-      if (namespace) {
-        usages.push({ family: rest.at(-1), kind: namespace.kind, line, via: 'jsx', attrs });
-      } else if (local) {
-        local.used = true;
-        usages.push({ family: local.family, kind: local.kind, line, via: 'jsx', attrs });
-      } else if (!rest.length) {
-        if (routerLocals.get(name) === 'Link') {
-          patternSignals.push({
-            pattern: 'React Router',
-            type: 'mismatch',
-            line,
-            label: 'React Router Link rendered without CoreAI link styling',
-          });
-        }
-        const entry = customCounts.get(name) ?? { name, lines: [] };
-        entry.lines.push(line);
-        customCounts.set(name, entry);
-      }
+      const local = rest.length ? undefined : locals.get(head);
+      if (!namespace && !local) continue;
+      const attributes = readTagAttributes(code, match.index + match[0].length);
+      const styled = ['className', 'style'].filter((attr) =>
+        new RegExp(`(?:^|\\s)${attr}\\s*=`).test(attributes),
+      );
+      const usage = {
+        family: namespace ? rest.at(-1) : local.family,
+        kind: (namespace ?? local).kind,
+        line: lineOf(match.index),
+        via: 'jsx',
+      };
+      if (styled.length) usage.styled = styled;
+      if (local) local.used = true;
+      usages.push(usage);
     }
   }
 
@@ -301,62 +265,8 @@ export function scanSource(path, text) {
     }
   }
 
-  const definitions = [];
-  if (JSX_EXTENSIONS.has(extension) || extension === '.ts') {
-    const definitionPattern =
-      /\b(?:function\s+([A-Z][\w$]*)\s*[(<]|(?:const|let)\s+([A-Z][\w$]*)\s*(?::[^=]+)?=\s*(?:\(|function|React\.|forwardRef|memo|styled))/g;
-    while ((match = definitionPattern.exec(code))) {
-      definitions.push({ name: match[1] ?? match[2], line: lineOf(match.index) });
-    }
-  }
-
-  const navigateHook = [...routerLocals].find(([, imported]) => imported === 'useNavigate')?.[0];
-  if (navigateHook) {
-    const hookCall = new RegExp(
-      `\\b(?:const|let)\\s+([\\w$]+)\\s*=\\s*${escapeRegExp(navigateHook)}\\s*\\(`,
-      'g',
-    );
-    while ((match = hookCall.exec(code))) {
-      const clickNavigates = new RegExp(
-        `\\bonClick\\s*=\\s*\\{\\s*(?:async\\s+)?(?:\\([^)]*\\)|[\\w$]+)\\s*=>\\s*\\{?\\s*(?:void\\s+)?${escapeRegExp(match[1])}\\s*\\(`,
-        'g',
-      );
-      let click;
-      while ((click = clickNavigates.exec(code))) {
-        patternSignals.push({
-          pattern: 'React Router',
-          type: 'mismatch',
-          line: lineOf(click.index),
-          label: 'Click handler navigates instead of rendering a real link',
-        });
-      }
-    }
-  }
-  const adapter = /\b(?:useRouterLinkSlot|useRouterNavLinkSlot)\s*\(/.exec(code);
-  const hrefHook = [...routerLocals].find(([, imported]) => imported === 'useHref')?.[0];
-  const usesHref = hrefHook && new RegExp(`\\b${escapeRegExp(hrefHook)}\\s*\\(`).exec(code);
-  const aligned =
-    adapter ?? (usesHref && imports.some((item) => item.kind === 'coreai') ? usesHref : null);
-  if (aligned) {
-    patternSignals.push({
-      pattern: 'React Router',
-      type: 'aligned',
-      line: lineOf(aligned.index),
-      label: 'CoreAI router link adapter',
-    });
-  }
-
   usages.sort((a, b) => a.line - b.line || a.family.localeCompare(b.family));
-  patternSignals.sort((a, b) => a.line - b.line || a.label.localeCompare(b.label));
-  return {
-    patternSignals,
-    lineCount,
-    imports,
-    usages,
-    customUsages: [...customCounts.values()].sort((a, b) => a.name.localeCompare(b.name)),
-    definitions,
-    colors: findColors(code, lineOf),
-  };
+  return { usages, selectors: findFuiSelectors(code, lineOf) };
 }
 
 function escapeRegExp(value) {
@@ -404,9 +314,9 @@ export function isAliasedToCoreai(path, declarations) {
   return false;
 }
 
-/** Extracts installed package versions from a lockfile's text. */
+/** Extracts installed CoreAI package versions from a lockfile's text. */
 export function parseLockfileVersions(path, text) {
-  const packages = [COREAI_PACKAGE, '@coreai/fluentui-react', '@fluentui/react-components'];
+  const packages = [COREAI_PACKAGE];
   const result = {};
   const add = (name, version) => {
     if (!version) return;
