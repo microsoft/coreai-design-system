@@ -51,6 +51,13 @@ function commonProperties(): TelemetryProperties {
   };
 }
 
+function withCommon(properties: TelemetryProperties): TelemetryProperties {
+  const merged: TelemetryProperties = { ...commonProperties() };
+  for (const [key, value] of Object.entries(properties))
+    if (value !== undefined) merged[key] = value;
+  return merged;
+}
+
 function stripAutomaticData(item: ITelemetryItem): void {
   item.tags ??= {};
   item.tags['ai.cloud.role'] = 'coreai-docsite';
@@ -127,14 +134,14 @@ export function trackEvent(
   enqueue({
     type: 'event',
     name,
-    properties: { ...commonProperties(), ...properties },
+    properties: withCommon(properties),
     measurements,
   });
 }
 
 export function trackPageView(path: string, properties: TelemetryProperties = {}): void {
   if (!telemetryEnabled) return;
-  enqueue({ type: 'page-view', path, properties: { ...commonProperties(), ...properties } });
+  enqueue({ type: 'page-view', path, properties: withCommon(properties) });
 }
 
 /** Records only the error category and where it happened. */

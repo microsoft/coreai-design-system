@@ -41,8 +41,10 @@ export function idFor(element: Element): string {
   return controlId(element, { basePath, currentOrigin: window.location.origin });
 }
 
+// Reads state after the click's own handlers commit. A timer, unlike an animation
+// frame, still runs when the page is in a background tab.
 function afterUpdate(callback: () => void): void {
-  requestAnimationFrame(() => requestAnimationFrame(callback));
+  window.setTimeout(callback, 0);
 }
 
 function onClick(event: MouseEvent): void {
