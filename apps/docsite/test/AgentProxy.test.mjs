@@ -3,6 +3,7 @@
 
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import net from 'node:net';
 import { once } from 'node:events';
 import test from 'node:test';
 import { agentFamily, isAiAgent } from '../agent-proxy/agent-family.mjs';
@@ -246,4 +247,16 @@ test('the proxy forwards resume validators, rejects bad redirects and logs aband
   const abandoned = tracked.find((item) => item.properties.path === '/slow.md');
   assert.equal(abandoned?.properties.completed, 'false');
   assert.ok(abandoned.measurements.bytes > 0);
+});
+
+test('a request target that URL cannot parse gets 400 and the proxy stays up', async (t) => {
+  const proxy = createAgentProxy({ tracker: { track() {} } });
+  const origin = await listen(proxy);
+  t.after(() => proxy.close());
+  const socket = net.connect(proxy.address().port, '127.0.0.1');
+  socket.write('GET http://a:99999/x HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n');
+  let reply = '';
+  for await (const chunk of socket) reply += chunk;
+  assert.match(reply, /^HTTP\/1\.1 400/);
+  assert.equal((await fetch(`${origin}/healthz`)).status, 200);
 });
