@@ -13,7 +13,7 @@ import {
 } from '../agent-proxy/app-insights.mjs';
 import { EVENT_NAME, createAgentProxy } from '../agent-proxy/server.mjs';
 
-const { fetch, setTimeout, Response } = globalThis;
+const { fetch, setTimeout, Response, ReadableStream, TextEncoder, AbortController } = globalThis;
 
 test('user agents map to coarse agent families', () => {
   const cases = {
@@ -164,6 +164,7 @@ test('the proxy serves the docsite base path and logs each request', async (t) =
     referrer: 'https://github.com/org/repo/blob/main/README.md',
     referrerHost: 'github.com',
     src: 'readme',
+    completed: 'true',
   });
   assert.equal(first.measurements.bytes, 33);
   assert.equal(typeof first.measurements.latencyMs, 'number');
@@ -190,4 +191,59 @@ test('invalid source tags are not logged verbatim', async (t) => {
     tracked.map((properties) => properties.src),
     ['invalid', 'invalid'],
   );
+});
+
+test('the proxy forwards resume validators, rejects bad redirects and logs abandoned reads', async (t) => {
+  const seen = [];
+  let cancelled = false;
+  const tracked = [];
+  const proxy = createAgentProxy({
+    upstreamOrigin: 'http://upstream.invalid',
+    tracker: {
+      track: (name, properties, measurements) => tracked.push({ properties, measurements }),
+    },
+    fetchImpl: async (target, init) => {
+      seen.push(init.headers);
+      if (target.pathname.endsWith('/bad-redirect'))
+        return new Response(null, { status: 301, headers: { Location: 'http://[bad' } });
+      if (target.pathname.endsWith('/slow.md')) {
+        const body = new ReadableStream({
+          start(controller) {
+            controller.enqueue(new TextEncoder().encode('first chunk'));
+          },
+          cancel() {
+            cancelled = true;
+          },
+        });
+        init.signal.addEventListener('abort', () => {
+          cancelled = true;
+        });
+        return new Response(body, { status: 200 });
+      }
+      return new Response('ok', { status: 206 });
+    },
+  });
+  const origin = await listen(proxy);
+  t.after(() => proxy.close());
+
+  await (
+    await fetch(`${origin}/coreai-design-system/llms.txt`, {
+      headers: { Range: 'bytes=10-', 'If-Range': '"v1"' },
+    })
+  ).text();
+  assert.equal(seen[0]['if-range'], '"v1"');
+  assert.equal(seen[0].range, 'bytes=10-');
+
+  assert.equal((await fetch(`${origin}/coreai-design-system/bad-redirect`)).status, 502);
+
+  const controller = new AbortController();
+  const slow = await fetch(`${origin}/coreai-design-system/slow.md`, { signal: controller.signal });
+  const reader = slow.body.getReader();
+  await reader.read();
+  controller.abort();
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  assert.equal(cancelled, true, 'the upstream transfer stops');
+  const abandoned = tracked.find((item) => item.properties.path === '/slow.md');
+  assert.equal(abandoned?.properties.completed, 'false');
+  assert.ok(abandoned.measurements.bytes > 0);
 });

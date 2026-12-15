@@ -5,7 +5,7 @@ fetch `.md`, `llms.txt`, `version.json` or `SKILL.md` run no JavaScript, and
 GitHub Pages keeps no access logs. This proxy serves the same files from GitHub
 Pages and logs each request to Application Insights.
 
-It has no dependencies and runs on Node 20 or later.
+It has no dependencies and runs on Node 20.3 or later.
 
 ## What it logs
 
