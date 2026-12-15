@@ -4,6 +4,9 @@
 import * as React from 'react';
 import { useThemeMode } from '../theme/ThemeProvider';
 import { getShortcutAction } from '../utils/ShortcutAction.mjs';
+import { trackEvent } from '../telemetry/client';
+import { idFor } from '../telemetry/interactions';
+import { TELEMETRY_EVENTS } from '../telemetry/schema';
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) {
@@ -116,6 +119,7 @@ export function useDocsiteInteractions({
         })
         .catch((error: unknown) => {
           console.error('Could not copy the selected token or value.', error);
+          trackEvent(TELEMETRY_EVENTS.copyFailed, { control: idFor(row) });
           showToast('Copy failed. Select the text or try again.');
         });
     };
@@ -133,7 +137,10 @@ export function useDocsiteInteractions({
         editable: isEditableTarget(event.target),
         isApplePlatform,
       });
-      if (action) event.preventDefault();
+      if (action) {
+        event.preventDefault();
+        trackEvent(TELEMETRY_EVENTS.shortcutUsed, { action });
+      }
       switch (action) {
         case 'toggle-navigation':
           onToggleNavigation();

@@ -14,6 +14,8 @@ import {
   type CoreAITheme,
 } from '@coreai-ds/react-components';
 import { readStoredValue, writeStoredValue } from '../BrowserState.mjs';
+import { trackEvent } from '../telemetry/client';
+import { TELEMETRY_EVENTS } from '../telemetry/schema';
 import { normalizeHex } from '../utils/BrandRamp.mjs';
 import { createCustomBrand, DEFAULT_CUSTOM_COLOR } from './custom-brand.mjs';
 
@@ -115,6 +117,7 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const setPreference = React.useCallback((next: ThemePreference) => {
     setPreferenceState(next);
     writeStoredValue('localStorage', STORAGE_KEY, next);
+    trackEvent(TELEMETRY_EVENTS.themeChanged, { preference: next });
   }, []);
 
   const setCustomColor = React.useCallback((next: string) => {
@@ -122,11 +125,13 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
     if (!color) return;
     setCustomColorState(color);
     writeStoredValue('localStorage', CUSTOM_COLOR_STORAGE_KEY, color);
+    trackEvent(TELEMETRY_EVENTS.themeChanged, { customColor: true });
   }, []);
 
   const setBrand = React.useCallback((next: BrandPreference) => {
     setBrandState(next);
     writeStoredValue('localStorage', BRAND_STORAGE_KEY, next);
+    trackEvent(TELEMETRY_EVENTS.themeChanged, { brand: next });
   }, []);
 
   const value = React.useMemo<ThemeContextValue>(

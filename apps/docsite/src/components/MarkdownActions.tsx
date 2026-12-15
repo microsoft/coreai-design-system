@@ -12,6 +12,8 @@ import {
   MenuTrigger,
 } from '@coreai-ds/react-components';
 import { Copy20Regular, DocumentText20Regular } from '@fluentui/react-icons';
+import { trackEvent } from '../telemetry/client';
+import { TELEMETRY_EVENTS } from '../telemetry/schema';
 
 export function MarkdownActions({
   markdownUrl,
@@ -51,6 +53,7 @@ export function MarkdownActions({
     } catch (error) {
       if (controller.signal.aborted) return;
       console.error('Failed to copy page Markdown.', error);
+      trackEvent(TELEMETRY_EVENTS.copyFailed, { control: 'copy/page-markdown' });
       setStatus('error');
     }
     window.clearTimeout(timer.current);
@@ -66,13 +69,18 @@ export function MarkdownActions({
             aria-label={label}
             title={iconOnly ? label : undefined}
             className="component-copy-menu__trigger"
+            data-telemetry="page-actions/markdown-menu"
           >
             {iconOnly ? null : label}
           </CopyButton>
         </MenuTrigger>
         <MenuPopover>
           <MenuList>
-            <MenuItem icon={<Copy20Regular />} onClick={() => void copyMarkdown()}>
+            <MenuItem
+              icon={<Copy20Regular />}
+              data-telemetry="copy/page-markdown"
+              onClick={() => void copyMarkdown()}
+            >
               Copy .md
             </MenuItem>
             <MenuItemLink
@@ -80,6 +88,7 @@ export function MarkdownActions({
               target="_blank"
               rel="noopener noreferrer"
               icon={<DocumentText20Regular />}
+              data-telemetry="page-actions/view-markdown"
             >
               View .md
             </MenuItemLink>
