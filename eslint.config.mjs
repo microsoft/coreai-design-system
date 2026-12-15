@@ -63,9 +63,18 @@ export default tseslint.config(
       '.github/workflows/scripts/**/*.{js,mjs}',
       'scripts/**/*.mjs',
       'shared/**/*.mjs',
+      'plugins/*/test/**/*.mjs',
+      'plugins/*/extensions/*/*.mjs',
+      'plugins/*/extensions/*/lib/**/*.mjs',
     ],
     languageOptions: {
       globals: globals.node,
+    },
+  },
+  {
+    files: ['plugins/*/extensions/*/ui/**/*.js'],
+    languageOptions: {
+      globals: globals.browser,
     },
   },
   {

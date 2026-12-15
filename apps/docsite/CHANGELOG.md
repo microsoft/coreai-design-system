@@ -7,6 +7,27 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Add the CoreAI migration plugin - 2026-12-15
+
+- Add a Copilot plugin under `plugins/coreai-migration` with a dashboard canvas
+  for portal repositories. It scans the target branch and shows two lists:
+  components that still import from Fluent UI instead of
+  `@coreai-ds/react-components`, and style overrides (`className` or `style` on
+  a component, and Fluent `.fui-*` selectors). Each row expands to file and line
+  locations and shows linked open migration pull requests.
+- Designers can start a read-only **Audit with Copilot** in a separate worktree
+  session. The audit groups locations by shared cause, sorts recommendations by
+  evidence-backed priority, distinguishes CoreAI alignment from optional cleanup,
+  shows a current-state screenshot per finding when the portal runs on test
+  data, and asks for one decision per finding (Fix now, Design review first,
+  Keep as is, Defer, or Need more evidence) before editing code.
+- **Ignore** saves a reason and evidence snapshot in the portal's
+  `.github/coreai-migration.json`; a source change resurfaces the finding with
+  the old reason and changed file(s) for review.
+- Bundle the `coreai-ui-migration` skill with dashboard and pull request
+  skills, and add a repository marketplace catalog. No documentation site or
+  component package change.
+
 ## Improve docsite typography - 2026-12-10
 
 - Fix Aptos loading in the published docs and clarify the font fallbacks on the

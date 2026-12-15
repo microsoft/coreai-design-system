@@ -1,0 +1,96 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/microsoft/coreai-design-system/main/plugins/coreai-migration/schema/coreai-migration.schema.json",
+  "title": "CoreAI migration manifest",
+  "description": "Settings and team decisions for the CoreAI migration dashboard. Stored at .github/coreai-migration.json in a portal repository.",
+  "type": "object",
+  "required": ["version"],
+  "properties": {
+    "$schema": { "type": "string" },
+    "version": { "const": 1 },
+    "portal": {
+      "type": "string",
+      "description": "Display name. Defaults to the repository folder name."
+    },
+    "targetBranch": {
+      "type": "string",
+      "description": "Branch to scan. Defaults to the repository's default branch."
+    },
+    "prLabel": {
+      "type": "string",
+      "default": "coreai-migration",
+      "description": "Label used to find migration pull requests."
+    },
+    "scope": {
+      "type": "object",
+      "properties": {
+        "include": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Globs to scan. Empty scans the whole repository."
+        },
+        "exclude": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Globs to skip. Defaults to build output, tests, and stories."
+        }
+      },
+      "additionalProperties": false
+    },
+    "components": {
+      "type": "object",
+      "description": "Per-component settings, keyed by component name.",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "prs": {
+            "type": "array",
+            "items": { "type": "integer" },
+            "description": "Pull requests to show on this component, in addition to PRs whose description has a CoreAI-Migration line."
+          }
+        }
+      }
+    },
+    "ignored": {
+      "type": "array",
+      "description": "Findings the team chose not to fix. Each hides one component's Fluent imports or style overrides from the dashboard totals.",
+      "items": {
+        "type": "object",
+        "required": ["component", "type", "reason"],
+        "properties": {
+          "component": { "type": "string" },
+          "type": { "enum": ["fluent", "override"] },
+          "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+          "by": { "type": "string" },
+          "date": { "type": "string", "format": "date" },
+          "evidence": {
+            "type": "object",
+            "required": ["fingerprint", "files"],
+            "properties": {
+              "fingerprint": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["path", "blob"],
+                  "properties": {
+                    "path": { "type": "string" },
+                    "blob": { "type": "string" }
+                  },
+                  "additionalProperties": false
+                }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "standaloneComponents": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Names that extend another component's name but should get their own row, such as a custom AccordionLike component."
+    }
+  }
+}

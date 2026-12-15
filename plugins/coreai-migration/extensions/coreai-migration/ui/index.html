@@ -1,0 +1,23 @@
+<!doctype html>
+<!--
+  Copyright (c) Microsoft Corporation.
+  Licensed under the MIT license.
+-->
+
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="dashboard-token" content="__TOKEN__" />
+    <title>CoreAI migration</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div id="app" class="Layout">
+      <p class="color-fg-muted p-3">Loading migration status…</p>
+    </div>
+    <div id="announcer" class="sr-only" aria-live="polite"></div>
+    <dialog id="dialog" class="Overlay" aria-labelledby="dialog-title"></dialog>
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

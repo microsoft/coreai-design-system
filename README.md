@@ -30,6 +30,7 @@ Storybook remains available locally for development and testing.
 | [apps/prototype](apps/prototype)                       | `@coreai-ds/prototype` (private)              | CoreAI prototype app. See its README for the current migration scope and local setup.        |
 
 - Consumer + extension guide: [packages/react-components/README.md](packages/react-components/README.md)
+- CoreAI migration dashboard and skills for Copilot: [plugins/coreai-migration/README.md](plugins/coreai-migration/README.md)
 - Local Storybook and pinned source examples: [apps/storybook/README.md](apps/storybook/README.md)
 - GitHub Actions workflows and operations: [docs/GITHUB-ACTIONS.md](docs/GITHUB-ACTIONS.md)
 - GitHub Pages hosting setup: [docs/CI-CD-SETUP.md](docs/CI-CD-SETUP.md)

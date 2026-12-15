@@ -1,0 +1,17 @@
+{
+  "name": "coreai-design-system",
+  "owner": {
+    "name": "CoreAI Design System"
+  },
+  "metadata": {
+    "description": "CoreAI design-system tools for portal designers and developers."
+  },
+  "plugins": [
+    {
+      "name": "coreai-migration",
+      "description": "See which portal components still use Fluent instead of CoreAI and where styles are overridden, then hand fixes to Copilot.",
+      "version": "0.1.0",
+      "source": "./plugins/coreai-migration"
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "name": "coreai-migration",
+  "description": "See which components in a portal still use Fluent UI instead of CoreAI and where CoreAI styles are overridden, then hand fixes to Copilot. Includes CoreAI migration skills.",
+  "version": "0.1.0",
+  "author": {
+    "name": "CoreAI Design System",
+    "url": "https://github.com/microsoft/coreai-design-system"
+  },
+  "repository": "https://github.com/microsoft/coreai-design-system",
+  "license": "MIT",
+  "keywords": ["coreai", "design-system", "migration", "fluent-ui", "copilot-canvas"],
+  "extensions": "./extensions",
+  "skills": [
+    "./skills/coreai-ui-migration/",
+    "./skills/coreai-migration-dashboard/",
+    "./skills/coreai-migration-pr/"
+  ]
+}
