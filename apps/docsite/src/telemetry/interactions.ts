@@ -115,7 +115,9 @@ const engagement = {
   flush(reason: string) {
     if (!this.path) return;
     this.pause();
-    this.measure();
+    // On navigation the scroll region already shows the next page, so keep the depth
+    // recorded while the previous page was on screen.
+    if (reason !== 'navigation') this.measure();
     const visibleMs = Math.round(this.visibleMs);
     if (visibleMs > 0 || reason === 'navigation')
       trackEvent(
@@ -133,6 +135,7 @@ const engagement = {
     this.maxScroll = 0;
     this.visibleSince = 0;
     this.resume();
+    this.measure();
   },
 };
 

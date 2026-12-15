@@ -159,7 +159,7 @@ export function controlId(element, { basePath = '/', currentOrigin = '' } = {}) 
   const region = controlRegion(element);
   const href = element.getAttribute?.('href');
   if (href !== null && href !== undefined) {
-    if (href.startsWith('#')) return safeId(`${region}/${kind}/${href}`);
+    if (href.startsWith('#')) return safeId(`${region}/${kind}/anchor`);
     const category = destinationCategory(href, currentOrigin);
     if (category === 'internal') {
       const url = new globalThis.URL(href, currentOrigin);
@@ -167,7 +167,7 @@ export function controlId(element, { basePath = '/', currentOrigin = '' } = {}) 
     }
     return safeId(`${region}/${kind}/${category}`);
   }
-  for (const attribute of ['data-copy-source', 'aria-controls', 'id', 'value', 'name']) {
+  for (const attribute of ['data-copy-source', 'aria-controls', 'id', 'name']) {
     const value = element.getAttribute?.(attribute);
     if (value && !GENERATED_ID.test(value)) return safeId(`${region}/${kind}/${value}`);
   }

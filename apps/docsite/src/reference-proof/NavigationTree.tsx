@@ -10,7 +10,7 @@ import {
   LinkButton,
 } from '@coreai-ds/react-components';
 import { useLocation } from 'react-router-dom';
-import { trackEvent } from '../telemetry/client';
+import { telemetryEnabled, trackEvent } from '../telemetry/client';
 import { TELEMETRY_EVENTS } from '../telemetry/schema';
 import {
   groupNavigationEntries,
@@ -61,7 +61,7 @@ export const NavigationTree = React.forwardRef<
 
   // Coarse search metrics only. The query text never leaves the page.
   React.useEffect(() => {
-    if (!needle) return;
+    if (!telemetryEnabled || !needle) return;
     const timer = window.setTimeout(
       () =>
         trackEvent(TELEMETRY_EVENTS.searchUsed, { resultCount, zeroResults: resultCount === 0 }),
