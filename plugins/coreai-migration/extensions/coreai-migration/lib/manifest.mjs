@@ -22,6 +22,7 @@ export const DEFAULT_EXCLUDES = [
 const DONE_DEFINITIONS = new Set(['merged', 'merged-and-verified']);
 export const PATTERN_DECISIONS = new Set(['matches', 'not-this-pattern']);
 export const PREVIEW_AUTH = new Set(['fixtures', 'signed-in']);
+export const MAX_WORK_PASS_NOTE = 1000;
 
 export function starterManifest({ portal, targetBranch }) {
   return {
@@ -125,6 +126,31 @@ export function normalizeManifest(raw, { defaultBranch, portal }) {
     patternReviews.push({ ...value });
   }
   const preview = {};
+  const workPasses = [];
+  const passedComponents = new Set();
+  if (raw.workPasses !== undefined && !Array.isArray(raw.workPasses)) {
+    errors.push('"workPasses" must be an array.');
+  }
+  for (const [index, value] of (Array.isArray(raw.workPasses) ? raw.workPasses : []).entries()) {
+    if (
+      !isObject(value) ||
+      typeof value.component !== 'string' ||
+      !value.component.trim() ||
+      passedComponents.has(value.component) ||
+      typeof value.evidence !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(value.evidence) ||
+      typeof value.note !== 'string' ||
+      !value.note.trim() ||
+      value.note.trim().length > MAX_WORK_PASS_NOTE
+    ) {
+      errors.push(
+        `Work pass ${index + 1} needs a unique component, evidence fingerprint, and note (up to ${MAX_WORK_PASS_NOTE} characters).`,
+      );
+      continue;
+    }
+    workPasses.push({ ...value, note: value.note.trim() });
+    passedComponents.add(value.component);
+  }
   if (raw.preview !== undefined) {
     if (!isObject(raw.preview)) errors.push('"preview" must be an object.');
     else {
@@ -153,6 +179,7 @@ export function normalizeManifest(raw, { defaultBranch, portal }) {
       mappings,
       exceptions,
       patternReviews,
+      workPasses,
       standaloneComponents: stringList(raw.standaloneComponents),
       preview,
     },

@@ -10,8 +10,9 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
   blockers, regressions, approved exceptions, and migration pull requests that are open, draft,
   or closed without merging. Filter components by status and queue work by type, AI attention
   assessment, or complexity. Unassessed and unsupported assessments remain unknown. If filters
-  match no work, the queue says so and offers to clear them. **View work details** opens the
-  component evidence from its queue row.
+  match no work, the queue says so and offers to clear them. **Review recommendation** brings
+  together the scanned locations, current UI screenshots, AI rationale when available, and
+  what the work involves for component migrations and style overrides.
 - **Compound components stay together.** Parts such as `AccordionItem` and `AccordionPanel` are
   tracked and migrated with `Accordion`, so a migration doesn't leave parts on the old package.
 - **Pull requests and branches on each component.** Each component lists its migration PRs with
@@ -32,7 +33,9 @@ A GitHub Copilot plugin that shows how far a portal has migrated to the
   the dashboard uses no AI.
 - **Shared decisions.** Owners, priorities, scope, mappings, and exceptions live in
   `.github/coreai-migration.json` in the portal repository, so the team reviews them in pull
-  requests.
+  requests. **Pass with note** sets aside a recommendation without marking it complete.
+  **Passed recommendations** lets you review or reopen it. If the scanned source evidence
+  changes, the recommendation returns to the active queue with the previous note.
 - **Optional AI suggestions.** On request, Copilot proposes CoreAI replacements for custom
   components and triages style overrides. Each suggestion cites code and changes nothing until a
   person approves it. An approved intentional override is recorded as an exception; it does not

@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { detectDefaultBranch, gitUserName, isPathModified, originRepository } from './git.mjs';
 import {
   MANIFEST_PATH,
+  MAX_WORK_PASS_NOTE,
   PATTERN_DECISIONS,
   PREVIEW_AUTH,
   readManifest,
@@ -77,6 +78,7 @@ export function createMigrationService(
   let refreshing = null;
   const starting = new Set();
   let startingUpgrade = false;
+  let savingWorkPass = false;
 
   async function loadManifest() {
     const defaultBranch = await detectDefaultBranch(root);
@@ -862,6 +864,45 @@ export function createMigrationService(
       raw.patternReviews = others;
       if (!others.length) delete raw.patternReviews;
       await writeManifest(root, raw);
+      return report();
+    },
+
+    async decideWork({ component, evidence, action, note } = {}) {
+      if (action !== 'pass' && action !== 'reopen') {
+        throw new Error('Choose to pass on or reopen the recommendation.');
+      }
+      const reason = typeof note === 'string' ? note.trim() : '';
+      if (action === 'pass' && (!reason || reason.length > MAX_WORK_PASS_NOTE)) {
+        throw new Error(`Enter a reason of 1–${MAX_WORK_PASS_NOTE} characters.`);
+      }
+      if (savingWorkPass) throw new Error('Wait for the current recommendation save to finish.');
+      savingWorkPass = true;
+      try {
+        const current = await buildCurrentReport();
+        const item = current.queue.find((entry) => entry.name === component);
+        if (current.freshness.code.stale || !item?.evidence || item.evidence !== evidence) {
+          throw new Error(
+            'This recommendation changed or the scan is stale. Refresh and review it again.',
+          );
+        }
+        const info = await loadManifest();
+        if (info.invalid) throw new Error(info.errors.join(' '));
+        if (info.errors.length) throw new Error(`Fix the manifest first: ${info.errors.join(' ')}`);
+        const existing = info.manifest.workPasses?.find((pass) => pass.component === component);
+        if ((existing?.evidence === evidence) !== (action === 'reopen')) {
+          throw new Error('This recommendation decision has changed. Refresh and review it again.');
+        }
+        const raw = info.exists
+          ? structuredClone(info.raw)
+          : starterManifest({ portal, targetBranch: info.manifest.targetBranch });
+        const passes = (raw.workPasses ?? []).filter((pass) => pass.component !== component);
+        if (action === 'pass') passes.push({ component, evidence, note: reason });
+        if (passes.length) raw.workPasses = passes;
+        else delete raw.workPasses;
+        await writeManifest(root, raw);
+      } finally {
+        savingWorkPass = false;
+      }
       return report();
     },
   };

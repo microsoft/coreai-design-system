@@ -20,6 +20,11 @@ meaningful changes, not documentation snapshots or npm package releases.
   than starting a migration, and every queue item can open its details. Empty
   filters now offer recovery, and dismissing screenshot setup keeps it closed
   until the designer starts a capture.
+- Review a component migration or style override from **Next up** with its scanned
+  locations, screenshots, AI rationale when available, and blockers in one view.
+  Designers can pass with a note saved to the portal manifest without marking the
+  work complete. They can reopen it manually, and changed source evidence brings
+  the recommendation back with the previous note.
 
 ## Add the CoreAI migration plugin - 2026-12-12
 

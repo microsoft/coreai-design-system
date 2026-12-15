@@ -1,6 +1,7 @@
 // Copyright (c) Microsoft Corporation.
 // Licensed under the MIT license.
 
+import { createHash } from 'node:crypto';
 import { migrationAvailability } from './migrations.mjs';
 import { buildPatterns } from './patterns.mjs';
 import { upgradeAvailability } from './upgrades.mjs';
@@ -226,6 +227,9 @@ export function buildReport({
     : undefined;
   const requireVerification = manifest.definitionOfDone === 'merged-and-verified';
   const components = [];
+  const blobs = new Map((scan?.files ?? []).map((file) => [file.path, file.blob]));
+  const workEvidence = new Map();
+  const workPasses = new Map((manifest.workPasses ?? []).map((pass) => [pass.component, pass]));
 
   for (const entry of [...families.values()].sort((a, b) => compareText(a.name, b.name))) {
     const decisions = manifest.components[entry.name] ?? {
@@ -239,6 +243,19 @@ export function buildReport({
     const activeReview = entry.review.filter(
       (item) => !exceptionFor(manifest.exceptions, entry.name, item),
     );
+    if (entry.name !== NON_COMPONENT_FAMILY && (activeLegacy.length || activeReview.length)) {
+      const evidence = [...activeLegacy, ...activeReview];
+      if (evidence.every((item) => blobs.get(item.path))) {
+        // Use the full evidence set, not the capped display list or the scan commit.
+        const keys = evidence.map((item) => JSON.stringify([item, blobs.get(item.path)]));
+        workEvidence.set(
+          entry.name,
+          createHash('sha256')
+            .update(JSON.stringify([manifest.targetBranch, keys.sort(compareText)]))
+            .digest('hex'),
+        );
+      }
+    }
     const found = entry.coreai.length + entry.legacy.length > 0;
 
     let status;
@@ -385,6 +402,8 @@ export function buildReport({
       if (component.flags.length)
         reasons.push(`${plural(component.flags.length, 'style override')} to review`);
       if (!component.owner) reasons.push('No owner assigned');
+      const evidence = workEvidence.get(component.name);
+      const pass = evidence ? workPasses.get(component.name) : undefined;
       return {
         name: component.name,
         isComponent: component.isComponent,
@@ -405,6 +424,8 @@ export function buildReport({
           ...(component.blocked ? ['environment-blocker'] : []),
         ],
         reasons,
+        evidence,
+        pass: pass ? { note: pass.note, active: pass.evidence === evidence } : undefined,
       };
     });
 
@@ -420,7 +441,6 @@ export function buildReport({
     merged: prList.filter((pr) => pr.status === 'merged'),
     unlinked: prList.filter((pr) => !linkedNumbers.has(pr.number) && pr.status !== 'merged'),
   };
-  const blobs = new Map((scan?.files ?? []).map((file) => [file.path, file.blob]));
   const annotated = suggestions.map((suggestion) => ({
     ...suggestion,
     stale: scan ? isStale(suggestion, blobs) : false,
@@ -564,6 +584,8 @@ export function snapshotFromReport(report) {
 }
 
 export function statusReportMarkdown(report) {
+  const activeQueue = report.queue.filter((item) => !item.pass?.active);
+  const passedCount = report.queue.length - activeQueue.length;
   const { totals, freshness, versions } = report;
   const lines = [
     `# CoreAI migration status: ${report.manifest.portal}`,
@@ -598,14 +620,17 @@ export function statusReportMarkdown(report) {
           '',
         ]
       : []),
-    ...(report.queue.length
-      ? report.queue
+    ...(activeQueue.length
+      ? activeQueue
           .slice(0, 10)
           .map(
             (item, index) =>
               `${index + 1}. **${item.name}**: ${item.reasons.join('; ') || item.statusLabel}`,
           )
-      : ['Nothing remaining in the tracked scope.']),
+      : [passedCount ? 'No active recommendations.' : 'Nothing remaining in the tracked scope.']),
+    ...(passedCount
+      ? ['', `${plural(passedCount, 'recommendation')} passed, not marked complete.`]
+      : []),
     '',
     '## Pull requests in progress',
     '',

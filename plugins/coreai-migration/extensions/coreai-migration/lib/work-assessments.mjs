@@ -37,7 +37,8 @@ export function workAssessmentContext(report, scan) {
   if (!scan || report.freshness.code.stale) {
     throw new Error('Refresh the dashboard before assessing work.');
   }
-  const candidates = report.queue
+  const active = report.queue.filter((item) => !item.pass?.active);
+  const candidates = active
     .map((item) => {
       const component = report.components.find((candidate) => candidate.name === item.name);
       if (!component) return undefined;
@@ -59,7 +60,7 @@ export function workAssessmentContext(report, scan) {
     instructions:
       'Assess the effort and whether action is needed for each component from its cited code and deterministic scan facts. Complexity is low, medium, high, or unknown. Attention is required, intentional-no-change, blocked, or unknown. Use intentional-no-change only when code evidence supports leaving the implementation unchanged; it is a proposal for a person to confirm, not an approval. Use blocked only for a concrete blocker supported by evidence. Use unknown whenever the cited source is insufficient. Cite exact scanned source lines and do not infer runtime impact or exhaustiveness.',
     candidates,
-    remaining: Math.max(0, report.queue.length - candidates.length),
+    remaining: Math.max(0, active.length - candidates.length),
   };
 }
 

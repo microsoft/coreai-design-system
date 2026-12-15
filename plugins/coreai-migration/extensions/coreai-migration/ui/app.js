@@ -192,6 +192,7 @@ const ui = {
   workTypeFilter: 'all',
   workAttentionFilter: 'all',
   workComplexityFilter: 'all',
+  workReview: null,
 };
 let report = null;
 let previousPatternAudits;
@@ -1828,7 +1829,7 @@ function tabs() {
     patterns: report?.patterns.items.filter((item) =>
       ['needs-alignment', 'review'].includes(item.status),
     ).length,
-    next: report?.queue.length,
+    next: report?.queue.filter((item) => !item.pass?.active).length,
     prs: report?.pullRequests.inProgress.length,
     decisions: report?.decisions.suggestions.pending.length,
   };
@@ -1917,8 +1918,9 @@ function overview() {
     ['Blocked', totals.blocked, 'blocked'],
     ['Regressions', totals.regressions, 'regressed'],
   ];
-  const attention = report.queue.filter((item) => item.isComponent && needsAttention(item));
-  const ready = report.queue.filter(readyToStart);
+  const activeQueue = report.queue.filter((item) => !item.pass?.active);
+  const attention = activeQueue.filter((item) => item.isComponent && needsAttention(item));
+  const ready = activeQueue.filter(readyToStart);
   const cleanup = report.queue.filter((item) => item.isComponent === false);
   const queuePreviews = [
     ['Needs attention', attention],
@@ -2166,7 +2168,7 @@ async function cancelComponentEvidence(name) {
   render();
 }
 
-function componentEvidenceSection(component) {
+function componentEvidenceSection(component, { autoCapture = true } = {}) {
   const state = report.componentEvidence?.[component.name];
   const result = state?.result;
   const heading = h('h3', { class: 'f5 EvidenceHeading' }, 'Current UI screenshots');
@@ -2175,6 +2177,7 @@ function componentEvidenceSection(component) {
     {
       class: 'btn btn-sm',
       type: 'button',
+      disabled: report.freshness.code.stale,
       'aria-label': `Capture current ${component.name} screenshots again`,
       onclick: () =>
         enqueueAutomaticEvidence('component', component.name, { force: true, manual: true }),
@@ -2314,9 +2317,43 @@ function componentEvidenceSection(component) {
       : h(
           'p',
           { class: 'f6 color-fg-muted' },
-          'Screenshots are captured automatically the first time you open these details. They show the current UI, not a proposed migration.',
+          report.freshness.code.stale
+            ? 'Refresh the scan before capturing screenshots.'
+            : autoCapture
+              ? 'No screenshots available yet. Capture the current UI to see how this component looks in the portal.'
+              : 'No screenshots saved. You can capture the current UI if you need more evidence.',
         ),
     retry,
+  );
+}
+
+function componentSourceLocations(component) {
+  return h(
+    'ul',
+    { class: 'Details-list' },
+    component.flags.map((flag) =>
+      h(
+        'li',
+        {},
+        h('span', { class: 'Label Label--attention' }, 'Review'),
+        h('code', {}, `${flag.path}:${flag.line}`),
+        flag.label,
+        flag.note ? h('span', { class: 'color-fg-muted' }, flag.note) : null,
+      ),
+    ),
+    component.locations.map((location) =>
+      h(
+        'li',
+        {},
+        h(
+          'span',
+          { class: `Label ${location.state === 'coreai' ? 'Label--success' : ''}` },
+          location.state === 'coreai' ? 'CoreAI' : 'Migrate',
+        ),
+        h('code', {}, `${location.path}:${location.line}`),
+        h('span', { class: 'color-fg-muted' }, location.label),
+      ),
+    ),
   );
 }
 
@@ -2416,33 +2453,7 @@ function componentRow(component) {
               { class: 'f6 color-fg-muted' },
               `Show ${plural(component.flags.length, 'flag')} and ${plural(component.locations.length, 'location')}`,
             ),
-            h(
-              'ul',
-              { class: 'Details-list' },
-              component.flags.map((flag) =>
-                h(
-                  'li',
-                  {},
-                  h('span', { class: 'Label Label--attention' }, 'Review'),
-                  h('code', {}, `${flag.path}:${flag.line}`),
-                  flag.label,
-                  flag.note ? h('span', { class: 'color-fg-muted' }, flag.note) : null,
-                ),
-              ),
-              component.locations.map((location) =>
-                h(
-                  'li',
-                  {},
-                  h(
-                    'span',
-                    { class: `Label ${location.state === 'coreai' ? 'Label--success' : ''}` },
-                    location.state === 'coreai' ? 'CoreAI' : 'Migrate',
-                  ),
-                  h('code', {}, `${location.path}:${location.line}`),
-                  h('span', { class: 'color-fg-muted' }, location.label),
-                ),
-              ),
-            ),
+            componentSourceLocations(component),
             component.isComponent &&
               !component.done &&
               (component.legacyInstances || component.flags.length || component.blocked)
@@ -2573,22 +2584,289 @@ function components() {
   ];
 }
 
+const isWorkRecommendation = (item) =>
+  item.isComponent &&
+  item.workTypes.some((type) => type === 'import-migration' || type === 'override-review');
+
+const workReviewId = (name) => `review-work-${name}`;
+
+function openWorkReview(item) {
+  ui.workReview = item.name;
+  render();
+  document.getElementById('work-review-title')?.focus();
+  if (!item.pass?.active && !report.freshness.code.stale) {
+    enqueueAutomaticEvidence('component', item.name);
+  }
+}
+
+function workAssessmentEvidence(assessment) {
+  return [
+    h('p', { class: 'f6' }, assessment.rationale),
+    h(
+      'ul',
+      { class: 'Details-list' },
+      assessment.evidence.map((location) =>
+        h('li', {}, h('code', {}, `${location.path}:${location.line}`)),
+      ),
+    ),
+    h(
+      'p',
+      { class: 'f6 color-fg-muted' },
+      `Confidence: ${assessment.confidence}. This is not a completion decision.`,
+    ),
+  ];
+}
+
+function confirmWorkDecision(item) {
+  const reopen = item.pass?.active;
+  const note = h('textarea', {
+    class: 'FormControl-input ReviewNote',
+    id: 'work-pass-note',
+    maxlength: 1000,
+    rows: 3,
+    required: true,
+  });
+  const errorMessage = h('p', { id: 'work-decision-error', role: 'alert' });
+  const cancel = h('button', { class: 'btn', type: 'button', onclick: closeDialog }, 'Cancel');
+  const save = h(
+    'button',
+    {
+      class: 'btn btn-primary',
+      type: 'button',
+      onclick: async () => {
+        if (!reopen && !note.value.trim()) {
+          errorMessage.textContent = 'Enter a reason for passing on this recommendation.';
+          note.setAttribute('aria-invalid', 'true');
+          note.setAttribute('aria-describedby', errorMessage.id);
+          note.focus();
+          return;
+        }
+        errorMessage.textContent = '';
+        note.removeAttribute('aria-invalid');
+        save.disabled = cancel.disabled = true;
+        try {
+          report = await api('/api/work/decide', {
+            method: 'POST',
+            body: {
+              component: item.name,
+              evidence: item.evidence,
+              action: reopen ? 'reopen' : 'pass',
+              ...(reopen ? {} : { note: note.value }),
+            },
+          });
+        } catch (error) {
+          errorMessage.textContent = `Could not save: ${error.message}`;
+          if (!dialog.open || !dialog.contains(errorMessage)) announce(errorMessage.textContent);
+          return;
+        } finally {
+          save.disabled = cancel.disabled = false;
+        }
+        if (dialog.open && dialog.contains(errorMessage)) closeDialog();
+        render();
+        if (ui.tab === 'next' && ui.workReview === item.name) {
+          document.getElementById('work-review-title')?.focus();
+        }
+        announce(
+          reopen ? 'Recommendation reopened.' : 'Pass saved to the local migration manifest.',
+        );
+      },
+    },
+    reopen ? 'Reopen recommendation' : 'Save pass',
+  );
+  openDialog(
+    `${reopen ? 'Reopen' : 'Pass on'} ${item.name}`,
+    [
+      h(
+        'p',
+        {},
+        reopen
+          ? 'This returns the recommendation to Next up and removes the pass note from the local manifest.'
+          : 'This sets the recommendation aside without marking it complete. It returns if the scanned source evidence changes.',
+      ),
+      reopen ? null : h('label', { for: note.id }, 'Reason for passing (required)'),
+      reopen ? null : note,
+      reopen
+        ? null
+        : h(
+            'p',
+            { class: 'f6 color-fg-muted' },
+            'Saved locally to .github/coreai-migration.json. Commit the manifest to share the note.',
+          ),
+      errorMessage,
+    ],
+    [cancel, save],
+  );
+  if (!reopen) note.focus();
+}
+
+function workReview(name) {
+  const item = report.queue.find((entry) => entry.name === name && isWorkRecommendation(entry));
+  const component = report.components.find((entry) => entry.name === name);
+  const code = report.freshness.code;
+  const assessment = item?.workAssessment;
+  const back = h(
+    'button',
+    {
+      class: 'btn btn-sm',
+      id: 'back-to-next-up',
+      type: 'button',
+      onclick: () => {
+        if (item?.pass?.active) ui.openDetails.add('passed-work');
+        ui.workReview = null;
+        render();
+        (
+          document.getElementById(workReviewId(name)) ?? document.getElementById('work-type-filter')
+        )?.focus();
+      },
+    },
+    'Back to Next up',
+  );
+  if (!item || !component) {
+    return [
+      back,
+      blankslate(
+        'Recommendation no longer available',
+        'The latest scan no longer lists this work in Next up.',
+      ),
+    ];
+  }
+  return [
+    h('div', { class: 'Toolbar' }, back),
+    h(
+      'section',
+      { class: 'Box', 'aria-labelledby': 'work-review-title' },
+      h(
+        'div',
+        { class: 'Box-header' },
+        h('h2', { class: 'Box-title', id: 'work-review-title', tabindex: '-1' }, `Review ${name}`),
+        item.pass?.active ? h('span', { class: 'Label' }, 'Passed') : null,
+      ),
+      h(
+        'div',
+        { class: 'Box-body' },
+        h(
+          'p',
+          { class: 'f6 color-fg-muted' },
+          `Scanned source: ${code.shortCommit} on ${code.ref}${code.stale ? ' (stale)' : ''}`,
+        ),
+        item.pass
+          ? h(
+              'div',
+              { class: 'Flash' },
+              h(
+                'div',
+                { class: 'Flash-body' },
+                h(
+                  'strong',
+                  {},
+                  item.pass.active
+                    ? 'Reason for passing'
+                    : 'Source evidence changed. Previous pass reason:',
+                ),
+                h('p', {}, item.pass.note),
+              ),
+            )
+          : null,
+        h('h3', { class: 'f5' }, 'Why this was flagged'),
+        h(
+          'ul',
+          { class: 'Details-list' },
+          item.reasons.map((reason) => h('li', {}, reason)),
+        ),
+        h('h3', { class: 'f5' }, 'What the work involves'),
+        item.workTypes.includes('import-migration')
+          ? h(
+              'p',
+              {},
+              'Replace the flagged imports or mapped components with CoreAI equivalents. Check the affected pages for behavior and visual changes.',
+            )
+          : null,
+        item.workTypes.includes('override-review')
+          ? h(
+              'p',
+              {},
+              'Review the flagged styles. Remove or replace overrides that CoreAI already covers, and keep product-specific styles where needed.',
+            )
+          : null,
+        h('h3', { class: 'f5' }, 'AI assessment'),
+        assessment
+          ? [
+              h(
+                'p',
+                {},
+                `${ATTENTION_TEXT[assessment.attention]} · ${COMPLEXITY_TEXT[assessment.complexity]}`,
+              ),
+              workAssessmentEvidence(assessment),
+            ]
+          : h(
+              'p',
+              { class: 'color-fg-muted' },
+              'Not assessed. Attention and complexity are unknown.',
+            ),
+        h('h3', { class: 'f5' }, 'Pull requests and blockers'),
+        component.prs.length ? h('ul', { class: 'PrLinks' }, component.prs.map(prLink)) : null,
+        component.blockedBy.length
+          ? h(
+              'ul',
+              { class: 'Details-list' },
+              component.blockedBy.map(({ reason, url }) =>
+                h(
+                  'li',
+                  {},
+                  url ? h('a', { href: url, target: '_blank', rel: 'noreferrer' }, reason) : reason,
+                ),
+              ),
+            )
+          : null,
+        !component.prs.length && !component.blockedBy.length
+          ? h('p', { class: 'color-fg-muted' }, 'No linked pull requests or recorded blockers.')
+          : null,
+        persistentDetails(
+          `work-source:${name}`,
+          {},
+          h('summary', {}, 'Scanned locations and style flags'),
+          componentSourceLocations(component),
+        ),
+        componentEvidenceSection(component, { autoCapture: !item.pass?.active }),
+      ),
+      h(
+        'div',
+        { class: 'Box-body' },
+        h(
+          'div',
+          { class: 'Box-row-actions' },
+          item.pass?.active ? null : migrationControl(component),
+          !code.stale && item.evidence
+            ? h(
+                'button',
+                {
+                  class: 'btn btn-sm',
+                  id: 'work-decision',
+                  type: 'button',
+                  onclick: () => confirmWorkDecision(item),
+                },
+                item.pass?.active ? 'Reopen recommendation' : 'Pass with note',
+              )
+            : h(
+                'p',
+                { class: 'f6 color-fg-muted' },
+                'Refresh to get current source evidence before saving a decision.',
+              ),
+        ),
+      ),
+    ),
+  ];
+}
+
 function queueRow(item, index) {
   const component = report.components.find((candidate) => candidate.name === item.name);
   const assessment = item.workAssessment;
-  const overrideOnly =
-    item.workTypes.includes('override-review') && !item.workTypes.includes('import-migration');
-  const overrideAction = overrideOnly && component ? reviewOverridesControl(component) : null;
   const action =
     item.awaitingVerification && component
       ? verifyControl(component)
       : item.migration?.pending && component
         ? migrationControl(component)
-        : overrideOnly
-          ? overrideAction
-          : item.workTypes.includes('import-migration') && item.migration?.canStart && component
-            ? migrationControl(component)
-            : null;
+        : null;
   return h(
     'div',
     { class: 'Box-row' },
@@ -2604,13 +2882,17 @@ function queueRow(item, index) {
         item.blocked
           ? h('span', { class: 'Label Label--danger' }, icon('blocked', 12), 'Blocked')
           : null,
+        item.pass && !item.pass.active
+          ? h('span', { class: 'Label Label--attention' }, 'Evidence changed since pass')
+          : null,
         ...item.workTypes.map((type) =>
           h('span', { class: 'Label' }, WORK_TYPE_TEXT[type] ?? type),
         ),
         h(
           'span',
           { class: 'Label' },
-          assessment
+          item.pass?.active ? h('p', {}, item.pass.note) : null,
+          assessment && !isWorkRecommendation(item)
             ? `AI: ${ATTENTION_TEXT[assessment.attention] ?? 'Unknown attention'}`
             : 'AI: Not assessed',
         ),
@@ -2633,19 +2915,7 @@ function queueRow(item, index) {
             'details',
             {},
             h('summary', { class: 'f6 color-fg-muted' }, 'View AI assessment and evidence'),
-            h('p', { class: 'f6' }, assessment.rationale),
-            h(
-              'ul',
-              { class: 'Details-list' },
-              assessment.evidence.map((location) =>
-                h('li', {}, h('code', {}, `${location.path}:${location.line}`)),
-              ),
-            ),
-            h(
-              'p',
-              { class: 'f6 color-fg-muted' },
-              `Confidence: ${assessment.confidence}. This is not a completion decision.`,
-            ),
+            workAssessmentEvidence(assessment),
           )
         : null,
     ),
@@ -2660,8 +2930,19 @@ function queueRow(item, index) {
     h(
       'div',
       { class: 'Box-row-actions' },
-      action,
-      !overrideAction && component ? workDetailsControl(item.name) : null,
+      isWorkRecommendation(item)
+        ? h(
+            'button',
+            {
+              class: 'btn btn-sm',
+              id: workReviewId(item.name),
+              type: 'button',
+              'aria-label': `Review recommendation for ${item.name}`,
+              onclick: () => openWorkReview(item),
+            },
+            'Review recommendation',
+          )
+        : [action, component ? workDetailsControl(item.name) : null],
     ),
   );
 }
@@ -2713,7 +2994,10 @@ function renameTask() {
 }
 
 function nextUp() {
-  const filtered = report.queue.filter((item) => {
+  if (ui.workReview) return workReview(ui.workReview);
+  const active = report.queue.filter((item) => !item.pass?.active);
+  const passed = report.queue.filter((item) => item.pass?.active);
+  const filtered = active.filter((item) => {
     const assessment = item.workAssessment;
     return (
       (ui.workTypeFilter === 'all' || item.workTypes.includes(ui.workTypeFilter)) &&
@@ -2723,10 +3007,12 @@ function nextUp() {
         (assessment?.complexity ?? 'unknown') === ui.workComplexityFilter)
     );
   });
-  const attention = filtered.filter((item) => item.isComponent && needsAttention(item));
-  const ready = filtered.filter(readyToStart);
+  const attention = filtered.filter(
+    (item) => item.isComponent && (needsAttention(item) || !readyToStart(item)),
+  );
+  const ready = filtered.filter((item) => !needsAttention(item) && readyToStart(item));
   const cleanup = filtered.filter((item) => item.isComponent === false);
-  const noMatchingWork = report.queue.length > 0 && filtered.length === 0;
+  const noMatchingWork = active.length > 0 && filtered.length === 0;
   const clearWorkFilters = () => {
     ui.workTypeFilter = 'all';
     ui.workAttentionFilter = 'all';
@@ -2818,7 +3104,7 @@ function nextUp() {
       h(
         'span',
         { class: 'f6 color-fg-muted', role: 'status' },
-        `Showing ${filtered.length} of ${report.queue.length} work items. Unassessed values appear under Unknown.`,
+        `Showing ${filtered.length} of ${active.length} active work items. Unassessed values appear under Unknown.`,
       ),
     ),
     noMatchingWork
@@ -2842,6 +3128,18 @@ function nextUp() {
       : queueSection('Ready to start', ready, 'No components are ready to start.'),
     cleanup.length && !noMatchingWork
       ? queueSection('Repository cleanup', cleanup, 'No repository-wide cleanup found.')
+      : null,
+    passed.length
+      ? persistentDetails(
+          'passed-work',
+          { class: 'Box' },
+          h('summary', { class: 'Box-body' }, `Passed recommendations (${passed.length})`),
+          h(
+            'ul',
+            { class: 'Queue-list' },
+            passed.map((item) => h('li', {}, queueRow(item))),
+          ),
+        )
       : null,
   ];
 }

@@ -143,6 +143,10 @@ export async function startDashboardServer({ service, requestAi, startMigration 
         send(res, 200, report);
       } else if (url.pathname === '/api/manifest') {
         send(res, 200, await service.createManifest());
+      } else if (url.pathname === '/api/work/decide') {
+        const report = await service.decideWork(body);
+        broadcast({ type: 'changed' });
+        send(res, 200, report);
       } else if (url.pathname === '/api/suggestions/decide') {
         send(res, 200, await service.decide(String(body.id), String(body.action)));
       } else if (url.pathname === '/api/ai') {

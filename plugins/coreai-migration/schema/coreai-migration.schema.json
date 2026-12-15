@@ -139,6 +139,19 @@
       },
       "additionalProperties": false
     },
+    "workPasses": {
+      "type": "array",
+      "description": "Human decisions to set aside a Next up recommendation while its scanned source evidence is unchanged. Does not mark work complete.",
+      "items": {
+        "type": "object",
+        "required": ["component", "evidence", "note"],
+        "properties": {
+          "component": { "type": "string", "minLength": 1 },
+          "evidence": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "note": { "type": "string", "minLength": 1, "maxLength": 1000 }
+        }
+      }
+    },
     "patternReviews": {
       "type": "array",
       "description": "People's decisions on design-system pattern review items, so reviewed code is not flagged again.",

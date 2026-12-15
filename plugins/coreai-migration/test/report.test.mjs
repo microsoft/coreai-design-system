@@ -67,6 +67,100 @@ function report(scan, raw = {}, extra = {}) {
 
 const byName = (result) => Object.fromEntries(result.components.map((c) => [c.name, c]));
 
+test('passes apply to one recommendation and resurface when its scanned file changes', () => {
+  const scan = fixtureScan({
+    'src/a.tsx': `${fluent('Menu')}const menu = <Menu />;`,
+    'src/b.tsx': `${coreai('Button')}const button = <Button className="custom" />;`,
+  });
+  const menu = (result) => result.queue.find((item) => item.name === 'Menu');
+  const raw = {
+    workPasses: [
+      { component: 'Menu', evidence: menu(report(scan)).evidence, note: 'Not this sprint' },
+    ],
+  };
+  const passed = report(scan, raw);
+  assert.deepEqual(menu(passed).pass, { active: true, note: 'Not this sprint' });
+  assert.equal(passed.queue.find((item) => item.name === 'Button').pass, undefined);
+  assert.equal(byName(passed).Menu.done, false);
+  assert.match(statusReportMarkdown(passed), /1 recommendation passed, not marked complete/);
+
+  const unrelatedChange = {
+    ...scan,
+    commit: 'b'.repeat(40),
+    files: [scan.files[0], { ...scan.files[1], blob: 'changed-other-file' }],
+  };
+  assert.equal(menu(report(unrelatedChange, raw)).pass.active, true);
+
+  const changedEvidence = {
+    ...unrelatedChange,
+    commit: 'c'.repeat(40),
+    files: [{ ...scan.files[0], blob: 'changed-evidence-file' }, unrelatedChange.files[1]],
+  };
+  assert.deepEqual(menu(report(changedEvidence, raw)).pass, {
+    active: false,
+    note: 'Not this sprint',
+  });
+});
+
+test('recommendation pass endpoint rejects stale evidence and saves and reopens locally', async (t) => {
+  const root = await mkdtemp(path.join(tmpdir(), 'coreai-work-pass-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  execFileSync('git', ['init', '--quiet', '--initial-branch=main'], { cwd: root });
+  const store = createStore(root, path.join(root, 'cache'));
+  await store.write(
+    'scan-latest.json',
+    fixtureScan({
+      'src/a.tsx': `${coreai('Button')}const button = <Button className="custom" />;`,
+      'src/b.tsx': `${coreai('Menu')}const menu = <Menu />;`,
+    }),
+  );
+  const service = createMigrationService(root, { store });
+  const server = await startDashboardServer({ service });
+  t.after(() => server.close());
+  const html = await (await fetch(server.url)).text();
+  const token = html.match(/name="dashboard-token" content="([^"]+)"/)[1];
+  const post = (body) =>
+    fetch(`${server.url}api/work/decide`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Dashboard-Token': token },
+      body: JSON.stringify(body),
+    });
+  const { evidence } = (await service.report()).queue.find((item) => item.name === 'Button');
+  const decision = {
+    component: 'Button',
+    evidence,
+    action: 'pass',
+    note: ' Keep the dense toolbar. ',
+  };
+  const file = path.join(root, '.github', 'coreai-migration.json');
+  for (const invalid of [
+    { ...decision, note: '  ' },
+    { ...decision, note: 'x'.repeat(1001) },
+    { ...decision, evidence: '0'.repeat(64) },
+    { ...decision, component: 'Menu' },
+  ]) {
+    assert.equal((await post(invalid)).ok, false);
+  }
+  await assert.rejects(readFile(file), { code: 'ENOENT' });
+  const saved = await post(decision);
+  assert.equal(saved.ok, true, await saved.clone().text());
+  assert.deepEqual((await saved.json()).queue.find((item) => item.name === 'Button').pass, {
+    active: true,
+    note: 'Keep the dense toolbar.',
+  });
+  assert.deepEqual(JSON.parse(await readFile(file, 'utf8')).workPasses, [
+    { component: 'Button', evidence, note: 'Keep the dense toolbar.' },
+  ]);
+  assert.equal((await post(decision)).ok, false);
+  const reopened = await post({ component: 'Button', evidence, action: 'reopen' });
+  assert.equal(reopened.ok, true, await reopened.clone().text());
+  assert.equal(
+    (await reopened.json()).queue.find((item) => item.name === 'Button').pass,
+    undefined,
+  );
+  assert.equal(JSON.parse(await readFile(file, 'utf8')).workPasses, undefined);
+});
+
 test('assigns statuses from evidence and the definition of done', () => {
   const scan = fixtureScan({
     'src/a.tsx': `${coreai('Button, Card, Badge')}const x = <><Button /><Card className="c" /><Badge /></>;`,
