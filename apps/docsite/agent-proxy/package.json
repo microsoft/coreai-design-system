@@ -1,0 +1,12 @@
+{
+  "name": "@coreai-ds/docsite-agent-proxy",
+  "private": true,
+  "description": "Logging reverse proxy that counts agent reads of the CoreAI docsite.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server.mjs"
+  }
+}
