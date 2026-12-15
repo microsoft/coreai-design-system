@@ -203,7 +203,7 @@ function auditDialog(row) {
       h(
         'p',
         {},
-        `Copilot will ${what} and explain in a separate chat what's worth fixing, what's optional, and why. It won't change code without your approval.`,
+        `Copilot will ${what} in a separate chat, show the current screen where it can, and ask you to decide on each finding. It changes code only for findings you mark Fix now.`,
       ),
       status,
       h(

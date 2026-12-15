@@ -216,11 +216,13 @@ test('the import audit brief includes source evidence and requires approval befo
   assert.match(brief, /Group repeated locations when they share one root cause or one change/);
   assert.match(brief, /Sort the table from highest to lowest priority/);
   assert.match(brief, /documented alignment gap or concrete risk/);
+  assert.match(brief, new RegExp(`current-state screenshot at commit ${scan.commit}`));
+  assert.match(brief, /never sign in, use real credentials, or show customer data/);
   assert.match(
     brief,
-    /Request visual evidence only when a plausible appearance or interaction change/,
+    /"Fix now".*"Design review first".*"Keep as is".*"Defer".*"Need more evidence"/,
   );
-  assert.match(brief, /Do not capture for routine import changes/);
+  assert.match(brief, /Apply only groups explicitly marked "Fix now"/);
   assert.match(brief, /CoreAI-Migration: Accordion/);
   assert.match(brief, /Started from: CoreAI migration dashboard/);
 });

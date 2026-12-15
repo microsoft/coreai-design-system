@@ -18,7 +18,9 @@ meaningful changes, not documentation snapshots or npm package releases.
 - Designers can start a read-only **Audit with Copilot** in a separate worktree
   session. The audit groups locations by shared cause, sorts recommendations by
   evidence-backed priority, distinguishes CoreAI alignment from optional cleanup,
-  conditionally requests visual evidence, and asks before editing code.
+  shows a current-state screenshot per finding when the portal runs on test
+  data, and asks for one decision per finding (Fix now, Design review first,
+  Keep as is, Defer, or Need more evidence) before editing code.
 - **Ignore** saves a reason and evidence snapshot in the portal's
   `.github/coreai-migration.json`; a source change resurfaces the finding with
   the old reason and changed file(s) for review.

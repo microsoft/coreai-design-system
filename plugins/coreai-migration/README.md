@@ -21,7 +21,9 @@ From a row you can:
 
 - **Audit with Copilot:** start a read-only audit in a separate worktree session. In that session's
   chat, Copilot explains the findings, distinguishes recommended fixes from optional cleanup, and
-  asks before changing any code.
+  shows a screenshot of the current screen for each finding when the portal can run on test data.
+  You then choose **Fix now**, **Design review first**, **Keep as is**, **Defer**, or **Need more
+  evidence** for each finding; Copilot changes code only for **Fix now**.
 - **Ignore:** hide the row with a reason. The reason and the evidence snapshot are saved in the
   portal's `.github/coreai-migration.json`, so the team sees it after you commit. If a source file
   behind the finding changes, the row returns with the previous reason and changed file(s) so the
