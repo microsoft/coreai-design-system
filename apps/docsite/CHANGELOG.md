@@ -7,6 +7,11 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Improve read-only Input keyboard focus - 2026-12-16
+
+- Use the accessible neutral stroke for read-only Input focus underlines, with browser regression coverage for Azure light and dark contrast, read-only values, and keyboard copying.
+- Document the read-only focus treatment in Variations from Fluent.
+
 ## Improve docsite typography - 2026-12-10
 
 - Fix Aptos loading in the published docs and clarify the font fallbacks on the

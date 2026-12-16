@@ -79,6 +79,7 @@ For more details, see the storybook for each component
 **Files:** `src/components/Input.tsx`
 
 - In `readOnly` mode, auto-injects `CopyButton` into `contentAfter` when caller does not provide `contentAfter`.
+- The read-only focus underline uses `colorNeutralStrokeAccessible`, keeping a neutral focus treatment with contrast against the Azure light and dark input surfaces.
 
 ## `DropdownButton`
 

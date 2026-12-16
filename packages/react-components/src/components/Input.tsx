@@ -77,7 +77,7 @@ const useInputStyles = makeStyles({
   // TODO: fill in the read-only treatment.
   readOnly: {
     '&::after, &:focus-within:active::after': {
-      borderBottom: '2px solid var(--colorNeutralStroke1)',
+      borderBottom: `2px solid ${tokens.colorNeutralStrokeAccessible}`,
     },
   },
 });
