@@ -7,6 +7,10 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Fix Label guidance typo - 2026-12-18
+
+- Fix a repeated word and clarify the Field recommendation on the Label page.
+
 ## Improve docsite typography - 2026-12-10
 
 - Fix Aptos loading in the published docs and clarify the font fallbacks on the
