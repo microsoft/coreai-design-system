@@ -43,4 +43,4 @@ reference:
 - Labels never truncate.
 - Pair them with components like checkboxes and inputs to prompt someone to enter certain information, or with plaintext to categorize information.
 - If you need a label with an info button, consider InfoLabel.
-- If you are are combining Label, any form component and need helper text and validation, consider Field.
+- If you're combining Label with a form component and need helper text and validation, consider Field.
