@@ -7,6 +7,12 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Document TooltipButton - 2026-12-21
+
+- Add guidance for accessible icon-only actions, with examples for dismissing a
+  panel, grouping resource actions, and comparing button appearances.
+- Record TooltipButton's label behavior and defaults in Variations from Fluent.
+
 ## Improve docsite typography - 2026-12-10
 
 - Fix Aptos loading in the published docs and clarify the font fallbacks on the

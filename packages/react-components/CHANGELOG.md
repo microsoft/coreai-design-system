@@ -23,6 +23,10 @@ headings in this changelog.
 
 ## [Unreleased]
 
+### Added
+
+- Export `TooltipButton` and `TooltipButtonProps` for icon-only actions. The required `label` provides both the tooltip text and the button's accessible name.
+
 ### Fixed
 
 - `azureDarkTheme` raises default, pressed, and selected brand link foregrounds and the neutral foreground 2 brand-pressed color to brand-110, and brand foreground 2 to brand-100, so the affected foreground/background pairs meet WCAG AA text contrast. The light theme is unchanged.
