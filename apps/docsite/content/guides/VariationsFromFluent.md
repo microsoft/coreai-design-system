@@ -213,13 +213,14 @@ For more details, see the storybook for each component
 - `DataGrid` defaults `selectionAppearance` to `"neutral"` instead of Fluent's `"brand"`; pass `selectionAppearance="brand"` to opt into the Fluent default.
 - `DataGrid` is a non-stock wrapper adding an opt-in `columnFlexOptions` feature: CSS-only per-column flexbox/truncation overrides, keyed by `columnId`, applied automatically by the accompanying `DataGridHeaderCell`/`DataGridCell` wrappers.
 
-## Non-stock components: `CopyButton`, `CodeBlock`, `Markdown`
+## Non-stock components: `CopyButton`, `CodeBlock`, `Markdown`, `TooltipButton`
 
 **Files:** `src/components/CopyButton.tsx`, `src/components/CodeBlock.tsx`, `src/components/Markdown.tsx`
 
 - `CopyButton`: copy action preset with copied-state icon/tooltip feedback.
 - `CodeBlock`: syntax highlighting + copy button + theme-mode-aware VS palettes; supports fixed-height scrolling, arbitrary header and footer content with `divided` and `subtle` appearances, header/footer class overrides, and `fallbackContent` for loading or empty states when `code` is empty or omitted.
 - `Markdown`: Markdown + GFM + math rendering with Fluent-themed output and `CodeBlock` integration; external links use CoreAI `Link` and open in a new tab by default.
+- `TooltipButton`: icon-only button that requires an icon and a label. The label supplies both the tooltip text and the accessible name. Defaults to `appearance="subtle"` and `size="large"`; both can be overridden.
 
 ## Storybook/runtime integration
 
