@@ -7,6 +7,11 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Correct DateTimePicker week selection - 2026-12-22
+
+- Fix the date returned for a selected ISO week when the first Monday falls in
+  December or the calculation crosses February.
+
 ## Improve docsite typography - 2026-12-10
 
 - Fix Aptos loading in the published docs and clarify the font fallbacks on the
