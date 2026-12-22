@@ -28,6 +28,13 @@ function makeLocalDate(year: number, month: number, day: number, hours = 0, minu
   return date;
 }
 
+function makeLocalDateTime(year: number, month: number, day: number, time: string): Date {
+  const [hours, minutes, seconds = 0] = time.split(':').map(Number);
+  const date = makeLocalDate(year, month, day, hours, minutes);
+  date.setMilliseconds(Math.round(seconds * 1000));
+  return date;
+}
+
 // ISO 8601 week number (Monday-start, week 1 contains the year's first Thursday).
 function getIsoWeek(date: Date): { year: number; week: number } {
   const target = makeLocalDate(date.getFullYear(), date.getMonth(), date.getDate());
@@ -48,13 +55,29 @@ function getIsoWeek1Monday(year: number): Date {
 }
 
 /** Formats a `Date` into the string a native `<input>` of the given `type` expects. Returns `""` for a nullish date. */
-export function dateToInputValue(date: Date | null | undefined, type: DateTimePickerType): string {
+export function dateToInputValue(
+  date: Date | null | undefined,
+  type: DateTimePickerType,
+  step?: string | number,
+): string {
   if (!date) {
     return '';
   }
 
   const datePart = `${pad(date.getFullYear(), 4)}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-  const timePart = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  let timePart = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+
+  // Keep native minute precision unless the caller explicitly requests finer steps.
+  const seconds = Number(step);
+  if (step === 'any' || (seconds > 0 && Number.isFinite(seconds) && seconds % 60 !== 0)) {
+    const ms = step === 'any' || !Number.isInteger(seconds) ? date.getMilliseconds() : 0;
+    if (date.getSeconds() || ms) {
+      timePart += `:${pad(date.getSeconds())}`;
+      if (ms) {
+        timePart += `.${pad(ms, 3).replace(/0+$/, '')}`;
+      }
+    }
+  }
 
   switch (type) {
     case 'date':
@@ -101,15 +124,13 @@ export function inputValueToDate(value: string, type: DateTimePickerType): Date 
       );
     }
     case 'time': {
-      const [h, m] = value.split(':').map(Number);
       const now = new Date();
-      return makeLocalDate(now.getFullYear(), now.getMonth(), now.getDate(), h, m);
+      return makeLocalDateTime(now.getFullYear(), now.getMonth(), now.getDate(), value);
     }
     case 'datetime-local': {
       const [datePart, timePart] = value.split('T');
       const [y, mo, d] = datePart.split('-').map(Number);
-      const [h, mi] = (timePart ?? '0:0').split(':').map(Number);
-      return makeLocalDate(y, mo - 1, d, h, mi);
+      return makeLocalDateTime(y, mo - 1, d, timePart ?? '0:0');
     }
     default:
       return null;

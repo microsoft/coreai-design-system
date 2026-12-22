@@ -182,15 +182,22 @@ export const DateTimePicker: ForwardRefComponent<DateTimePickerProps> = React.fo
       ? (input as Record<string, unknown>)
       : {};
 
+  const step = inputObj.step ?? rest.step;
+  const formatValue = (date: Date | null | undefined) =>
+    dateToInputValue(
+      date,
+      type,
+      typeof step === 'string' || typeof step === 'number' ? step : undefined,
+    );
+
   // `Input` (via `useInputBase_unstable`) always tracks `value` in its own controllable state,
   // even when this component is used uncontrolled (no `value` prop). Track a shadow copy here
   // too, just so `clearable` knows whether there's currently a value to act on, without needing
   // to lift that state up to the caller.
   const [uncontrolledNativeValue, setUncontrolledNativeValue] = React.useState(() =>
-    dateToInputValue(defaultValue ?? null, type),
+    formatValue(defaultValue ?? null),
   );
-  const currentNativeValue =
-    value !== undefined ? dateToInputValue(value, type) : uncontrolledNativeValue;
+  const currentNativeValue = value !== undefined ? formatValue(value) : uncontrolledNativeValue;
 
   // The native input's year-segment up/down-arrow stepping can wrap past `max`/`min` instead of
   // clamping (a Chromium quirk: stepping the year above `max` jumps it down to `min` - or year
@@ -257,7 +264,7 @@ export const DateTimePicker: ForwardRefComponent<DateTimePickerProps> = React.fo
   }, []);
 
   // With `defaultValue` set, clearing means resetting back to it rather than to empty.
-  const clearNativeValue = defaultValue !== undefined ? dateToInputValue(defaultValue, type) : '';
+  const clearNativeValue = defaultValue !== undefined ? formatValue(defaultValue) : '';
 
   const handleClear = React.useCallback(() => {
     setNativeValue(clearNativeValue);
@@ -271,12 +278,12 @@ export const DateTimePicker: ForwardRefComponent<DateTimePickerProps> = React.fo
       className={mergeClasses('fui-DateTimePicker', className)}
       type={type}
       disabled={disabled}
-      value={value !== undefined ? dateToInputValue(value, type) : undefined}
-      defaultValue={defaultValue !== undefined ? dateToInputValue(defaultValue, type) : undefined}
+      value={value !== undefined ? formatValue(value) : undefined}
+      defaultValue={defaultValue !== undefined ? formatValue(defaultValue) : undefined}
       onChange={handleChange}
       onKeyDown={handleKeyDown}
-      min={min !== undefined ? dateToInputValue(min, type) : undefined}
-      max={max !== undefined ? dateToInputValue(max, type) : undefined}
+      min={min !== undefined ? formatValue(min) : undefined}
+      max={max !== undefined ? formatValue(max) : undefined}
       input={{
         ...inputObj,
         className: mergeClasses(inputObj.className as string | undefined, styles.input),
