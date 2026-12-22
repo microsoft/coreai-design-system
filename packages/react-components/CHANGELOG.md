@@ -25,6 +25,7 @@ headings in this changelog.
 
 ### Fixed
 
+- DataGrid with `subtleSelection` hides unchecked selection controls at rest and reveals them on row hover or keyboard focus within the row.
 - `azureDarkTheme` raises default, pressed, and selected brand link foregrounds and the neutral foreground 2 brand-pressed color to brand-110, and brand foreground 2 to brand-100, so the affected foreground/background pairs meet WCAG AA text contrast. The light theme is unchanged.
 
 ## [0.12.1] - 2026-12-01
