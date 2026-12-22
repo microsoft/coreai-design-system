@@ -27,6 +27,7 @@ reference:
 - Size the input to the approximate length of the expected content.
 - Use placeholder text only as a short supplementary hint or formatting example.
 - Associate placeholder text with an accessible label.
+- Keep the focus underline visible on read-only inputs so keyboard users can locate and copy the value.
 
 ### Don't
 

@@ -91,6 +91,14 @@ export const InlineLabel: StoryObj = {
 // ---------- ReadOnly ----------
 
 export const ReadOnly: StoryObj = {
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Tab to the read-only field to compare its focus underline with the editable field. Tab again to reach the copy button.',
+      },
+    },
+  },
   render: () => {
     const idPrefix = 'input-readonly-story';
     const inputIds = {

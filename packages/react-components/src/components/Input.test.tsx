@@ -4,6 +4,8 @@
 import * as React from 'react';
 import { Input as FluentInput, makeStyles } from '@fluentui/react-components';
 import { afterEach, expect, test } from 'vitest';
+import { userEvent } from 'vitest/browser';
+import { azureLightTheme, azureDarkTheme } from '../theme/azureTheme.js';
 import { cleanup } from 'vitest-browser-react';
 import { renderCoreAIComponent } from '../test-utils.js';
 import { Input } from './Input.js';
@@ -93,3 +95,28 @@ test('adds a CopyButton for read-only values without overriding contentAfter', a
   await expect.element(screen.getByText('Custom')).toBeVisible();
   expect(document.querySelectorAll('button[aria-label^="Copy "]')).toHaveLength(1);
 });
+
+for (const [mode, theme] of Object.entries({ light: azureLightTheme, dark: azureDarkTheme })) {
+  test(`uses the editable focus underline for a read-only input in Azure ${mode}`, async () => {
+    const screen = await renderCoreAIComponent(
+      <>
+        <Input aria-label="Editable" />
+        <Input aria-label="Read only" readOnly value="https://example.test" />
+      </>,
+      { providerProps: { theme } },
+    );
+    const editable = screen.getByLabelText('Editable').element() as HTMLInputElement;
+    const readOnly = screen.getByLabelText('Read only').element() as HTMLInputElement;
+    const underline = (input: HTMLInputElement) =>
+      getComputedStyle(input.closest('.fui-Input')!, '::after').borderBottomColor;
+
+    editable.focus();
+    const expected = underline(editable);
+    await userEvent.tab();
+    expect(document.activeElement).toBe(readOnly);
+    expect(readOnly.readOnly).toBe(true);
+    expect(underline(readOnly)).toBe(expected);
+    await userEvent.tab();
+    await expect.element(screen.getByRole('button', { name: 'Copy value' })).toHaveFocus();
+  });
+}
