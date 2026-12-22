@@ -72,14 +72,6 @@ const useInputStyles = makeStyles({
       color: tokens.colorNeutralForegroundDisabled,
     },
   },
-
-  // Special-case styling applied to the root when the input is `readOnly`.
-  // TODO: fill in the read-only treatment.
-  readOnly: {
-    '&::after, &:focus-within:active::after': {
-      borderBottom: '2px solid var(--colorNeutralStroke1)',
-    },
-  },
 });
 
 // Trailing colon after the inline label when the input has a value (e.g.
@@ -168,7 +160,6 @@ export const Input: ForwardRefComponent<InputProps> = React.forwardRef<
       id={inputId}
       className={mergeClasses(
         dynamicWidth && styles.dynamicWidthLayout,
-        props.readOnly && styles.readOnly,
         props.disabled && styles.disabled,
         className,
       )}
