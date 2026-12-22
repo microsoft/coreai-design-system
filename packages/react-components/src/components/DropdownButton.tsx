@@ -30,6 +30,7 @@ import {
   type ForwardRefComponent,
   makeStyles,
   mergeClasses,
+  shorthands,
   useButtonStyles_unstable,
 } from '@fluentui/react-components';
 import { Dropdown, type DropdownProps } from './Dropdown.js';
@@ -65,13 +66,26 @@ const useDropdownButtonStyles = makeStyles({
       backgroundColor: `var(--colorNeutralBackground1)`,
       border: `var(--strokeWidthThin) solid var(--colorNeutralStroke1)`,
     },
+    '&:has(button:not(:disabled)):hover': {
+      backgroundColor: `var(--colorNeutralBackground1Hover)`,
+      ...shorthands.borderColor(`var(--colorNeutralStroke1Hover)`),
+    },
+    '&:has(button:not(:disabled)):hover:active': {
+      backgroundColor: `var(--colorNeutralBackground1Pressed)`,
+      ...shorthands.borderColor(`var(--colorNeutralStroke1Pressed)`),
+    },
     '&:has(button:disabled)': {
       backgroundColor: `var(--colorNeutralBackgroundDisabled)`,
       border: `var(--strokeWidthThin) solid var(--colorNeutralStrokeDisabled)`,
     },
   },
   appearancePrimary: {
-    // works
+    // The Dropdown trigger, inline label, and chevron each set their own neutral
+    // foreground, so the root's on-brand color isn't inherited.
+    '&:has(button:not(:disabled)) :is(.fui-Dropdown__button, [data-inline-label], .fui-Dropdown__expandIcon, .fui-Dropdown__clearButton)':
+      {
+        color: `var(--colorNeutralForegroundOnBrand)`,
+      },
   },
   appearanceOutline: {
     backgroundColor: `transparent`,
