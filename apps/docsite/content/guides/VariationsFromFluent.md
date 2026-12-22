@@ -128,11 +128,12 @@ For more details, see the storybook for each component
 
 ## `MessageBar`
 
-**Files:** `src/components/MessageBar.tsx`, `src/index.ts`
+**Files:** `src/components/MessageBar.tsx`, `src/components/MessageBar.styles.ts`, `src/index.ts`, `src/contexts/styleHooks.ts`
 
 - Adds CoreAI-only `intent="brand"` option styled with the brand token ramp: `colorBrandBackground2` surface, `colorBrandStroke2` border, and `colorBrandForeground1` icon.
 - `brand` maps internally to Fluent `info` (preserving the default icon and polite aria-live announcement) with the brand styling layered on via `className`.
 - Other intents (`info`, `warning`, `error`, `success`) behave identically to Fluent.
+- `MessageBarTitle` uses `colorNeutralForeground1`, while the body keeps the provider's inherited `colorNeutralForeground2`. Stock Fluent sets no title color, so both would otherwise render in foreground 2 under CoreAI.
 
 ## `Divider`
 

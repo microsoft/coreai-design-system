@@ -43,6 +43,7 @@ import {
   useTableSelectionCellStyles,
   useTableStyles,
 } from '../components/Table.styles.js';
+import { useMessageBarTitleStyles } from '../components/MessageBar.styles.js';
 
 /**
  * The full set of per-component style hooks applied by `CoreAIFluentProvider`.
@@ -106,4 +107,7 @@ export const styleHooks: FluentProviderCustomStyleHooks = {
   useDataGridRowStyles_unstable: useTableRowStyles,
   useDataGridCellStyles_unstable: useTableCellStyles,
   useDataGridSelectionCellStyles_unstable: useTableSelectionCellStyles,
+
+  // MessageBar title — ensures the title text uses the correct foreground color.
+  useMessageBarTitleStyles_unstable: useMessageBarTitleStyles,
 };

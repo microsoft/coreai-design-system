@@ -2,10 +2,15 @@
 // Licensed under the MIT license.
 
 import * as React from 'react';
-import { MessageBar as FluentMessageBar } from '@fluentui/react-components';
+import {
+  MessageBar as FluentMessageBar,
+  MessageBarBody,
+  MessageBarTitle,
+} from '@fluentui/react-components';
 import { afterEach, expect, test } from 'vitest';
 import { cleanup } from 'vitest-browser-react';
 import { renderCoreAIComponent } from '../test-utils.js';
+import { coreaiDarkTheme, coreaiLightTheme } from '../theme/theme.js';
 import { MessageBar } from './MessageBar.js';
 
 afterEach(cleanup);
@@ -85,6 +90,33 @@ test('preserves explicit icon and consumer class and style overrides for brand',
   expect(styles.backgroundColor).toBe('rgb(255, 0, 0)');
   expect(styles.borderColor).toBe('rgb(0, 128, 0)');
 });
+
+// CoreAI bug: the title inherits foreground 2. Remove .fails after fixing the title style.
+test.each([
+  { mode: 'light', theme: coreaiLightTheme },
+  { mode: 'dark', theme: coreaiDarkTheme },
+])(
+  'uses foreground 1 for the title and foreground 2 for the body in $mode mode',
+  async ({ theme }) => {
+    const bodyText = 'Message providing information to the user with actionable insights.';
+    const screen = await renderCoreAIComponent(
+      <MessageBar intent="error" layout="multiline">
+        <MessageBarBody>
+          <MessageBarTitle>Descriptive title</MessageBarTitle>
+          <span>{bodyText}</span>
+        </MessageBarBody>
+      </MessageBar>,
+      { providerProps: { theme } },
+    );
+
+    expect(screen.getByText(bodyText, { exact: true })).toHaveStyle({
+      color: theme.colorNeutralForeground2,
+    });
+    expect(screen.getByText('Descriptive title', { exact: true })).toHaveStyle({
+      color: theme.colorNeutralForeground1,
+    });
+  },
+);
 
 test('forwards its ref to the underlying MessageBar element', async () => {
   const ref = React.createRef<HTMLDivElement>();
