@@ -126,3 +126,63 @@ test('reflects controlled value updates', async () => {
 
   await expect.element(input).toHaveValue('2026-08');
 });
+
+test('preserves second precision for time values and bounds when step is one second', async () => {
+  const screen = await renderCoreAIComponent(
+    <DateTimePicker
+      aria-label="Start time"
+      type="time"
+      step={1}
+      defaultValue={new Date(2026, 6, 29, 9, 30, 15)}
+      min={new Date(2026, 6, 29, 9, 30, 10)}
+      max={new Date(2026, 6, 29, 9, 30, 20)}
+    />,
+  );
+  const input = screen.getByLabelText('Start time').element() as HTMLInputElement;
+  expect(input.value).toBe('09:30:15');
+  expect(input.min).toBe('09:30:10');
+  expect(input.max).toBe('09:30:20');
+});
+
+test('reports fractional seconds from a datetime-local change', async () => {
+  const onChange = vi.fn();
+  const screen = await renderCoreAIComponent(
+    <DateTimePicker
+      aria-label="Timestamp"
+      type="datetime-local"
+      step="0.001"
+      onChange={onChange}
+    />,
+  );
+  await screen.getByLabelText('Timestamp').fill('2026-07-29T09:30:42.125');
+  expect(onChange.mock.calls[0][1].value).toEqual(new Date(2026, 6, 29, 9, 30, 42, 125));
+});
+
+test.each([
+  [undefined, '09:30'],
+  [60, '09:30'],
+  [1, '09:30:42'],
+  ['any', '09:30:42.125'],
+  [0.001, '09:30:42.125'],
+] as const)('respects step %s on controlled time values', async (step, expected) => {
+  const screen = await renderCoreAIComponent(
+    <DateTimePicker
+      aria-label="Meeting"
+      type="time"
+      step={step}
+      value={new Date(2026, 6, 29, 9, 30, 42, 125)}
+    />,
+  );
+  await expect.element(screen.getByLabelText('Meeting')).toHaveValue(expected);
+});
+
+test('preserves tenths of a second in a time change', async () => {
+  const onChange = vi.fn();
+  const screen = await renderCoreAIComponent(
+    <DateTimePicker aria-label="Finish" type="time" step={0.1} onChange={onChange} />,
+  );
+  await screen.getByLabelText('Finish').fill('09:30:42.1');
+  const value = onChange.mock.calls[0][1].value;
+  expect(value.getSeconds()).toBe(42);
+  expect(value.getMilliseconds()).toBe(100);
+});
