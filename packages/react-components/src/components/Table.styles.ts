@@ -88,7 +88,6 @@ const useStyles = makeStyles({
   },
   cell: {},
   selectionCell: {
-    opacity: 'unset',
     alignSelf: 'stretch',
     alignItems: 'center',
   },

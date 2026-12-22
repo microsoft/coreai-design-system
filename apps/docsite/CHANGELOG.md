@@ -7,6 +7,11 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Restore DataGrid subtle selection - 2026-12-22
+
+- Fix the DataGrid Subtle Selection example so unchecked checkboxes appear on
+  row hover or keyboard focus rather than staying visible at rest.
+
 ## Improve docsite typography - 2026-12-10
 
 - Fix Aptos loading in the published docs and clarify the font fallbacks on the
