@@ -126,3 +126,20 @@ test('reflects controlled value updates', async () => {
 
   await expect.element(input).toHaveValue('2026-08');
 });
+
+test.each([
+  ['2026-W01', 2025, 11, 29],
+  ['2023-W10', 2023, 2, 6],
+  ['2024-W10', 2024, 2, 4],
+  ['2020-W53', 2020, 11, 28],
+] as const)('reports the local Monday for ISO week %s', async (week, year, month, day) => {
+  const onChange = vi.fn();
+  const screen = await renderCoreAIComponent(
+    <DateTimePicker aria-label="Reporting week" type="week" onChange={onChange} />,
+  );
+
+  await screen.getByLabelText('Reporting week').fill(week);
+
+  expect(onChange).toHaveBeenCalledOnce();
+  expect(onChange.mock.calls[0][1].value).toEqual(new Date(year, month, day));
+});

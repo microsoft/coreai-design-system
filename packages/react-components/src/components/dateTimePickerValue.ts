@@ -23,8 +23,10 @@ const pad = (value: number, width = 2): string => String(value).padStart(width, 
 // year (e.g. "0002" mid-edit), so every Date built from parsed input parts must go through this
 // instead of the constructor directly. `setFullYear` has no such remapping.
 function makeLocalDate(year: number, month: number, day: number, hours = 0, minutes = 0): Date {
-  const date = new Date(2000, month, day, hours, minutes);
-  date.setFullYear(year);
+  // Normalize week offsets in the requested year, including dates in the previous December.
+  const date = new Date(2000, 0, 1);
+  date.setFullYear(year, month, day);
+  date.setHours(hours, minutes, 0, 0);
   return date;
 }
 
