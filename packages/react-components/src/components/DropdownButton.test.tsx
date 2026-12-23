@@ -4,8 +4,10 @@
 import * as React from 'react';
 import { makeStyles, Option } from '@fluentui/react-components';
 import { afterEach, expect, test } from 'vitest';
+import { userEvent } from 'vitest/browser';
 import { cleanup } from 'vitest-browser-react';
 import { renderCoreAIComponent } from '../test-utils.js';
+import { coreaiLightTheme } from '../index.js';
 import { DropdownButton } from './DropdownButton.js';
 
 afterEach(cleanup);
@@ -70,4 +72,46 @@ test('forwards the disabled state to the trigger', async () => {
   const screen = await renderCoreAIComponent(<DropdownButton label="Sort by" disabled />);
 
   await expect.element(screen.getByRole('combobox', { name: 'Sort by' })).toBeDisabled();
+});
+
+test('applies the secondary hover background and border', async () => {
+  const screen = await renderCoreAIComponent(<DropdownButton label="Sort by" />, {
+    providerProps: { theme: coreaiLightTheme },
+  });
+  const root = screen
+    .getByRole('combobox', { name: 'Sort by' })
+    .element()
+    .closest('.fui-DropdownButton') as HTMLElement;
+
+  await expect.element(root).toHaveStyle({
+    backgroundColor: coreaiLightTheme.colorNeutralBackground1,
+    borderColor: coreaiLightTheme.colorNeutralStroke1,
+  });
+
+  await userEvent.hover(root);
+
+  await expect.element(root).toHaveStyle({
+    backgroundColor: coreaiLightTheme.colorNeutralBackground1Hover,
+    borderColor: coreaiLightTheme.colorNeutralStroke1Hover,
+  });
+});
+
+test('renders primary label, value, and chevron in the on-brand foreground', async () => {
+  const screen = await renderCoreAIComponent(
+    <DropdownButton label="Sort by" appearance="primary" value="Newest">
+      <Option value="newest">Newest</Option>
+    </DropdownButton>,
+    { providerProps: { theme: coreaiLightTheme } },
+  );
+  const trigger = screen.getByRole('combobox', { name: 'Sort by' }).element();
+  const root = trigger.closest('.fui-DropdownButton') as HTMLElement;
+  const onBrand = { color: coreaiLightTheme.colorNeutralForegroundOnBrand };
+
+  await expect.element(trigger).toHaveStyle(onBrand);
+  await expect
+    .element(root.querySelector<HTMLElement>('[data-inline-label]')!)
+    .toHaveStyle(onBrand);
+  await expect
+    .element(root.querySelector<HTMLElement>('.fui-Dropdown__expandIcon')!)
+    .toHaveStyle(onBrand);
 });
