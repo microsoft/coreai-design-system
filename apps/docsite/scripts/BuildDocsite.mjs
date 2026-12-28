@@ -28,6 +28,12 @@ import {
 import { readSourceCatalog } from './sources/Catalog.mjs';
 import { createComponentApiReader, componentApiMarkdown } from './sources/ComponentApi.mjs';
 import {
+  demoteHeadings,
+  detailedComponentPages,
+  libraryLinksHtml,
+  readComponentDetails,
+} from './ComponentDetails.mjs';
+import {
   expandStandaloneMarkdown,
   rewriteDocumentationLinks,
   tokenSwatches,
@@ -398,6 +404,29 @@ export function exampleHeadingHtml(example) {
     .replaceAll('href="#guidance-', `href="#${example.id}-`);
 }
 
+function exampleHeadingId(example) {
+  const id = exampleHeadingHtml(example).match(/id="([^"]+)"/)?.[1];
+  if (!id) throw new Error(`${example.id}: example heading has no id.`);
+  return id;
+}
+
+function libraryLinksMarkdown(libraries) {
+  return libraries
+    .map(
+      (library) =>
+        `${library.label}: ${library.links.map((link) => `[${link.label}](${link.href})`).join(', ')}.`,
+    )
+    .join('\n');
+}
+
+function componentTabHtml(name, markdown) {
+  if (!markdown) return '';
+  const html = renderGuidance(markdown)
+    .html.replaceAll('id="guidance-', `id="${name}-`)
+    .replaceAll('href="#guidance-', `href="#${name}-`);
+  return `<section class="reference-component-tab" data-component-tab="${name}">${html}</section>`;
+}
+
 function implementationMarkdown(page, metadata, extension = '.md') {
   return [
     `## Implementation\n\nCoreAI ${metadata.versions['@coreai-ds/react-components']}; Fluent ${metadata.versions['@fluentui/react-components']}.\n\n[Setup and dependencies](${metadata.basePath}guides/Package${extension}).`,
@@ -420,7 +449,14 @@ export function pageMarkdown(page, metadata) {
     ].join('\n\n');
   return [
     parts.introduction,
+    ...(page.details ? [libraryLinksMarkdown(page.details.libraries)] : []),
     parts.body,
+    ...(page.details?.specificationsMarkdown
+      ? [`## Specifications\n\n${demoteHeadings(page.details.specificationsMarkdown)}`]
+      : []),
+    ...(page.details?.accessibilityMarkdown
+      ? [`## Accessibility\n\n${demoteHeadings(page.details.accessibilityMarkdown)}`]
+      : []),
     ...(basic ? [exampleMarkdown(basic)] : []),
     componentApiMarkdown(page.api),
     implementationMarkdown(page, metadata),
@@ -511,7 +547,9 @@ export function componentPageGuidanceHtml(page, metadata) {
   const basic = page.examples?.find((example) => example.id === page.defaultExampleId);
   const api = componentApiMarkdown(page.api);
   const guidanceHtml = lowerBestPracticesHeading(renderGuidance(parts.body).html);
-  return `<div class="reference-page-introduction${page.layout ? ` reference-page--${page.layout}` : ''}">${pageTemplateHeader(page, metadata, parts)}${basic ? exampleHtml(basic, metadata.basePath, true) : ''}${pageTemplateResources(page, metadata)}<div class="component-markdown">${guidanceHtml}</div>${api ? `<section class="reference-api"><details><summary><strong>API reference</strong><span>Generated CoreAI prop and type summaries</span></summary><div class="reference-api__content">${renderGuidance(api).html}</div></details></section>` : ''}</div>`;
+  const details = page.details;
+  const header = pageTemplateHeader(page, metadata, parts);
+  return `<div class="reference-page-introduction${page.layout ? ` reference-page--${page.layout}` : ''}${details ? ' reference-page--detailed' : ''}">${details ? header.replace(/<\/header>$/, `${libraryLinksHtml(details.libraries)}</header>`) : header}${details && basic ? '<h2 id="guidance-live-demo">Live demo</h2>' : ''}${basic ? exampleHtml(basic, metadata.basePath, true) : ''}${pageTemplateResources(page, metadata)}<div class="component-markdown">${guidanceHtml}</div>${api ? `<section class="reference-api"><details><summary><strong>API reference</strong><span>Generated CoreAI prop and type summaries</span></summary><div class="reference-api__content">${renderGuidance(api).html}</div></details></section>` : ''}${details ? componentTabHtml('specifications', details.specificationsMarkdown) + componentTabHtml('accessibility', details.accessibilityMarkdown) : ''}</div>`;
 }
 
 export function initialThemeStyles(themes, stylesheets) {
@@ -808,6 +846,15 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
         );
       page.defaultExampleId = defaults[0].id;
       page.examples = [defaults[0], ...page.examples.filter((example) => example !== defaults[0])];
+      if (page.kind === 'components' && detailedComponentPages.has(scope.id))
+        page.details = await readComponentDetails({
+          page,
+          component,
+          storyRoot,
+          repositoryRoot,
+          fluentRef,
+          exampleHeadingId,
+        });
     }
     const pageModuleDirectory = path.join(cacheDirectory, 'pages');
     await fs.mkdir(pageModuleDirectory, { recursive: true });
@@ -1094,6 +1141,7 @@ ${sourceHtml(source.source, `template-${page.id}-${index}`, source.path, basePat
     indexPages.push({
       ...page,
       guidance: undefined,
+      details: page.details ? { libraries: page.details.libraries } : undefined,
       htmlPath,
       markdownPath,
       examples: page.examples.map((example) => ({ ...example, source: undefined })),
@@ -1163,7 +1211,7 @@ ${sourceHtml(source.source, `template-${page.id}-${index}`, source.path, basePat
   }
   await write(
     'THIRD-PARTY-NOTICES.txt',
-    `Examples include Microsoft Fluent UI source from ${metadata.fluentSource.repository}/tree/${fluentRef}.\nCoreAI and Fluent UI examples are licensed under the MIT license.\n\nPaper Shaders is used by the documentation site's visual effects, not by the component package.\nLicense: ${basePath}third-party/paper-shaders-license.txt\nNotice: ${basePath}third-party/paper-shaders-notice.txt\n\n${await fs.readFile(path.join(path.dirname(require.resolve('@fluentui/react-components/package.json')), 'LICENSE'), 'utf8')}`,
+    `Examples and component accessibility specs include Microsoft Fluent UI source from ${metadata.fluentSource.repository}/tree/${fluentRef}.\nCoreAI and Fluent UI examples are licensed under the MIT license.\n\nPaper Shaders is used by the documentation site's visual effects, not by the component package.\nLicense: ${basePath}third-party/paper-shaders-license.txt\nNotice: ${basePath}third-party/paper-shaders-notice.txt\n\n${await fs.readFile(path.join(path.dirname(require.resolve('@fluentui/react-components/package.json')), 'LICENSE'), 'utf8')}`,
   );
   console.log(
     `Reference proof: ${pages.length} pages, ${imports.length} executable examples, base ${basePath}\n${outDir}`,
