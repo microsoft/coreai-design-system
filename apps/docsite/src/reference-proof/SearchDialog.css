@@ -1,0 +1,214 @@
+/*
+  Copyright (c) Microsoft Corporation.
+  Licensed under the MIT license.
+*/
+
+.docs-search.fui-DialogSurface {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(640px, calc(100vw - 32px));
+  max-width: none;
+  max-height: min(560px, calc(100dvh - 20vh));
+  inset: 12vh 0 auto;
+  margin: 0 auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusXLarge);
+  background: var(--colorNeutralBackground1);
+  box-shadow: var(--shadow64);
+}
+
+.docs-search__field {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--colorNeutralStroke2);
+}
+
+.docs-search__input.fui-SearchBox {
+  width: 100%;
+  max-width: none;
+}
+
+.docs-search__input.fui-SearchBox::after,
+.docs-search__input.fui-SearchBox {
+  border-bottom-color: transparent;
+}
+
+.docs-search__body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+.docs-search__section + .docs-search__section {
+  margin-top: 8px;
+}
+
+.docs-search__section-label {
+  padding: 8px 12px 4px;
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase200);
+  font-weight: var(--fontWeightSemibold);
+  line-height: var(--lineHeightBase200);
+}
+
+.docs-search__option {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 12px;
+  border-radius: var(--borderRadiusMedium);
+  color: var(--colorNeutralForeground1);
+  text-decoration: none;
+  cursor: pointer;
+  scroll-margin: 8px;
+}
+
+.docs-search__option[aria-selected='true'] {
+  background: var(--colorNeutralBackground1Hover);
+  box-shadow: inset 2px 0 0 var(--colorBrandStroke1);
+}
+
+.docs-search__option-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: var(--fontSizeBase300);
+  font-weight: var(--fontWeightSemibold);
+  line-height: var(--lineHeightBase300);
+}
+
+.docs-search__option-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.docs-search__option-current {
+  flex-shrink: 0;
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase100);
+  font-weight: var(--fontWeightRegular);
+}
+
+.docs-search__option-excerpt {
+  display: -webkit-box;
+  overflow: hidden;
+  color: var(--colorNeutralForeground2);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.docs-search__option mark {
+  padding: 0 1px;
+  border-radius: var(--borderRadiusSmall);
+  background: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground2);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.docs-search__empty {
+  padding: 32px 16px;
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase300);
+  line-height: var(--lineHeightBase300);
+  text-align: center;
+}
+
+.docs-search__empty p {
+  margin: 0;
+}
+
+.docs-search__empty .docs-search__empty-title {
+  margin-bottom: 4px;
+  color: var(--colorNeutralForeground1);
+  font-weight: var(--fontWeightSemibold);
+  overflow-wrap: anywhere;
+}
+
+.docs-search__footer {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--colorNeutralStroke2);
+  background: var(--colorNeutralBackground2);
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+}
+
+.docs-search__hints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.docs-search__count {
+  margin-inline-start: auto;
+}
+
+.docs-search kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: 20px;
+  height: 20px;
+  margin-inline-end: 2px;
+  padding: 0 4px;
+  border: 1px solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusSmall);
+  background: var(--colorNeutralBackground1);
+  color: var(--colorNeutralForeground2);
+  font-family: var(--mf-font-code, monospace);
+  font-size: var(--fontSizeBase100);
+  line-height: 1;
+}
+
+@media (max-width: 600px) {
+  .docs-search.fui-DialogSurface {
+    inset: 16px 0 auto;
+    max-height: calc(100dvh - 32px);
+  }
+
+  .docs-search__hints,
+  .docs-search__shortcut {
+    display: none;
+  }
+}
+
+/* Sidebar trigger: matches the static fallback so hydration doesn't shift it. */
+.reference-search-trigger {
+  margin: 0;
+  font-family: inherit;
+  text-align: start;
+  cursor: pointer;
+  --app-search-hint-color: var(--colorNeutralForeground4);
+}
+
+.reference-search-trigger:hover {
+  background: var(--colorNeutralBackground3Hover);
+  color: var(--colorNeutralForeground3);
+}
+
+.reference-search-trigger:active {
+  background: var(--colorNeutralBackground3Pressed);
+}
+
+.reference-search-trigger:focus-visible {
+  outline: 2px solid var(--colorStrokeFocus2);
+  outline-offset: 0;
+}
