@@ -52,9 +52,9 @@ const readNavigationGeometry = (page) =>
 const readSearchPresentation = (page, fallback) =>
   page.evaluate((staticFallback) => {
     const element = globalThis.document.querySelector(
-      staticFallback ? '.reference-search-fallback' : '.fui-SearchBox',
+      staticFallback ? '.reference-search-fallback' : '[data-search-trigger]',
     );
-    const text = staticFallback ? element?.firstElementChild : element?.querySelector('input');
+    const text = element?.firstElementChild;
     const shortcut = element?.querySelector('.app-sidenav__search-shortcut');
     if (!element || !text || !shortcut) return null;
     const rect = (target) => {
@@ -64,17 +64,12 @@ const readSearchPresentation = (page, fallback) =>
       );
     };
     const style = globalThis.getComputedStyle(element);
-    const textStyle = globalThis.getComputedStyle(text);
     return {
       rect: rect(element),
       background: style.backgroundColor,
       border: style.border,
       borderRadius: style.borderRadius,
-      textX: staticFallback
-        ? rect(text)[0]
-        : Number(
-            (text.getBoundingClientRect().x + Number.parseFloat(textStyle.paddingLeft)).toFixed(3),
-          ),
+      textX: rect(text)[0],
       shortcut: rect(shortcut),
     };
   }, fallback);
