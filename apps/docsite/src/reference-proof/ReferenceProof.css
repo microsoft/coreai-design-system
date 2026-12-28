@@ -31,9 +31,9 @@
 
 .reference-shell .site-main {
   width: 100%;
-  max-width: 920px;
-  margin-inline: auto;
-  padding: 80px 48px 64px;
+  max-width: none;
+  margin-inline: 0;
+  padding: var(--spacingVerticalXXL) var(--spacingHorizontalXXL);
 }
 
 .reference-agent-discovery:focus-within {

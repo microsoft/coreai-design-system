@@ -219,10 +219,6 @@
   font-weight: var(--fontWeightSemibold);
 }
 
-.reference-shell .site-main:has(.reference-page-introduction--detailed) {
-  max-width: 1180px;
-}
-
 .page-libraries {
   display: flex;
   flex-wrap: wrap;
