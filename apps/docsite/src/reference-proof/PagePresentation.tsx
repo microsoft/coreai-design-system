@@ -2,14 +2,39 @@
 // Licensed under the MIT license.
 
 import * as React from 'react';
-import { Link, Text } from '@coreai-ds/react-components';
+import {
+  Link,
+  LinkButton,
+  Menu,
+  MenuButton,
+  MenuItemRadio,
+  MenuList,
+  MenuPopover,
+  MenuTrigger,
+  Tag,
+  Text,
+} from '@coreai-ds/react-components';
 import { DocumentText20Regular } from '@fluentui/react-icons';
 import { MarkdownActions } from '../components/MarkdownActions';
-import { ExternalIcon, FigmaLogo, FluentLogo, NpmLogo } from '../components/Icons';
+import { readStoredValue, writeStoredValue } from '../BrowserState.mjs';
+import {
+  ExternalIcon,
+  FigmaLogo,
+  FluentLogo,
+  GitHubLogo,
+  NpmLogo,
+  StorybookLogo,
+} from '../components/Icons';
 
 export interface PageResource {
   href: string;
   label: string;
+}
+export interface PageLibrary {
+  id: string;
+  label: string;
+  implementation: string;
+  links: { kind: string; label: string; href: string }[];
 }
 export interface PagePresentation {
   title: string;
@@ -18,6 +43,7 @@ export interface PagePresentation {
   markdownUrl: string;
   home: boolean;
   resources: PageResource[];
+  libraries: PageLibrary[];
 }
 
 export function isShowcaseResource(resource: PageResource) {
@@ -43,7 +69,82 @@ export function readPagePresentation(root: HTMLElement): PagePresentation {
         label: link.dataset.resourceLabel ?? link.textContent?.trim() ?? '',
       }),
     ),
+    libraries: [
+      ...header.querySelectorAll<HTMLElement>('[data-page-libraries] [data-library]'),
+    ].map((library) => ({
+      id: library.dataset.library ?? '',
+      label: library.dataset.libraryLabel ?? '',
+      implementation: library.dataset.libraryImplementation ?? '',
+      links: [...library.querySelectorAll<HTMLAnchorElement>('a[data-library-link]')].map(
+        (link) => ({
+          kind: link.dataset.libraryLink ?? '',
+          label: link.textContent?.trim() ?? '',
+          href: link.href,
+        }),
+      ),
+    })),
   };
+}
+
+const libraryStorageKey = 'coreai-docsite-library';
+
+function LibrarySelector({ title, libraries }: { title: string; libraries: PageLibrary[] }) {
+  const [selectedId, setSelectedId] = React.useState(() => {
+    const stored = readStoredValue('localStorage', libraryStorageKey);
+    return libraries.some((library) => library.id === stored) ? stored : libraries[0].id;
+  });
+  const selected = libraries.find((library) => library.id === selectedId) ?? libraries[0];
+  return (
+    <div className="page-libraries" role="group" aria-label={`${title} library`}>
+      <Menu checkedValues={{ library: [selected.id] }}>
+        <MenuTrigger disableButtonEnhancement>
+          <MenuButton
+            appearance="outline"
+            shape="rounded"
+            aria-label={`Library: ${selected.label}`}
+            className="page-libraries__trigger"
+          >
+            {selected.label}
+          </MenuButton>
+        </MenuTrigger>
+        <MenuPopover>
+          <MenuList>
+            {libraries.map((library) => (
+              <MenuItemRadio
+                key={library.id}
+                name="library"
+                value={library.id}
+                onClick={() => {
+                  setSelectedId(library.id);
+                  writeStoredValue('localStorage', libraryStorageKey, library.id);
+                }}
+              >
+                {library.label}
+              </MenuItemRadio>
+            ))}
+          </MenuList>
+        </MenuPopover>
+      </Menu>
+      {selected.links.map((link) => (
+        <LinkButton
+          key={link.kind}
+          href={link.href}
+          external={new URL(link.href).origin !== window.location.origin}
+          appearance="subtle"
+          shape="rounded"
+          icon={link.kind === 'github' ? <GitHubLogo /> : <StorybookLogo />}
+          className="page-libraries__link"
+        >
+          {link.label}
+        </LinkButton>
+      ))}
+      {selected.implementation ? (
+        <Tag size="small" appearance="outline" className="page-libraries__implementation">
+          {selected.implementation}
+        </Tag>
+      ) : null}
+    </div>
+  );
 }
 
 export function PageHeader({ model }: { model: PagePresentation }) {
@@ -59,6 +160,9 @@ export function PageHeader({ model }: { model: PagePresentation }) {
       <Text as="p" className="page-summary" size={400} foreground={3}>
         <span dangerouslySetInnerHTML={{ __html: model.summaryHtml }} />
       </Text>
+      {model.libraries.length ? (
+        <LibrarySelector title={model.title} libraries={model.libraries} />
+      ) : null}
     </>
   );
 }

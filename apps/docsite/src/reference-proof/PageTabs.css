@@ -223,6 +223,23 @@
   max-width: 1180px;
 }
 
+.page-libraries {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  margin-block-start: var(--spacingVerticalM);
+}
+
+.page-libraries__link svg {
+  width: 16px;
+  height: 16px;
+}
+
+.page-libraries__implementation {
+  margin-inline-start: var(--spacingHorizontalXS);
+}
+
 .reference-page-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 200px;
@@ -298,6 +315,10 @@
   .reference-page-contents {
     display: none;
   }
+}
+
+.reference-shell .page-libraries .page-libraries__link {
+  text-decoration: none;
 }
 
 .reference-shell .reference-page-panel[data-page-panel='usage'] > #guidance-live-demo {
