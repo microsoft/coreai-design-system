@@ -282,7 +282,7 @@
   .reference-shell .reference-page-introduction > .page-header:not([hidden]) {
     display: grid;
     grid-template-columns: repeat(16, minmax(0, 1fr));
-    grid-template-rows: auto 1fr;
+    grid-template-rows: auto auto 1fr;
     column-gap: var(--docsite-grid-gap);
     align-items: start;
   }
@@ -291,13 +291,17 @@
     grid-column: 1 / span 12;
   }
 
+  .reference-shell .reference-page-introduction > .page-header > .page-header__title-row {
+    grid-column: 1 / -1;
+  }
+
   .reference-shell .reference-page-introduction > .page-header > .page-summary {
     grid-column: 1 / span 8;
   }
 
   .reference-shell .reference-page-introduction > .page-header > .page-libraries {
     grid-column: 13 / -1;
-    grid-row: 1 / span 2;
+    grid-row: 2 / span 2;
     margin: 0;
   }
 
