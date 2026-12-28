@@ -723,6 +723,11 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
   const pageScope = await readReferencePages(path.join(appRoot, 'content'));
   const checkout = path.join(storyRoot, 'fluent-stories');
   const fluentRef = git(['rev-parse', 'HEAD'], checkout);
+  // CI builds Storybook first; other builds omit /storybook/ links rather than ship broken ones.
+  const storybookBuild = path.join(storyRoot, 'storybook-static');
+  const storybookPublished = Boolean(
+    await fs.stat(path.join(storybookBuild, 'index.html')).catch(() => null),
+  );
   const sourceVersion = JSON.parse(
     git(['show', 'HEAD:packages/react-components/react-components/package.json'], checkout),
   ).version;
@@ -853,6 +858,7 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
           storyRoot,
           repositoryRoot,
           fluentRef,
+          storybookBase: storybookPublished ? `${basePath}storybook/` : undefined,
           exampleHeadingId,
         });
     }
@@ -1203,6 +1209,8 @@ ${sourceHtml(source.source, `template-${page.id}-${index}`, source.path, basePat
     `${JSON.stringify({ ...metadata, pages: indexPages }, null, 2)}\n`,
   );
   await write('.nojekyll', '');
+  if (storybookPublished)
+    await fs.cp(storybookBuild, path.join(outDir, 'storybook'), { recursive: true });
   for (const filename of ['paper-shaders-license.txt', 'paper-shaders-notice.txt']) {
     await write(
       `third-party/${filename}`,
