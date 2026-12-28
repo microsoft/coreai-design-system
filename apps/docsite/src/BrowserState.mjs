@@ -41,5 +41,11 @@ export function revealFragment(hash) {
   for (let parent = target?.parentElement; parent; parent = parent.parentElement) {
     if (parent instanceof globalThis.HTMLDetailsElement) parent.open = true;
   }
+  // Collapsed content uses hidden="until-found"; reveal it as fragment navigation would.
+  for (let element = target; element; element = element.parentElement) {
+    if (element.getAttribute('hidden') !== 'until-found') continue;
+    element.hidden = false;
+    element.dispatchEvent(new globalThis.Event('beforematch', { bubbles: true }));
+  }
   return target;
 }

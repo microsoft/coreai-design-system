@@ -915,6 +915,11 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
     foundationDataFile,
     `import type { FoundationData } from '../../src/reference-proof/FoundationTypes';\nexport const foundationData = ${JSON.stringify(foundationData, null, 2)} satisfies FoundationData;\n`,
   );
+  const runtimeConfigFile = path.join(cacheDirectory, 'runtime-config.ts');
+  await fs.writeFile(
+    runtimeConfigFile,
+    `export const storybookBase = ${JSON.stringify(storybookPublished ? `${basePath}storybook/` : '')};\n`,
+  );
   const generated = await standaloneSections({
     appRoot,
     pages,
@@ -970,6 +975,7 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
         resolveId(id) {
           if (id === 'virtual:reference-proof-examples') return registryFile;
           if (id === 'virtual:reference-foundation-data') return foundationDataFile;
+          if (id === 'virtual:docsite-runtime-config') return runtimeConfigFile;
         },
       },
       {

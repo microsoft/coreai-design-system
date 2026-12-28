@@ -77,6 +77,7 @@
     .app-search-result,
     .font-card-link,
     .reference-sample-download,
+    .reference-sample-action,
     .reference-home-action
   ) {
   color: var(--colorBrandForegroundLink);

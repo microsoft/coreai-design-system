@@ -5,6 +5,7 @@ import * as React from 'react';
 import { createPortal } from 'react-dom';
 import { CodeBlock, Tab, TabList } from '@coreai-ds/react-components';
 import { readStoredValue, writeStoredValue, revealFragment } from '../BrowserState.mjs';
+import { ExampleActions } from './ExampleActions';
 import './PageTabs.css';
 
 export type PageTab = 'usage' | 'specifications' | 'samples' | 'accessibility';
@@ -53,7 +54,16 @@ export interface PageTabTargets {
     host: HTMLElement;
     code: string;
     language: string;
+    example?: SampleExample;
   }[];
+}
+
+export interface SampleExample {
+  id: string;
+  name: string;
+  actions: HTMLElement;
+  /** True when the sample shows a live preview, so its source can start collapsed. */
+  previewed: boolean;
 }
 
 function sampleHeading(heading: HTMLElement, preserveIds = false) {
@@ -162,11 +172,13 @@ function extractSamples(
     inlinePreviews,
     preserveHeadingIds = false,
     removeSources = false,
+    exampleIds,
   }: {
     movePreviews?: boolean;
     inlinePreviews?: PageTabTargets['inlinePreviews'];
     preserveHeadingIds?: boolean;
     removeSources?: boolean;
+    exampleIds?: ReadonlySet<string>;
   } = {},
 ) {
   const groups = new Map<Element, HTMLElement>();
@@ -216,11 +228,25 @@ function extractSamples(
     host.className = 'reference-page-code-block-host';
     const sourceId = code.id || pre.id;
     if (sourceId) host.id = sourceId;
+    const exampleId = sourceId?.replace(/^source-/, '');
+    let example: SampleExample | undefined;
+    if (exampleId && exampleId !== sourceId && exampleIds?.has(exampleId)) {
+      const actions = document.createElement('div');
+      actions.className = 'reference-sample-actions-host';
+      group.append(actions);
+      example = {
+        id: exampleId,
+        name: group.getAttribute('aria-label') || exampleId,
+        actions,
+        previewed: false,
+      };
+    }
     group.append(host);
     codeBlocks.push({
       host,
       code: code.textContent ?? '',
       language: codeLanguage(code, downloadSource),
+      example,
     });
     if (removeSources) removeSourceChrome(pre, downloadSource);
   }
@@ -251,6 +277,11 @@ export function preparePageTabs(root: HTMLElement): PageTabTargets | null {
     return id && label ? [{ id, label }] : [];
   });
   if (!basic && !article?.querySelector('pre')) return null;
+  const exampleIds = new Set(
+    [...root.querySelectorAll<HTMLElement>('.preview[data-example-id]')].map(
+      (preview) => preview.dataset.exampleId as string,
+    ),
+  );
   if (
     article &&
     [...article.querySelectorAll<HTMLElement>('[data-page-widget]')].some(
@@ -308,6 +339,7 @@ export function preparePageTabs(root: HTMLElement): PageTabTargets | null {
   if (source && basic) {
     [defaultSample] = extractSamples(basic, samples, codeBlocks, {
       removeSources: true,
+      exampleIds,
     });
     for (const paragraph of basic.querySelectorAll(':scope > p')) {
       if (paragraph.textContent?.startsWith('Source: ')) paragraph.remove();
@@ -315,7 +347,7 @@ export function preparePageTabs(root: HTMLElement): PageTabTargets | null {
   }
   const api = usage.querySelector<HTMLElement>('.reference-api');
   if (api) {
-    extractSamples(api, references, codeBlocks);
+    extractSamples(api, references, codeBlocks, { exampleIds });
     api.remove();
   }
   const markdown = usage.querySelector<HTMLElement>('.component-markdown, .standalone-guidance');
@@ -326,6 +358,7 @@ export function preparePageTabs(root: HTMLElement): PageTabTargets | null {
         ? inlinePreviews
         : undefined,
       removeSources: true,
+      exampleIds,
     });
   }
   for (const child of [...root.children]) {
@@ -341,6 +374,7 @@ export function preparePageTabs(root: HTMLElement): PageTabTargets | null {
       {
         movePreviews: true,
         preserveHeadingIds: true,
+        exampleIds,
       },
     );
     child.remove();
@@ -382,6 +416,16 @@ export function preparePageTabs(root: HTMLElement): PageTabTargets | null {
     }
   }
   const panelElements = tabs.map((name) => panels[name] as HTMLElement);
+  const previewedSamples = new Set<Element | undefined>([
+    ...inlinePreviews.map(({ sample }) => sample),
+    showcase?.sample,
+  ]);
+  for (const { host, example } of codeBlocks) {
+    const sample = host.parentElement;
+    if (example && sample)
+      example.previewed =
+        previewedSamples.has(sample) || Boolean(sample.querySelector(':scope > .preview'));
+  }
   if (!detailed) {
     introduction.append(host, ...panelElements);
     return {
@@ -425,6 +469,13 @@ export function preparePageTabs(root: HTMLElement): PageTabTargets | null {
 
 function hashTarget(hash = window.location.hash): HTMLElement | null {
   return revealFragment(hash);
+}
+
+/** The first element after a sample's preview: its actions toolbar, or its source. */
+function sampleBody(sample: HTMLElement) {
+  return sample.querySelector(
+    ':scope > .reference-sample-actions-host, :scope > .reference-page-code-block-host',
+  );
 }
 
 function tabForElement(targets: PageTabTargets, element: HTMLElement | null) {
@@ -565,8 +616,7 @@ export function PageTabs({
   }, [selected, targets]);
   React.useLayoutEffect(() => {
     for (const { preview, home, sample } of targets.inlinePreviews) {
-      if (selected === 'samples')
-        sample.insertBefore(preview, sample.querySelector('.reference-page-code-block-host'));
+      if (selected === 'samples') sample.insertBefore(preview, sampleBody(sample));
       else home.before(preview);
     }
   }, [selected, targets]);
@@ -574,8 +624,7 @@ export function PageTabs({
     const showcase = targets.showcase;
     if (!showcase) return;
     if (selected === 'samples') {
-      const code = showcase.sample.querySelector('.reference-page-code-block-host');
-      showcase.sample.insertBefore(showcase.preview, code);
+      showcase.sample.insertBefore(showcase.preview, sampleBody(showcase.sample));
       return;
     }
     const { parent, nextSibling } = showcase.previewHome;
@@ -653,6 +702,15 @@ export function PageTabs({
           block.host,
           `${targets.prefix}-code-${index}`,
         ),
+      )}
+      {targets.codeBlocks.map(({ example, host }) =>
+        example
+          ? createPortal(
+              <ExampleActions example={example} codeHost={host} />,
+              example.actions,
+              `${targets.prefix}-actions-${example.id}`,
+            )
+          : null,
       )}
     </>
   );

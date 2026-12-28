@@ -85,7 +85,20 @@
 }
 
 .reference-sample-section > .preview + .reference-page-code-block-host,
+.reference-sample-section > .preview + .reference-sample-actions-host,
 .reference-sample-section > .reference-page-code-block-host + .reference-page-code-block-host {
+  border-block-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.reference-sample-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--spacingHorizontalXS);
+  padding: var(--spacingVerticalXS) var(--spacingHorizontalS);
+}
+
+.reference-sample-actions-host + .reference-page-code-block-host:not([hidden]) {
   border-block-start: 1px solid var(--colorNeutralStroke2);
 }
 
