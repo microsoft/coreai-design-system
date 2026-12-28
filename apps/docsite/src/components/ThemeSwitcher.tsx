@@ -130,7 +130,7 @@ export function ThemeSwitcher({ isApplePlatform }: { isApplePlatform: boolean })
     ['Collapse all sections', `${primarySymbol}⇧↑`, `${primary} Shift Up arrow`],
     ['Expand all sections', `${primarySymbol}⇧↓`, `${primary} Shift Down arrow`],
     ['Switch color mode', `${modifierSymbol}M`, `${modifier} M`],
-    ['Search navigation', `${primarySymbol}K`, `${primary} K`],
+    ['Search documentation', `${primarySymbol}K`, `${primary} K`],
   ];
 
   return (
