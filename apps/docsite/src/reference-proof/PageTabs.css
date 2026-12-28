@@ -1,4 +1,4 @@
-/*
+﻿/*
  * Copyright (c) Microsoft Corporation.
  * Licensed under the MIT license.
  */
@@ -217,4 +217,135 @@
   font-size: var(--fontSizeBase600);
   line-height: var(--lineHeightBase600);
   font-weight: var(--fontWeightSemibold);
+}
+
+.reference-shell .site-main:has(.reference-page-introduction--detailed) {
+  max-width: 1180px;
+}
+
+.reference-page-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 200px;
+  align-items: start;
+  gap: 48px;
+}
+
+.reference-page-body__panels {
+  min-width: 0;
+}
+
+.reference-page-contents {
+  position: sticky;
+  top: 24px;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.reference-page-contents__title {
+  margin: 0 0 var(--spacingVerticalS);
+  color: var(--colorNeutralForeground1);
+  font-size: var(--fontSizeBase300);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.reference-page-contents ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-inline-start: 1px solid var(--colorNeutralStroke2);
+}
+
+.reference-shell .reference-page-contents .reference-page-contents__nav a {
+  display: block;
+  margin-inline-start: -1px;
+  padding: 6px var(--spacingHorizontalM);
+  border-inline-start: 2px solid transparent;
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+  text-decoration: none;
+}
+
+.reference-shell .reference-page-contents .reference-page-contents__nav a:hover {
+  color: var(--colorNeutralForeground1);
+}
+
+.reference-shell .reference-page-contents .reference-page-contents__nav a[aria-current] {
+  border-inline-start-color: var(--colorBrandStroke1);
+  color: var(--colorNeutralForeground1);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.reference-page-panel:is([data-page-panel='specifications'], [data-page-panel='accessibility'])
+  > :first-child {
+  margin-block-start: 0;
+}
+
+.reference-page-panel:is([data-page-panel='specifications'], [data-page-panel='accessibility']) {
+  gap: 0;
+}
+
+.reference-page-panel:is([data-page-panel='specifications'], [data-page-panel='accessibility'])
+  .reference-page-code-block-host {
+  margin-block: var(--spacingVerticalM);
+}
+
+@media (max-width: 1280px) {
+  .reference-page-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reference-page-contents {
+    display: none;
+  }
+}
+
+.reference-shell .reference-page-panel[data-page-panel='usage'] > #guidance-live-demo {
+  margin: 0 0 calc(var(--spacingVerticalM) - 48px);
+  color: var(--colorNeutralForeground1);
+  font-size: var(--fontSizeBase400);
+  line-height: var(--lineHeightBase400);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.reference-shell
+  .reference-page-panel:is([data-page-panel='specifications'], [data-page-panel='accessibility'])
+  :is(h2, h3, h4) {
+  color: var(--colorNeutralForeground1);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.reference-shell
+  .reference-page-panel:is([data-page-panel='specifications'], [data-page-panel='accessibility'])
+  h2 {
+  margin-block: 48px var(--spacingVerticalM);
+  font-size: var(--fontSizeBase600);
+  line-height: var(--lineHeightBase600);
+}
+
+.reference-shell
+  .reference-page-panel:is([data-page-panel='specifications'], [data-page-panel='accessibility'])
+  h3 {
+  margin-block: 32px var(--spacingVerticalS);
+  font-size: var(--fontSizeBase500);
+  line-height: var(--lineHeightBase500);
+}
+
+.reference-shell
+  .reference-page-panel:is([data-page-panel='specifications'], [data-page-panel='accessibility'])
+  h4 {
+  margin-block: 24px var(--spacingVerticalXS);
+  font-size: var(--fontSizeBase400);
+  line-height: var(--lineHeightBase400);
+}
+
+.reference-shell
+  .reference-page-panel:is([data-page-panel='specifications'], [data-page-panel='accessibility'])
+  > h2:first-child {
+  margin-block-start: 0;
+}
+
+.reference-shell .reference-page-introduction--detailed .reference-page-tablist {
+  overflow-x: auto;
+  scrollbar-width: none;
 }

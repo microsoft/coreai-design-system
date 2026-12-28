@@ -7,12 +7,28 @@ import { CodeBlock, Tab, TabList } from '@coreai-ds/react-components';
 import { readStoredValue, writeStoredValue, revealFragment } from '../BrowserState.mjs';
 import './PageTabs.css';
 
-export type PageTab = 'usage' | 'samples';
+export type PageTab = 'usage' | 'specifications' | 'samples' | 'accessibility';
+
+const detailedTabLabels: Record<PageTab, string> = {
+  usage: 'Guidelines',
+  specifications: 'Specifications',
+  samples: 'Code',
+  accessibility: 'Accessibility',
+};
+const tabLabels: Record<PageTab, string> = {
+  ...detailedTabLabels,
+  usage: 'Guidance',
+  samples: 'Samples',
+};
 
 export interface PageTabTargets {
   host: HTMLElement;
   usage: HTMLElement;
   samples: HTMLElement;
+  panels: Partial<Record<PageTab, HTMLElement>>;
+  tabs: PageTab[];
+  detailed: boolean;
+  contents?: HTMLElement;
   prefix: string;
   showcase?: {
     host: HTMLElement;
@@ -124,6 +140,16 @@ function removeEmptyGuidanceSections(root: HTMLElement) {
     ) {
       section.remove();
     }
+  }
+}
+
+function inlineCodeBlocks(panel: HTMLElement, codeBlocks: PageTabTargets['codeBlocks']) {
+  for (const pre of panel.querySelectorAll<HTMLElement>('pre')) {
+    const code = pre.querySelector<HTMLElement>('code') ?? pre;
+    const host = document.createElement('div');
+    host.className = 'reference-page-code-block-host';
+    pre.replaceWith(host);
+    codeBlocks.push({ host, code: code.textContent ?? '', language: codeLanguage(code, null) });
   }
 }
 
@@ -248,17 +274,30 @@ export function preparePageTabs(root: HTMLElement): PageTabTargets | null {
   const codeBlocks: PageTabTargets['codeBlocks'] = [];
   const inlinePreviews: PageTabTargets['inlinePreviews'] = [];
   const prefix = `${header.dataset.headingId}-content`;
-  for (const [name, panel] of [
-    ['usage', usage],
-    ['samples', samples],
-  ] as const) {
-    panel.className = 'reference-page-panel';
+  const panels: PageTabTargets['panels'] = { usage, samples };
+  for (const section of introduction.querySelectorAll<HTMLElement>(
+    ':scope > [data-component-tab]',
+  )) {
+    const name = section.dataset.componentTab as PageTab;
+    const panel = document.createElement('div');
+    panel.append(...section.childNodes);
+    inlineCodeBlocks(panel, codeBlocks);
+    panels[name] = panel;
+    section.remove();
+  }
+  const detailed = Boolean(panels.specifications || panels.accessibility);
+  const tabs = (['usage', 'specifications', 'samples', 'accessibility'] as const).filter(
+    (name) => panels[name],
+  );
+  for (const name of tabs) {
+    const panel = panels[name] as HTMLElement;
+    panel.classList.add('reference-page-panel');
     panel.dataset.pagePanel = name;
     panel.id = `${prefix}-${name}-panel`;
     panel.setAttribute('role', 'tabpanel');
     panel.setAttribute('aria-labelledby', `${prefix}-${name}-tab`);
     panel.tabIndex = 0;
-    panel.hidden = name === 'samples';
+    panel.hidden = name !== 'usage';
   }
 
   for (const child of [...introduction.children]) {
@@ -342,25 +381,168 @@ export function preparePageTabs(root: HTMLElement): PageTabTargets | null {
       };
     }
   }
-  introduction.append(host, usage, samples);
-  return { host, usage, samples, prefix, showcase, inlinePreviews, codeBlocks };
+  const panelElements = tabs.map((name) => panels[name] as HTMLElement);
+  if (!detailed) {
+    introduction.append(host, ...panelElements);
+    return {
+      host,
+      usage,
+      samples,
+      panels,
+      tabs,
+      detailed,
+      prefix,
+      showcase,
+      inlinePreviews,
+      codeBlocks,
+    };
+  }
+  const body = document.createElement('div');
+  body.className = 'reference-page-body';
+  const column = document.createElement('div');
+  column.className = 'reference-page-body__panels';
+  column.append(...panelElements);
+  const contents = document.createElement('aside');
+  contents.className = 'reference-page-contents';
+  contents.setAttribute('aria-label', 'On this page');
+  body.append(column, contents);
+  introduction.classList.add('reference-page-introduction--detailed');
+  introduction.append(host, body);
+  return {
+    host,
+    usage,
+    samples,
+    panels,
+    tabs,
+    detailed,
+    contents,
+    prefix,
+    showcase,
+    inlinePreviews,
+    codeBlocks,
+  };
 }
 
 function hashTarget(hash = window.location.hash): HTMLElement | null {
   return revealFragment(hash);
 }
 
+function tabForElement(targets: PageTabTargets, element: HTMLElement | null) {
+  if (!element) return undefined;
+  return targets.tabs.find((name) => targets.panels[name]?.contains(element));
+}
+
 function tabForHash(targets: PageTabTargets): PageTab | undefined {
-  const target = hashTarget();
-  if (!target) return undefined;
-  if (targets.samples.contains(target)) return 'samples';
-  if (targets.usage.contains(target)) return 'usage';
-  return undefined;
+  return tabForElement(targets, hashTarget());
 }
 
 function storedPageTab(targets: PageTabTargets): PageTab | undefined {
   const value = readStoredValue('sessionStorage', `coreai-docsite-page-tab:${targets.prefix}`);
-  return value === 'usage' || value === 'samples' ? value : undefined;
+  return targets.tabs.find((name) => name === value);
+}
+
+interface ContentsEntry {
+  id: string;
+  label: string;
+  level: number;
+}
+
+function contentsEntries(panel: HTMLElement, prefix: string): ContentsEntry[] {
+  const headings = [
+    ...panel.querySelectorAll<HTMLElement>(
+      'h2, h3[id$="best-practices"], .reference-sample-header > h3',
+    ),
+  ].filter(
+    (heading) =>
+      heading.textContent?.trim() &&
+      !heading.closest('.reference-showcase-frame') &&
+      heading.closest('[hidden]') === panel.closest('[hidden]'),
+  );
+  // Code lists every sample; prose tabs list their sections, not the sample labels inside them.
+  const topLevel =
+    panel.dataset.pagePanel === 'samples'
+      ? headings
+      : headings.filter((heading) => !heading.closest('.reference-sample-header'));
+  return topLevel.map((heading, index) => {
+    if (!heading.id) heading.id = `${prefix}-section-${index + 1}`;
+    return { id: heading.id, label: heading.textContent?.trim() ?? '', level: 2 };
+  });
+}
+
+function PageContents({ targets, selected }: { targets: PageTabTargets; selected: PageTab }) {
+  const [entries, setEntries] = React.useState<ContentsEntry[]>([]);
+  const [current, setCurrent] = React.useState<string>();
+  const chosen = React.useRef<string>(undefined);
+  React.useLayoutEffect(() => {
+    const panel = targets.panels[selected];
+    setEntries(panel ? contentsEntries(panel, `${targets.prefix}-${selected}`) : []);
+  }, [selected, targets]);
+  React.useEffect(() => {
+    if (!entries.length) return;
+    let frame = 0;
+    const update = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        const headings = entries.flatMap((entry) => {
+          const heading = document.getElementById(entry.id);
+          return heading ? [{ id: entry.id, top: heading.getBoundingClientRect().top }] : [];
+        });
+        const visible = (id?: string) =>
+          headings.some(
+            (heading) => heading.id === id && heading.top >= 0 && heading.top < innerHeight,
+          );
+        // A clicked entry stays current while its heading is visible, even if it cannot reach the top.
+        if (visible(chosen.current)) {
+          setCurrent(chosen.current);
+          return;
+        }
+        chosen.current = undefined;
+        const scroller =
+          targets.panels[selected]?.closest('.app-page') ?? document.scrollingElement;
+        const atEnd =
+          scroller &&
+          scroller.scrollTop > 0 &&
+          scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 4;
+        let active = headings[0]?.id;
+        for (const heading of headings) if (heading.top <= 120) active = heading.id;
+        if (atEnd)
+          active = headings.filter((heading) => heading.top < innerHeight).at(-1)?.id ?? active;
+        setCurrent(active);
+      });
+    };
+    update();
+    document.addEventListener('scroll', update, { capture: true, passive: true });
+    window.addEventListener('resize', update);
+    return () => {
+      cancelAnimationFrame(frame);
+      document.removeEventListener('scroll', update, { capture: true });
+      window.removeEventListener('resize', update);
+    };
+  }, [entries, selected, targets]);
+  if (!entries.length) return null;
+  return (
+    <nav className="reference-page-contents__nav" aria-labelledby={`${targets.prefix}-contents`}>
+      <p className="reference-page-contents__title" id={`${targets.prefix}-contents`}>
+        On this page
+      </p>
+      <ul>
+        {entries.map((entry) => (
+          <li key={entry.id}>
+            <a
+              href={`#${entry.id}`}
+              aria-current={entry.id === current ? 'location' : undefined}
+              onClick={() => {
+                chosen.current = entry.id;
+                setCurrent(entry.id);
+              }}
+            >
+              {entry.label}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
 }
 
 export function PageTabs({
@@ -376,8 +558,10 @@ export function PageTabs({
     () => tabForHash(targets) ?? storedPageTab(targets) ?? 'usage',
   );
   React.useLayoutEffect(() => {
-    targets.usage.hidden = selected !== 'usage';
-    targets.samples.hidden = selected !== 'samples';
+    for (const name of targets.tabs) {
+      const panel = targets.panels[name];
+      if (panel) panel.hidden = selected !== name;
+    }
   }, [selected, targets]);
   React.useLayoutEffect(() => {
     for (const { preview, home, sample } of targets.inlinePreviews) {
@@ -423,8 +607,8 @@ export function PageTabs({
       const url = new URL(link.href);
       if (url.origin !== location.origin || url.pathname !== location.pathname || !url.hash) return;
       const element = hashTarget(url.hash);
-      if (element && targets.samples.contains(element)) setSelected('samples');
-      else if (element && targets.usage.contains(element)) setSelected('usage');
+      const tab = tabForElement(targets, element);
+      if (tab) setSelected(tab);
       if (element) requestAnimationFrame(() => element.scrollIntoView({ block: 'start' }));
     };
     window.addEventListener('hashchange', revealHash);
@@ -445,17 +629,20 @@ export function PageTabs({
         selectedValue={selected}
         onTabSelect={(_, data) => setSelected(data.value as PageTab)}
       >
-        {(['usage', 'samples'] as const).map((value) => (
+        {targets.tabs.map((value) => (
           <Tab
             key={value}
             value={value}
             id={`${targets.prefix}-${value}-tab`}
             aria-controls={`${targets.prefix}-${value}-panel`}
           >
-            {value === 'usage' ? 'Guidance' : 'Samples'}
+            {(targets.detailed ? detailedTabLabels : tabLabels)[value]}
           </Tab>
         ))}
       </TabList>
+      {targets.contents
+        ? createPortal(<PageContents targets={targets} selected={selected} />, targets.contents)
+        : null}
       {targets.codeBlocks.map((block, index) =>
         createPortal(
           <CodeBlock

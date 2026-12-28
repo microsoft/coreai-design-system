@@ -33,6 +33,14 @@ try {
       continue;
     }
     tabbedPages++;
+    // Detailed component pages use Carbon-style labels and add generated Specifications/Accessibility tabs.
+    const detailed = Boolean(record.details);
+    const usageName = detailed ? 'Guidelines' : 'Guidance';
+    const samplesName = detailed ? 'Code' : 'Samples';
+    const generatedTabs = [...html.matchAll(/data-component-tab="([a-z]+)"/g)].map(
+      (match) => match[1],
+    );
+    assert.equal(detailed, generatedTabs.length > 0, `${record.id}: details match generated tabs`);
     assert.equal(
       await page
         .locator('main')
@@ -78,13 +86,28 @@ try {
       0,
       `${record.id}: Usage has no headings orphaned by Samples`,
     );
-    assert.equal(await tabs.getByRole('tab').count(), 2);
-    for (const name of ['Guidance', 'Samples'])
+    assert.equal(await tabs.getByRole('tab').count(), 2 + generatedTabs.length);
+    for (const name of [usageName, samplesName])
       assert.equal(await tabs.getByRole('tab', { name, exact: true }).count(), 1);
     assert.equal(
-      await tabs.getByRole('tab', { name: 'Guidance' }).getAttribute('aria-selected'),
+      await tabs.getByRole('tab', { name: usageName }).getAttribute('aria-selected'),
       'true',
     );
+    for (const name of generatedTabs) {
+      const panel = page.locator(`[data-page-panel="${name}"]`);
+      assert.ok(!(await panel.isVisible()), `${record.id}: ${name} starts hidden`);
+      assert.equal(
+        await panel.locator('.reference-page-code-block').count(),
+        await page.evaluate(
+          ({ sourceHtml, name }) =>
+            new globalThis.DOMParser()
+              .parseFromString(sourceHtml, 'text/html')
+              .querySelectorAll(`[data-component-tab="${name}"] pre`).length,
+          { sourceHtml: html, name },
+        ),
+        `${record.id}: ${name} code uses the shared CodeBlock`,
+      );
+    }
     assert.ok(await usage.isVisible());
     assert.ok(!(await samples.isVisible()));
     assert.equal(
@@ -173,7 +196,12 @@ try {
       const original = new globalThis.DOMParser().parseFromString(sourceHtml, 'text/html');
       const sources = (document) =>
         [...document.querySelectorAll('pre')]
-          .filter((element) => !element.closest('[data-example-id]'))
+          .filter(
+            (element) =>
+              !element.closest(
+                '[data-example-id], [data-component-tab], [data-page-panel="specifications"], [data-page-panel="accessibility"]',
+              ),
+          )
           .map((element) => element.textContent)
           .sort();
       const downloads = [
@@ -203,7 +231,7 @@ try {
     assert.equal(await page.locator('[data-example-id]').count(), record.examples.length);
     checks += await assertReferenceTextTokens(page, record.id);
     checks += await assertReferenceTypography(page, record.id);
-    await tabs.getByRole('tab', { name: 'Samples' }).click();
+    await tabs.getByRole('tab', { name: samplesName }).click();
     assert.ok(await samples.isVisible());
     assert.ok(!(await usage.isVisible()));
     assert.equal(page.url(), url.href, 'Tab selection does not create another page');
@@ -322,7 +350,7 @@ try {
       `${record.id}: every Samples section starts with an h3-or-lower label`,
     );
     for (const value of ['usage', 'samples']) {
-      const tab = tabs.getByRole('tab', { name: value === 'usage' ? 'Guidance' : 'Samples' });
+      const tab = tabs.getByRole('tab', { name: value === 'usage' ? usageName : samplesName });
       assert.equal(
         await tab.getAttribute('aria-controls'),
         await page.locator(`[data-page-panel="${value}"]`).getAttribute('id'),
@@ -337,7 +365,7 @@ try {
       originalMarkdown,
       new RegExp(`# ${record.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
     );
-    await tabs.getByRole('tab', { name: 'Guidance' }).click();
+    await tabs.getByRole('tab', { name: usageName }).click();
     assert.equal(await page.locator('[data-preview-error]').count(), 0);
   }
   assert.ok(tabbedPages > 80, 'Cover the component, template, foundation and code-guide catalog');
@@ -355,16 +383,14 @@ try {
         await page.goto(new URL(route, root).href);
         await page.locator('[data-reference-ready="true"]').waitFor();
         const tabs = page.locator('.reference-page-tabs');
-        await tabs.getByRole('tab', { name: 'Guidance' }).focus();
+        await tabs.getByRole('tab').first().focus();
         await page.keyboard.press('ArrowRight');
         await page.keyboard.press('Enter');
-        await page.waitForFunction(
-          () => globalThis.document.querySelector('[data-page-panel="samples"]')?.hidden === false,
-        );
-        assert.equal(
-          await tabs.getByRole('tab', { name: 'Samples' }).getAttribute('aria-selected'),
-          'true',
-        );
+        const second = tabs.getByRole('tab').nth(1);
+        assert.equal(await second.getAttribute('aria-selected'), 'true');
+        await page
+          .locator(`#${await second.getAttribute('aria-controls')}`)
+          .waitFor({ state: 'visible' });
         checks += await assertReferenceTextTokens(page, `${mode}/${width}/${route}`);
         checks += await assertReferenceTypography(page, `${mode}/${width}/${route}`);
         assert.ok(
@@ -430,7 +456,7 @@ try {
 
   await page
     .locator('.reference-page-tabs')
-    .getByRole('tab', { name: 'Samples', exact: true })
+    .getByRole('tab', { name: 'Code', exact: true })
     .click();
   await page.reload();
   await page.locator('[data-reference-ready="true"]').waitFor();
