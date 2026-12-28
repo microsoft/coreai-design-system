@@ -223,8 +223,32 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--spacingHorizontalS);
+  gap: var(--spacingVerticalS) var(--spacingHorizontalS);
   margin-block-start: var(--spacingVerticalM);
+}
+
+.reference-shell .page-libraries .page-libraries__heading {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+}
+
+.reference-shell .page-libraries .page-libraries__title {
+  display: flex;
+  align-items: center;
+  gap: var(--spacingHorizontalS);
+  margin: 0;
+}
+
+.page-libraries__logo {
+  width: 20px;
+  height: 20px;
+}
+
+.page-libraries__links {
+  display: flex;
+  flex-wrap: wrap;
 }
 
 .page-libraries__link svg {
@@ -232,19 +256,77 @@
   height: 16px;
 }
 
-.page-libraries__implementation {
-  margin-inline-start: var(--spacingHorizontalXS);
-}
-
 .reference-page-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 200px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
-  gap: 48px;
 }
 
 .reference-page-body__panels {
   min-width: 0;
+}
+
+/* Carbon-style 16-column grid: content spans 12, the library card and contents nav share the last 4. */
+@media (min-width: 1281px) {
+  .reference-shell .site-main {
+    --docsite-grid-gap: var(--spacingHorizontalXXXL);
+  }
+
+  .reference-shell .reference-page-introduction > .page-header:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    column-gap: var(--docsite-grid-gap);
+    align-items: start;
+  }
+
+  .reference-shell .reference-page-introduction > .page-header > * {
+    grid-column: 1 / span 12;
+  }
+
+  .reference-shell .reference-page-introduction > .page-header > .page-summary {
+    grid-column: 1 / span 8;
+  }
+
+  .reference-shell .reference-page-introduction > .page-header > .page-libraries {
+    flex-direction: column;
+    align-items: stretch;
+    grid-column: 13 / -1;
+    grid-row: 1 / span 2;
+    margin: 0;
+  }
+
+  .reference-shell .page-libraries .page-libraries__heading {
+    justify-content: space-between;
+  }
+
+  .reference-shell .page-libraries .page-libraries__trigger {
+    justify-content: space-between;
+    text-align: start;
+  }
+
+  .page-libraries__links {
+    margin-inline-start: calc(-1 * var(--spacingHorizontalM));
+  }
+
+  .reference-page-body {
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    column-gap: var(--docsite-grid-gap);
+  }
+
+  .reference-page-body__panels {
+    grid-column: 1 / span 12;
+  }
+
+  .reference-page-body > .reference-page-contents {
+    grid-column: 13 / -1;
+  }
+
+  .reference-shell
+    .reference-page-introduction:not(.reference-page-introduction--detailed)
+    > .reference-page-panel {
+    max-width: calc((100% - 15 * var(--docsite-grid-gap)) / 16 * 12 + 11 * var(--docsite-grid-gap));
+  }
 }
 
 .reference-page-contents {
@@ -304,10 +386,6 @@
 }
 
 @media (max-width: 1280px) {
-  .reference-page-body {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
   .reference-page-contents {
     display: none;
   }

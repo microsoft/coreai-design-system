@@ -18,6 +18,7 @@ import { DocumentText20Regular } from '@fluentui/react-icons';
 import { MarkdownActions } from '../components/MarkdownActions';
 import { readStoredValue, writeStoredValue } from '../BrowserState.mjs';
 import {
+  CoreAILogo,
   ExternalIcon,
   FigmaLogo,
   FluentLogo,
@@ -96,6 +97,17 @@ function LibrarySelector({ title, libraries }: { title: string; libraries: PageL
   const selected = libraries.find((library) => library.id === selectedId) ?? libraries[0];
   return (
     <div className="page-libraries" role="group" aria-label={`${title} library`}>
+      <div className="page-libraries__heading">
+        <Text as="p" className="page-libraries__title" weight="semibold" foreground={1}>
+          <CoreAILogo className="page-libraries__logo" />
+          CoreAI
+        </Text>
+        {selected.implementation ? (
+          <Tag size="small" appearance="outline" className="page-libraries__implementation">
+            {selected.implementation}
+          </Tag>
+        ) : null}
+      </div>
       <Menu checkedValues={{ library: [selected.id] }}>
         <MenuTrigger disableButtonEnhancement>
           <MenuButton
@@ -125,24 +137,21 @@ function LibrarySelector({ title, libraries }: { title: string; libraries: PageL
           </MenuList>
         </MenuPopover>
       </Menu>
-      {selected.links.map((link) => (
-        <LinkButton
-          key={link.kind}
-          href={link.href}
-          external={new URL(link.href).origin !== window.location.origin}
-          appearance="subtle"
-          shape="rounded"
-          icon={link.kind === 'github' ? <GitHubLogo /> : <StorybookLogo />}
-          className="page-libraries__link"
-        >
-          {link.label}
-        </LinkButton>
-      ))}
-      {selected.implementation ? (
-        <Tag size="small" appearance="outline" className="page-libraries__implementation">
-          {selected.implementation}
-        </Tag>
-      ) : null}
+      <div className="page-libraries__links">
+        {selected.links.map((link) => (
+          <LinkButton
+            key={link.kind}
+            href={link.href}
+            external={new URL(link.href).origin !== window.location.origin}
+            appearance="subtle"
+            shape="rounded"
+            icon={link.kind === 'github' ? <GitHubLogo /> : <StorybookLogo />}
+            className="page-libraries__link"
+          >
+            {link.label}
+          </LinkButton>
+        ))}
+      </div>
     </div>
   );
 }
