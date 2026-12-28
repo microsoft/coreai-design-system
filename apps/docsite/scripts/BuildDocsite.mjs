@@ -379,6 +379,26 @@ function packageManifest(name) {
   return JSON.parse(require('node:fs').readFileSync(filename, 'utf8'));
 }
 
+/** Installed version of a package whose exports may hide package.json. */
+function installedVersion(name) {
+  try {
+    return packageManifest(name).version;
+  } catch (error) {
+    if (error?.code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED') throw error;
+  }
+  let directory = path.dirname(fileURLToPath(import.meta.resolve(name)));
+  for (;;) {
+    const filename = path.join(directory, 'package.json');
+    const manifest = require('node:fs').existsSync(filename)
+      ? JSON.parse(require('node:fs').readFileSync(filename, 'utf8'))
+      : undefined;
+    if (manifest?.name === name) return manifest.version;
+    const parent = path.dirname(directory);
+    if (parent === directory) throw new Error(`Cannot find the installed version of ${name}.`);
+    directory = parent;
+  }
+}
+
 function packageName(specifier) {
   return specifier
     .split('/')
@@ -916,9 +936,24 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
     `import type { FoundationData } from '../../src/reference-proof/FoundationTypes';\nexport const foundationData = ${JSON.stringify(foundationData, null, 2)} satisfies FoundationData;\n`,
   );
   const runtimeConfigFile = path.join(cacheDirectory, 'runtime-config.ts');
+  const exportTooling = [
+    '@types/react',
+    '@types/react-dom',
+    '@vitejs/plugin-react',
+    'typescript',
+    'vite',
+  ];
   await fs.writeFile(
     runtimeConfigFile,
-    `export const storybookBase = ${JSON.stringify(storybookPublished ? `${basePath}storybook/` : '')};\n`,
+    [
+      `export const storybookBase = ${JSON.stringify(storybookPublished ? `${basePath}storybook/` : '')};`,
+      `export const packageVersions: Record<string, string> = ${JSON.stringify({
+        ...metadata.versions,
+        ...Object.fromEntries(exportTooling.map((name) => [name, installedVersion(name)])),
+      })};`,
+      `export const providerSource = ${JSON.stringify(providerSource)};`,
+      '',
+    ].join('\n'),
   );
   const generated = await standaloneSections({
     appRoot,

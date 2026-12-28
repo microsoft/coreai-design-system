@@ -16,4 +16,8 @@ declare module 'virtual:reference-foundation-data' {
 declare module 'virtual:docsite-runtime-config' {
   /** Base URL of the published Storybook, or an empty string when the build omits it. */
   export const storybookBase: string;
+  /** Exact versions of example dependencies and project tooling, keyed by package name. */
+  export const packageVersions: Record<string, string>;
+  /** App.tsx that renders `./Example` inside the CoreAI provider. */
+  export const providerSource: string;
 }

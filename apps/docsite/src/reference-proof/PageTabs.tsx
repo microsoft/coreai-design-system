@@ -703,10 +703,10 @@ export function PageTabs({
           `${targets.prefix}-code-${index}`,
         ),
       )}
-      {targets.codeBlocks.map(({ example, host }) =>
+      {targets.codeBlocks.map(({ example, host, code }) =>
         example
           ? createPortal(
-              <ExampleActions example={example} codeHost={host} />,
+              <ExampleActions example={example} code={code} codeHost={host} />,
               example.actions,
               `${targets.prefix}-actions-${example.id}`,
             )

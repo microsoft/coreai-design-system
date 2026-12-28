@@ -3,17 +3,20 @@
 
 import * as React from 'react';
 import { Button, LinkButton } from '@coreai-ds/react-components';
-import { Code16Regular, WindowNew16Regular } from '@fluentui/react-icons';
+import { Code16Regular, Flash16Regular, WindowNew16Regular } from '@fluentui/react-icons';
 import { storybookBase } from 'virtual:docsite-runtime-config';
 import { fragmentId } from '../BrowserState.mjs';
 import type { SampleExample } from './PageTabs';
+import { openInStackBlitz } from './StackBlitz';
 
 /** Actions under a live example; the source starts collapsed when a preview is shown. */
 export function ExampleActions({
   example,
+  code,
   codeHost,
 }: {
   example: SampleExample;
+  code: string;
   codeHost: HTMLElement;
 }) {
   const [expanded, setExpanded] = React.useState(
@@ -32,6 +35,21 @@ export function ExampleActions({
 
   return (
     <div className="reference-sample-actions" role="group" aria-label={`${example.name} actions`}>
+      <Button
+        appearance="subtle"
+        size="small"
+        icon={<Flash16Regular />}
+        onClick={() => {
+          const page = document.querySelector('h1')?.textContent?.trim();
+          openInStackBlitz({
+            code,
+            title: page ? `CoreAI ${page}: ${example.name}` : `CoreAI: ${example.name}`,
+            description: `CoreAI Design System example ${example.id}`,
+          });
+        }}
+      >
+        Open in StackBlitz
+      </Button>
       {storybookBase ? (
         <LinkButton
           className="reference-sample-action"
