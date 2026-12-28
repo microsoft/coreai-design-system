@@ -50,6 +50,7 @@ import {
 } from './PageTemplate.mjs';
 import { stripPresentationMarkers } from './StandaloneMarkdown.mjs';
 import { groupNavigationEntries } from '../src/reference-proof/Navigation.mjs';
+import { buildPlayground } from './BuildPlayground.mjs';
 export { escapeHtml, codeFence } from './PageTemplate.mjs';
 
 export const appRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -1095,6 +1096,24 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.writeFile(target, content);
   };
+  await write(
+    'playground/index.html',
+    await buildPlayground({
+      appRoot,
+      basePath,
+      outDir,
+      runtimeConfigFile,
+      initialThemeScript: assets.initialThemeScript,
+      themeStyles: (css) =>
+        initialThemeStyles(
+          {
+            coreai: { light: coreaiLightTheme, dark: coreaiDarkTheme },
+            azure: { light: azureLightTheme, dark: azureDarkTheme },
+          },
+          css,
+        ),
+    }),
+  );
   for (const icon of illiconEntries) {
     await write(
       `assets/illicons/${icon.file}`,

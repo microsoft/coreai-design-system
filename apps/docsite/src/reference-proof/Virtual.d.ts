@@ -21,3 +21,10 @@ declare module 'virtual:docsite-runtime-config' {
   /** App.tsx that renders `./Example` inside the CoreAI provider. */
   export const providerSource: string;
 }
+
+declare module 'virtual:playground-icons' {
+  /** Icon atom file stems for each icon family (an icon export without its size and variant). */
+  export const iconFamilies: Record<string, readonly string[]>;
+  /** Loads one @fluentui/react-icons atom module, which exports every size and variant. */
+  export function loadIconAtom(stem: string): Promise<Record<string, unknown>>;
+}

@@ -42,6 +42,8 @@ subsequent builds use the pinned local checkout.
   included at build time rather than copied by authors.
 - Build and source tooling: [`scripts/`](scripts).
 - React presentation: [`src/reference-proof/`](src/reference-proof).
+- Example playground: [`src/playground/`](src/playground), built separately by
+  [`scripts/BuildPlayground.mjs`](scripts/BuildPlayground.mjs).
 - Shared theme and UI components: [`src/theme/`](src/theme) and
   [`src/components/`](src/components).
 
@@ -123,6 +125,7 @@ The static output includes:
 | `source/examples/*.tsx`                          | Complete generated example modules                                |
 | `source/templates/`                              | Complete copy-and-adapt template files                            |
 | `source/setup/App.tsx`                           | Provider setup                                                    |
+| `playground/` and `assets/playground/`           | Editable example playground and its lazily loaded modules         |
 | `source/package/SKILL.md` and `agent-prompt.txt` | Build-stamped repository skill and install/update starter prompt  |
 | `THIRD-PARTY-NOTICES.txt` and `third-party/`     | Dependency attribution and license material                       |
 | `.nojekyll`                                      | Direct static publishing                                          |
@@ -201,6 +204,14 @@ from the repository root to check search against the navigation tree, deleted
 routes, React Router redirects, every published page, both themes, client
 navigation, history, keyboard controls, and mobile navigation. Pass the deployment
 prefix in the URL when previewing a prefixed build.
+
+`playground/?example=<id>` opens a published example in an editable playground.
+It compiles TypeScript and JSX in the browser with sucrase, re-runs after typing
+stops, and previews in a selectable CoreAI or Azure theme. Examples can import the
+CoreAI and Fluent packages the docsite already bundles; each Fluent icon family
+loads only when the code names it. Copy link stores edited code in the URL
+fragment, so it never reaches the server. The playground is a separate Vite build
+because it keeps CoreAI and Fluent whole for arbitrary examples.
 
 ```powershell
 npm --workspace apps/docsite test
