@@ -784,6 +784,17 @@
   letter-spacing: 0.0575em;
 }
 
+/* Keep the provider's size-based tracking ramp off the labels so static and hydrated widths match. */
+.reference-search-fallback .app-sidenav__search-shortcut > * {
+  letter-spacing: inherit;
+}
+
+/* The static fallback carries both modifier labels; initial-theme.mjs sets data-platform before paint. */
+:root:not([data-platform='apple']) [data-shell-fallback] .app-sidenav__search-shortcut-command,
+:root[data-platform='apple'] [data-shell-fallback] .app-sidenav__search-shortcut-control {
+  display: none;
+}
+
 .reference-theme-fallback {
   display: flex;
   align-items: center;

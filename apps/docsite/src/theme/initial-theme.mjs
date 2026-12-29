@@ -6,6 +6,10 @@ import { createCustomBrand, DEFAULT_CUSTOM_COLOR } from './custom-brand.mjs';
 
 const root = globalThis.document.documentElement;
 root.dataset.referenceEnhanced = 'true';
+// Lets the static search shortcut show the same key as the hydrated one before first paint.
+root.dataset.platform = /Mac|iPhone|iPad|iPod/.test(globalThis.navigator.platform)
+  ? 'apple'
+  : 'other';
 globalThis.window.addEventListener(
   'error',
   (event) => {
