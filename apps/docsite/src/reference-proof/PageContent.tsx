@@ -26,6 +26,7 @@ import {
 } from './PagePresentation';
 import type { PageWidgetProps } from './FoundationViews';
 import { PageTabs, preparePageTabs, type PageTab, type PageTabTargets } from './PageTabs';
+import { ComponentAnatomy } from './ComponentAnatomy';
 
 const standaloneViewNames = new Set([
   'resources',
@@ -192,6 +193,7 @@ export function PageContent({
   const [widgets, setWidgets] = React.useState<
     { name: string; element: HTMLElement; sourceHtml: string }[]
   >([]);
+  const [anatomies, setAnatomies] = React.useState<HTMLElement[]>([]);
   const [views, setViews] = React.useState<Record<string, React.ComponentType<PageWidgetProps>>>(
     {},
   );
@@ -226,8 +228,10 @@ export function PageContent({
         return { name, element, sourceHtml: element.innerHTML };
       },
     );
+    const anatomyTargets = [...root.querySelectorAll<HTMLElement>('[data-anatomy-example]')];
     header.replaceChildren();
     resources?.replaceChildren();
+    setAnatomies([]);
     setTargets(null);
     setExamples({});
     setLoadError(undefined);
@@ -276,6 +280,7 @@ export function PageContent({
             )?.dataset.exampleId,
           );
         }
+        setAnatomies(anatomyTargets.filter((target) => root.contains(target)));
         setTargets(portalTargets.filter((container) => root.contains(container)));
         onReady(page);
       })
@@ -401,6 +406,17 @@ export function PageContent({
             );
           })
         : null}
+      {anatomies.map((target) => {
+        const id = target.dataset.anatomyExample;
+        const component = target.dataset.anatomyComponent;
+        if (!id || !component || !examples[id]) return null;
+        return createPortal(
+          <ComponentAnatomy key={id} target={target} component={component}>
+            {renderExample(id)}
+          </ComponentAnatomy>,
+          target,
+        );
+      })}
       {targets?.map((container) => {
         const id = container.dataset.exampleId;
         const showcasePreview = pageTabs?.showcase?.preview === container;

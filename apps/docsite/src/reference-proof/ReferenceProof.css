@@ -1589,3 +1589,70 @@
 .reference-shell #guidance-related-components + ul > li > a:focus-visible {
   outline: none;
 }
+
+.reference-shell .reference-anatomy__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(200px, 1fr);
+  gap: var(--spacingHorizontalXXL);
+  align-items: start;
+  margin-block-end: var(--spacingVerticalXXL);
+}
+
+.reference-shell .reference-anatomy__figure {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 200px;
+  padding: var(--spacingVerticalXXXL) var(--spacingHorizontalXXXL);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusLarge);
+  background: var(--colorNeutralBackground2);
+}
+
+.reference-shell .reference-anatomy__stage {
+  pointer-events: none;
+}
+
+.reference-shell .reference-anatomy__stage--fill {
+  inline-size: 100%;
+}
+
+.reference-shell .reference-anatomy__box {
+  position: absolute;
+  border: var(--strokeWidthThin) dashed var(--colorBrandStroke1);
+  border-radius: var(--borderRadiusSmall);
+  pointer-events: none;
+}
+
+.reference-shell .reference-anatomy__marker {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  inline-size: 20px;
+  block-size: 20px;
+  border-radius: var(--borderRadiusCircular);
+  background: var(--colorBrandBackground);
+  color: var(--colorNeutralForegroundOnBrand);
+  font-size: var(--fontSizeBase100);
+  font-weight: var(--fontWeightSemibold);
+  line-height: 1;
+}
+
+.reference-shell .reference-anatomy__legend {
+  display: grid;
+  gap: var(--spacingVerticalS);
+  margin: 0;
+  padding-inline-start: var(--spacingHorizontalXL);
+}
+
+.reference-shell .reference-anatomy__legend code {
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase200);
+}
+
+@media (max-width: 900px) {
+  .reference-shell .reference-anatomy__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

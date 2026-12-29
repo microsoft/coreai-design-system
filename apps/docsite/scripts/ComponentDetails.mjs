@@ -444,6 +444,7 @@ export async function readComponentDetails({
   ];
 
   return {
+    name,
     origin,
     libraries,
     specificationsMarkdown,

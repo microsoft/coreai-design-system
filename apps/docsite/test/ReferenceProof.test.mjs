@@ -19,6 +19,7 @@ import {
   pageMarkdown,
   exampleHeadingHtml,
   componentPageGuidanceHtml,
+  anatomyHtml,
   scopeExampleIds,
   initialThemeStyles,
   searchableGuidance,
@@ -569,4 +570,12 @@ test('related components render before resources and must name another page', ()
   assert.equal(pages[1].guidance.includes('Related components'), false);
   assert.throws(() => addRelatedSections([page('Menu', ['Missing'])], {}), /related page Missing/);
   assert.throws(() => addRelatedSections([page('Menu', ['Menu'])], {}), /related page Menu/);
+});
+
+test('anatomy target starts hidden so pages without Fluent slots stay unchanged', () => {
+  assert.equal(anatomyHtml(undefined, 'Button'), '');
+  assert.equal(anatomyHtml('card-default', undefined), '');
+  const html = anatomyHtml('card-default', 'Card');
+  assert.match(html, /<h2 id="specifications-anatomy" hidden>Anatomy<\/h2>/);
+  assert.match(html, /data-anatomy-example="card-default" data-anatomy-component="Card" hidden/);
 });

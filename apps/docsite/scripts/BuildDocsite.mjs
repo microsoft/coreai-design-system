@@ -488,12 +488,18 @@ function libraryLinksMarkdown(libraries) {
     .join('\n');
 }
 
-function componentTabHtml(name, markdown) {
+function componentTabHtml(name, markdown, leadingHtml = '') {
   if (!markdown) return '';
   const html = renderGuidance(markdown)
     .html.replaceAll('id="guidance-', `id="${name}-`)
     .replaceAll('href="#guidance-', `href="#${name}-`);
-  return `<section class="reference-component-tab" data-component-tab="${name}">${html}</section>`;
+  return `<section class="reference-component-tab" data-component-tab="${name}">${leadingHtml}${html}</section>`;
+}
+
+// Hidden until the client finds at least two named Fluent slots in the rendered example.
+export function anatomyHtml(exampleId, componentName) {
+  if (!exampleId || !componentName) return '';
+  return `<h2 id="specifications-anatomy" hidden>Anatomy</h2><div class="reference-anatomy" data-anatomy-example="${escapeHtml(exampleId)}" data-anatomy-component="${escapeHtml(componentName)}" hidden></div>`;
 }
 
 function implementationMarkdown(page, metadata, extension = '.md') {
@@ -630,7 +636,7 @@ export function componentPageGuidanceHtml(page, metadata) {
       : '',
   ].join('');
   const statusHeader = header.replace('data-page-header', `data-page-header${status}`);
-  return `<div class="reference-page-introduction${page.layout ? ` reference-page--${page.layout}` : ''}${details ? ' reference-page--detailed' : ''}">${details ? statusHeader.replace(/<\/header>$/, `${libraryLinksHtml(details.libraries)}</header>`) : statusHeader}${details && basic ? '<h2 id="guidance-live-demo">Live demo</h2>' : ''}${basic ? exampleHtml(basic, metadata.basePath, true) : ''}${pageTemplateResources(page, metadata)}<div class="component-markdown">${guidanceHtml}</div>${api ? `<section class="reference-api"><details><summary><strong>API reference</strong><span>Generated CoreAI prop and type summaries</span></summary><div class="reference-api__content">${renderGuidance(api).html}</div></details></section>` : ''}${details ? componentTabHtml('specifications', details.specificationsMarkdown) + componentTabHtml('accessibility', details.accessibilityMarkdown) : ''}</div>`;
+  return `<div class="reference-page-introduction${page.layout ? ` reference-page--${page.layout}` : ''}${details ? ' reference-page--detailed' : ''}">${details ? statusHeader.replace(/<\/header>$/, `${libraryLinksHtml(details.libraries)}</header>`) : statusHeader}${details && basic ? '<h2 id="guidance-live-demo">Live demo</h2>' : ''}${basic ? exampleHtml(basic, metadata.basePath, true) : ''}${pageTemplateResources(page, metadata)}<div class="component-markdown">${guidanceHtml}</div>${api ? `<section class="reference-api"><details><summary><strong>API reference</strong><span>Generated CoreAI prop and type summaries</span></summary><div class="reference-api__content">${renderGuidance(api).html}</div></details></section>` : ''}${details ? componentTabHtml('specifications', details.specificationsMarkdown, anatomyHtml(basic?.id, details.name)) + componentTabHtml('accessibility', details.accessibilityMarkdown) : ''}</div>`;
 }
 
 export function initialThemeStyles(themes, stylesheets) {
