@@ -8,7 +8,7 @@
 | Foreground 2     | colorNeutralForeground2       | Body text, default content |
 | Foreground 3     | colorNeutralForeground3       | Timestamps, metadata       |
 | Foreground 4     | colorNeutralForeground4       | Disabled, placeholder      |
-| Brand Foreground | colorBrandForeground1         | Brand-colored emphasis     |
-| Brand Link       | colorBrandForegroundLink      | Interactive link text      |
+| Brand foreground | colorBrandForeground1         | Brand-colored emphasis     |
+| Brand link       | colorBrandForegroundLink      | Interactive link text      |
 | Brand background | colorBrandBackground          | Brand as background        |
 | On brand         | colorNeutralForegroundOnBrand | Text on brand backgrounds  |

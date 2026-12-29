@@ -83,12 +83,12 @@ const textTokens = [
     token: 'colorNeutralForeground4',
   },
   {
-    name: 'Brand Foreground',
+    name: 'Brand foreground',
     description: 'Brand-colored emphasis',
     token: 'colorBrandForeground1',
   },
   {
-    name: 'Brand Link',
+    name: 'Brand link',
     description: 'Interactive link text',
     token: 'colorBrandForegroundLink',
   },
@@ -498,7 +498,7 @@ export function Colors() {
           <Section title="Text Colors">
             <TextTable rows={textRows} />
           </Section>
-          <Section title="Data Visualization">
+          <Section title="Data visualization">
             <DataVizTable />
           </Section>
           <Section title="Color Usage Balance">

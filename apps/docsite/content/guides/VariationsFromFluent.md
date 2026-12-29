@@ -17,11 +17,11 @@ reference:
 
 This document inventories how `@coreai-ds/react-components` differs from using Fluent UI v9 directly, organized by component or component family.
 
-For more details, see the storybook for each component
+For more details, see the Storybook page for each component.
 
 ## Global platform behavior
 
-**Files:** `src/theme.ts`, `src/CoreAIFluentProvider.tsx`, `src/styleHooks.ts`, `src/index.ts`, `src/globalStyles.ts`, `src/FluentThemeModeContext.tsx`
+**Files:** `src/theme/theme.ts`, `src/theme/azureTheme.ts`, `src/contexts/CoreAIFluentProvider.tsx`, `src/contexts/styleHooks.ts`, `src/contexts/withComponentDefaults.ts`, `src/index.ts`, `src/theme/globalStyles.ts`, `src/contexts/FluentThemeModeContext.tsx`
 
 - CoreAI theme tokens differ from stock Fluent (brand ramp, light/dark token overrides, Aptos fonts, plus CoreAI interactive background tokens).
 - Azure theme (`azureLightTheme` / `azureDarkTheme`) uses the Azure/Coherence brand ramp with CoreAI's shared neutral palette, fonts, and interactive tokens. Specific dark-theme link and brand foreground/background pairs are adjusted for WCAG AA text contrast.
@@ -34,20 +34,20 @@ For more details, see the storybook for each component
 
 ## Button family (`Button`, `CompoundButton`, `MenuButton`, `SplitButton`, `ToggleButton`)
 
-**Files:** `src/componentDefaults.ts`, `src/components/Button.styles.ts`, `src/styleHooks.ts`
+**Files:** `src/components/Button.ts`, `src/components/CompoundButton.ts`, `src/components/MenuButton.ts`, `src/components/SplitButton.ts`, `src/components/ToggleButton.ts`, `src/components/Button.styles.ts`, `src/contexts/styleHooks.ts`
 
 - Default `shape="circular"` for all listed Button-family wrappers.
 - Style-hook override sets default min-width to `40px` (instead of Fluent `96px`) for non-icon-only variants.
 
 ## `SwatchPicker`
 
-**Files:** `src/componentDefaults.ts`
+**Files:** `src/components/SwatchPicker.ts`
 
 - Default `shape="rounded"`.
 
 ## `Card`
 
-**Files:** `src/componentDefaults.ts`, `src/components/Card.styles.ts`
+**Files:** `src/components/Card.tsx`, `src/components/Card.styles.ts`, `src/contexts/styleHooks.ts`
 
 - Default `appearance="filled-alternative"`.
 - Adds a `floatingActionPosition` prop (`right` default, plus `left`) that repositions the `.fui-Card__floatingAction` slot.
@@ -64,7 +64,7 @@ For more details, see the storybook for each component
 
 ## `Input`, `Combobox`, `Dropdown` (inline-label extensions)
 
-**Files:** `src/components/Input.tsx`, `src/components/Combobox.tsx`, `src/components/Dropdown.tsx`, `src/components/inlineLabelProps.ts`, `src/styleHooks.ts`
+**Files:** `src/components/Input.tsx`, `src/components/Combobox.tsx`, `src/components/Dropdown.tsx`, `src/components/inlineLabelProps.ts`, `src/contexts/styleHooks.ts`
 
 - Add inline-label model (`label` rendered inside control surface).
 - Add `dynamicWidth` (type-limited to cases where `label` is provided).
@@ -139,7 +139,7 @@ For more details, see the storybook for each component
 **Files:** `src/components/Divider.tsx`, `src/index.ts`
 
 - `Divider` export is replaced with a simplified styled `<hr>` implementation.
-- New implementation removes the `children` and `alignContent` props. It has no content or label - It's just a line.
+- New implementation removes the `children` and `alignContent` props. It has no content or label; it's just a line.
 - Stock Fluent divider remains available as `DividerLabeled`.
 
 ## Nav family (deprecated primitives)
@@ -174,14 +174,14 @@ For more details, see the storybook for each component
 
 - Fluent's fixed typography-ramp `Text` presets are re-exported as-is and flagged `@deprecated`; the CoreAI `Text` component's `size`/`weight` props (or the new `preset` prop above) are the supported alternative.
 - Deprecated components: `Body1`, `Body1Strong`, `Body1Stronger`, `Body2`, `Caption1`, `Caption1Strong`, `Caption1Stronger`, `Caption2`, `Caption2Strong`, `Display`, `LargeTitle`, `Subtitle1`, `Subtitle2`, `Subtitle2Stronger`, `Title1`, `Title2`, `Title3`.
-- The shared `TextPresetProps` type is re-exported but NOT deprecated.
+- The shared `TextPresetProps` type is re-exported but is not deprecated.
 
 ## `InfoButton`
 
 **Files:** `src/components/InfoButton.tsx`, `src/index.ts`
 
 - Adds wrapped `InfoButton` to the barrel.
-- Requires accessible name via `aria-label` or `aria-labelledby`.
+- Requires an accessible name via `aria-label` or `aria-labelledby`.
 - When `info` is primitive text/number, mirrors that content into the popover surface `aria-label` for better screen-reader announcement.
 
 ## Accordion
@@ -193,21 +193,21 @@ For more details, see the storybook for each component
 
 ## Tag family (`Tag`, `InteractionTagPrimary`, `InteractionTagSecondary`)
 
-**Files:** `src/components/Tag.styles.ts`, `src/styleHooks.ts`
+**Files:** `src/components/Tag.styles.ts`, `src/contexts/styleHooks.ts`
 
 - Style-hook override trims `primaryText` bottom padding to `0`.
 - `InteractionTagSecondary` gets border/spacing adjustments (except outline appearance).
 
 ## Overlay family (`Dialog`, `Popover`, `Tooltip`, `Menu`)
 
-**Files:** `src/components/Overlay.styles.ts`, `src/components/Dialog.styles.ts`, `src/styleHooks.ts`
+**Files:** `src/components/Overlay.styles.ts`, `src/components/Dialog.styles.ts`, `src/contexts/styleHooks.ts`
 
 - Shared overlay border/beak styling across floating surfaces.
 - Dialog-specific spacing/body/content slot styling layered on top.
 
 ## Table/DataGrid family
 
-**Files:** `src/components/Table.styles.ts`, `src/components/DataGrid.tsx`, `src/components/DataGridHeaderCell.tsx`, `src/components/DataGridCell.tsx`, `src/styleHooks.ts`
+**Files:** `src/components/Table.styles.ts`, `src/components/DataGrid.tsx`, `src/components/DataGridHeaderCell.tsx`, `src/components/DataGridCell.tsx`, `src/contexts/styleHooks.ts`
 
 - Slot-level style-hook overrides for border model, header/body separators, row/cell styling, selection-cell behavior, and DataGrid parity.
 - `DataGrid` defaults `selectionAppearance` to `"neutral"` instead of Fluent's `"brand"`; pass `selectionAppearance="brand"` to opt into the Fluent default.
@@ -223,7 +223,7 @@ For more details, see the storybook for each component
 
 ## Storybook/runtime integration
 
-**Files:** `apps/storybook/.storybook/main.ts`, `apps/storybook/scripts/patch-fluent-stories.mjs`
+**Files:** `apps/storybook/.storybook/main.ts`, `apps/storybook/scripts/generate-component-stories.mjs`
 
 - Canonical Fluent story imports are rewritten to `@coreai-ds/react-components`, so stories render with CoreAI wrappers by default.
 - Selected canonical story re-exports are patched out to prevent duplicate story IDs where CoreAI forks exist.

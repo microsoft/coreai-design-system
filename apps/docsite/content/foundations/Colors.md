@@ -38,7 +38,7 @@ See [Theming](./Theming.md) for providers and custom brand colors.
 
 <!-- view:data-visualization -->
 
-## Data Visualization
+## Data visualization
 
 <!-- generated: data-visualization -->
 <!-- /view:data-visualization -->

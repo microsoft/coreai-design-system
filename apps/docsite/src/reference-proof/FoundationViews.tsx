@@ -182,7 +182,7 @@ function ColorsView() {
 
 function DataVisualizationView({ sourceHtml }: PageWidgetProps) {
   return (
-    <Section title={sourceHeading(sourceHtml, 'Data Visualization')}>
+    <Section title={sourceHeading(sourceHtml, 'Data visualization')}>
       <div className="stack-table stack-table--outline reference-token-stack">
         {foundationData.dataViz.map((row) => (
           <div key={row.slot} className="stack-row" data-copy={row.value}>
