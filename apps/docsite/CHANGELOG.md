@@ -7,6 +7,15 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Improve component guidance - 2026-12-29
+
+- Add Do and Don't best practices to every component page that lacked them,
+  adapted from Fluent UI React v9 (MIT) where available and tailored to CoreAI
+  defaults.
+- Reconcile existing best practices with Fluent, remove duplicated guidance and
+  correct inaccurate behavior descriptions.
+- Fix grammar, sentence case and outdated source paths across the docs.
+
 ## Redesign component pages and search - 2026-12-28
 
 - Open search from the side navigation as a modal, with keyboard shortcuts.
