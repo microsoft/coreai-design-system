@@ -7,6 +7,18 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Redesign component pages and search - 2026-12-28
+
+- Open search from the side navigation as a modal, with keyboard shortcuts.
+- Lay out every component page with a full-width title row, a library card
+  with GitHub and Storybook links, and Guidelines, Specifications, Code and
+  Accessibility tabs with per-tab contents. Specifications and Accessibility are
+  generated from CoreAI sources and adapted from Fluent UI React v9 (MIT).
+- Add example actions on the Code tab: show code, open in a new tab, open in
+  StackBlitz and an in-site playground.
+- Keep the contents navigation on narrow screens as an "On this page" disclosure.
+- Keep the static search shortcut and Home starter action stable through hydration.
+
 ## Improve docsite typography - 2026-12-10
 
 - Fix Aptos loading in the published docs and clarify the font fallbacks on the
