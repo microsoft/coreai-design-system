@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 import { Text } from '@coreai-ds/react-components';
+import { layoutAnatomy, type AnatomyRect } from './AnatomyLayout.mjs';
 
 interface AnatomyPart {
   key: string;
@@ -10,41 +11,7 @@ interface AnatomyPart {
   element: HTMLElement;
 }
 
-interface AnatomyBox {
-  key: string;
-  top: number;
-  left: number;
-  width: number;
-  height: number;
-  markerTop: number;
-  markerLeft: number;
-}
-
 const markerSize = 20;
-
-/** Nested parts often share a corner, so nudge collisions left into the figure gutter (then right). */
-export function placeMarkers(boxes: Omit<AnatomyBox, 'markerTop' | 'markerLeft'>[]): AnatomyBox[] {
-  const placed: { top: number; left: number }[] = [];
-  const step = markerSize + 4;
-  const collides = (top: number, left: number) =>
-    placed.some(
-      (marker) =>
-        Math.abs(marker.top - top) < markerSize + 2 &&
-        Math.abs(marker.left - left) < markerSize + 2,
-    );
-  return boxes.map((box) => {
-    const top = box.top - markerSize / 2;
-    const origin = box.left - markerSize - 2;
-    let left = origin;
-    while (collides(top, left) && left - step >= 0) left -= step;
-    if (collides(top, left)) {
-      left = origin;
-      while (collides(top, left)) left += step;
-    }
-    placed.push({ top, left });
-    return { ...box, markerTop: top - box.top, markerLeft: left - box.left };
-  });
-}
 
 const maxParts = 9;
 
@@ -101,9 +68,14 @@ export function ComponentAnatomy({
   const figure = React.useRef<HTMLDivElement>(null);
   const stage = React.useRef<HTMLDivElement>(null);
   const [parts, setParts] = React.useState<AnatomyPart[]>([]);
-  const [boxes, setBoxes] = React.useState<AnatomyBox[]>([]);
+  const [boxes, setBoxes] = React.useState<AnatomyRect[]>([]);
+  const [bounds, setBounds] = React.useState({ width: 0, height: 0 });
+  const [content, setContent] = React.useState<Omit<AnatomyRect, 'key'>>();
+  const [active, setActive] = React.useState<string>();
   // Examples that size to their parent collapse in the centered stage, so let those fill it.
   const [fill, setFill] = React.useState(false);
+  // Examples wider than the figure column get the full width, with the legend below.
+  const [wide, setWide] = React.useState(false);
   React.useEffect(() => {
     const element = stage.current;
     if (!element) return;
@@ -139,22 +111,36 @@ export function ComponentAnatomy({
         setFill(true);
         return;
       }
+      const overflows = parts.some((part) => {
+        const rect = part.element.getBoundingClientRect();
+        return rect.width > 0 && (rect.left < origin.left || rect.right > origin.right);
+      });
+      if (!wide && (overflows || frame.scrollWidth > frame.clientWidth + 1)) {
+        setWide(true);
+        return;
+      }
+      setBounds({ width: frame.clientWidth, height: frame.clientHeight });
+      const extent = element.getBoundingClientRect();
+      setContent({
+        top: extent.top - origin.top - frame.clientTop,
+        left: extent.left - origin.left - frame.clientLeft,
+        width: extent.width,
+        height: extent.height,
+      });
       setBoxes(
-        placeMarkers(
-          parts.flatMap((part) => {
-            const rect = part.element.getBoundingClientRect();
-            if (!rect.width || !rect.height) return [];
-            return [
-              {
-                key: part.key,
-                top: rect.top - origin.top,
-                left: rect.left - origin.left,
-                width: rect.width,
-                height: rect.height,
-              },
-            ];
-          }),
-        ),
+        parts.flatMap((part) => {
+          const rect = part.element.getBoundingClientRect();
+          if (!rect.width || !rect.height) return [];
+          return [
+            {
+              key: part.key,
+              top: rect.top - origin.top - frame.clientTop,
+              left: rect.left - origin.left - frame.clientLeft,
+              width: rect.width,
+              height: rect.height,
+            },
+          ];
+        }),
       );
     };
     measure();
@@ -163,11 +149,17 @@ export function ComponentAnatomy({
     observer.observe(element);
     for (const part of parts) observer.observe(part.element);
     return () => observer.disconnect();
-  }, [parts, visible, fill]);
+  }, [parts, visible, fill, wide]);
   const shown = parts.filter((part) => boxes.some((box) => box.key === part.key));
   const legend = shown.length >= 2 ? shown : parts;
+  const numbered = boxes.filter((box) => legend.some((part) => part.key === box.key));
+  const annotations = layoutAnatomy(numbered, bounds, { markerSize, content });
+  const number = (key: string) => legend.findIndex((part) => part.key === key) + 1;
+  const state = (key: string) =>
+    active === undefined ? '' : active === key ? ' is-active' : ' is-muted';
+  const radius = markerSize / 2;
   return (
-    <div className="reference-anatomy__layout">
+    <div className={`reference-anatomy__layout${wide ? ' reference-anatomy__layout--wide' : ''}`}>
       <div className="reference-anatomy__figure" aria-hidden="true" ref={figure}>
         <div
           className={`reference-anatomy__stage${fill ? ' reference-anatomy__stage--fill' : ''}`}
@@ -175,28 +167,43 @@ export function ComponentAnatomy({
         >
           {children}
         </div>
-        {boxes.map((box) => {
-          const number = legend.findIndex((part) => part.key === box.key) + 1;
-          if (!number) return null;
-          return (
-            <div
-              key={box.key}
-              className="reference-anatomy__box"
-              style={{ top: box.top, left: box.left, width: box.width, height: box.height }}
-            >
-              <span
-                className="reference-anatomy__marker"
-                style={{ top: box.markerTop, left: box.markerLeft }}
-              >
-                {number}
-              </span>
-            </div>
-          );
-        })}
+        {numbered.map((box) => (
+          <div
+            key={box.key}
+            className={`reference-anatomy__box${state(box.key)}`}
+            style={{ top: box.top, left: box.left, width: box.width, height: box.height }}
+          />
+        ))}
+        <svg
+          className="reference-anatomy__leaders"
+          width={bounds.width}
+          height={bounds.height}
+          viewBox={`0 0 ${bounds.width} ${bounds.height}`}
+        >
+          {annotations.map((item) => (
+            <g key={item.key} className={`reference-anatomy__leader${state(item.key)}`}>
+              <polyline points={item.points.map((point) => `${point.x},${point.y}`).join(' ')} />
+              <circle cx={item.anchorX} cy={item.anchorY} r={3} />
+            </g>
+          ))}
+        </svg>
+        {annotations.map((item) => (
+          <span
+            key={item.key}
+            className={`reference-anatomy__marker${state(item.key)}`}
+            style={{ top: item.markerY - radius, left: item.markerX - radius }}
+          >
+            {number(item.key)}
+          </span>
+        ))}
       </div>
-      <ol className="reference-anatomy__legend">
+      <ol className="reference-anatomy__legend" onMouseLeave={() => setActive(undefined)}>
         {legend.map((part) => (
-          <li key={part.key}>
+          <li
+            key={part.key}
+            className={state(part.key).trim() || undefined}
+            onMouseEnter={() => setActive(part.key)}
+          >
             <Text size={300} foreground={1}>
               {part.label}
             </Text>{' '}

@@ -1612,19 +1612,26 @@
   margin-block-end: var(--spacingVerticalXXL);
 }
 
+.reference-shell .reference-anatomy__layout--wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .reference-shell .reference-anatomy__figure {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   min-block-size: 200px;
-  padding: var(--spacingVerticalXXXL) var(--spacingHorizontalXXXL);
+  padding: var(--spacingVerticalXXXL)
+    calc(var(--spacingHorizontalXXXL) + var(--spacingHorizontalXXL));
   border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
   border-radius: var(--borderRadiusLarge);
   background: var(--colorNeutralBackground2);
 }
 
 .reference-shell .reference-anatomy__stage {
+  min-inline-size: 0;
+  max-inline-size: 100%;
   pointer-events: none;
 }
 
@@ -1637,6 +1644,30 @@
   border: var(--strokeWidthThin) dashed var(--colorBrandStroke1);
   border-radius: var(--borderRadiusSmall);
   pointer-events: none;
+  transition: opacity var(--durationFaster) var(--curveEasyEase);
+}
+
+.reference-shell .reference-anatomy__leaders {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.reference-shell .reference-anatomy__leader {
+  transition: opacity var(--durationFaster) var(--curveEasyEase);
+}
+
+.reference-shell .reference-anatomy__leader polyline {
+  fill: none;
+  stroke: var(--colorBrandStroke1);
+  stroke-width: 1;
+}
+
+.reference-shell .reference-anatomy__leader circle {
+  fill: var(--colorBrandBackground);
+  stroke: var(--colorNeutralBackground1);
+  stroke-width: 1;
 }
 
 .reference-shell .reference-anatomy__marker {
@@ -1651,6 +1682,25 @@
   font-size: var(--fontSizeBase100);
   font-weight: var(--fontWeightSemibold);
   line-height: 1;
+  transition: opacity var(--durationFaster) var(--curveEasyEase);
+}
+
+.reference-shell .reference-anatomy__box.is-active {
+  border-style: solid;
+  border-width: var(--strokeWidthThick);
+  background: color-mix(in srgb, var(--colorBrandBackground) 8%, transparent);
+}
+
+.reference-shell .reference-anatomy__leader.is-active polyline {
+  stroke-width: 2;
+}
+
+.reference-shell .reference-anatomy__figure .is-muted {
+  opacity: 0.25;
+}
+
+.reference-shell .reference-anatomy__legend li.is-active {
+  color: var(--colorBrandForeground1);
 }
 
 .reference-shell .reference-anatomy__legend {
