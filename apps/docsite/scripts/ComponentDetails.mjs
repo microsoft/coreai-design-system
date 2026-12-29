@@ -198,12 +198,77 @@ export function adaptFluentAccessibilitySpec(source) {
     .trim();
 }
 
-function accessibilityMarkdown({ spec, specUrl, name, examples, exampleLink }) {
+const slug = (text) =>
+  text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+
+// Fluent links to its own story anchors; point them at the matching CoreAI example or drop the link.
+function rewriteStoryAnchors(markdown, { examples, exampleLink }) {
+  return markdown.replace(/\[([^\]]+)\]\(#([\w-]+)\)/g, (match, text, anchor) => {
+    const example = examples.find((item) => slug(item.name) === anchor);
+    return example ? `[${text}](${exampleLink(example)})` : text;
+  });
+}
+
+export function adaptFluentA11yNotes(source) {
+  return adaptFluentAccessibilitySpec(source)
+    .replace(/^##\s+Accessibility\s*$/m, '')
+    .trim();
+}
+
+// Keeps only the Do/Don't items from a Fluent BestPractices.md that concern accessibility.
+export function fluentAccessibilityPractices(source) {
+  const groups = [];
+  let current;
+  let item;
+  for (const line of source.split(/\r?\n/)) {
+    const heading = /^###\s+(.+?)\s*$/.exec(line);
+    if (heading) {
+      current = { title: heading[1], items: [] };
+      groups.push(current);
+      item = undefined;
+    } else if (/^#{1,2}\s/.test(line)) {
+      current = undefined;
+      item = undefined;
+    } else if (current && /^\s*[-*]\s+/.test(line)) {
+      item = [line.trim()];
+      current.items.push(item);
+    } else if (item && /^\s+\S/.test(line)) {
+      item.push(line.trim());
+    }
+  }
+  return groups
+    .map((group) => ({
+      title: group.title,
+      items: group.items
+        .map((lines) => lines.join(' '))
+        .filter((text) => accessibilityPattern.test(text)),
+    }))
+    .filter((group) => group.items.length)
+    .map((group) => `### ${group.title}\n\n${group.items.join('\n')}`)
+    .join('\n\n');
+}
+
+function accessibilityMarkdown({ fluent, name, examples, exampleLink }) {
   const parts = [];
-  if (spec)
+  const { spec, notes, practices } = fluent;
+  const sources = [
+    spec && `[accessibility spec](${spec.url})`,
+    notes && `[screen reader notes](${notes.url})`,
+    practices && `[best practices](${practices.url})`,
+  ].filter(Boolean);
+  if (sources.length)
     parts.push(
-      `Adapted from Fluent UI React v9's [${name} accessibility spec](${specUrl}) (MIT). CoreAI DS builds on Fluent's ${name}, so this behavior applies unless CoreAI guidance says otherwise.`,
-      spec,
+      `Adapted from Fluent UI React v9's ${name} ${sources.length > 1 ? `${sources.slice(0, -1).join(', ')} and ${sources.at(-1)}` : sources[0]} (MIT). CoreAI DS builds on Fluent's ${name}, so this behavior applies unless CoreAI guidance says otherwise.`,
+    );
+  if (spec) parts.push(rewriteStoryAnchors(spec.markdown, { examples, exampleLink }));
+  if (practices) parts.push('## Accessibility best practices', practices.markdown);
+  if (notes)
+    parts.push(
+      '## Known screen reader issues',
+      rewriteStoryAnchors(notes.markdown, { examples, exampleLink }),
     );
   const related = examples.filter(
     (example) =>
@@ -273,15 +338,20 @@ export async function readComponentDetails({
     .filter(Boolean)
     .join('\n\n');
 
-  let spec = '';
-  let specUrl;
+  const fluent = {};
   if (fluentStoryDirectory && fluentComponentDirectory) {
-    const specPath = `${fluentStoryDirectory}/${fluentComponentDirectory}AccessibilitySpec.mdx`;
-    const specFile = path.join(storyRoot, 'fluent-stories', specPath);
-    if (await exists(specFile)) {
-      spec = adaptFluentAccessibilitySpec(await fs.readFile(specFile, 'utf8'));
-      specUrl = `${fluentRepository}/blob/${fluentRef}/${specPath}`;
-    }
+    const readFluent = async (suffix, adapt) => {
+      const filePath = `${fluentStoryDirectory}/${fluentComponentDirectory}${suffix}`;
+      const file = path.join(storyRoot, 'fluent-stories', filePath);
+      if (!(await exists(file))) return undefined;
+      const markdown = adapt(await fs.readFile(file, 'utf8'));
+      return markdown
+        ? { markdown, url: `${fluentRepository}/blob/${fluentRef}/${filePath}` }
+        : undefined;
+    };
+    fluent.spec = await readFluent('AccessibilitySpec.mdx', adaptFluentAccessibilitySpec);
+    fluent.notes = await readFluent('A11y.md', adaptFluentA11yNotes);
+    fluent.practices = await readFluent('BestPractices.md', fluentAccessibilityPractices);
   }
 
   const libraries = [
@@ -336,7 +406,7 @@ export async function readComponentDetails({
   return {
     libraries,
     specificationsMarkdown,
-    accessibilityMarkdown: accessibilityMarkdown({ spec, specUrl, name, examples, exampleLink }),
+    accessibilityMarkdown: accessibilityMarkdown({ fluent, name, examples, exampleLink }),
   };
 }
 

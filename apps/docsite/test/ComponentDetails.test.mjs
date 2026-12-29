@@ -6,6 +6,7 @@ import test from 'node:test';
 import {
   adaptFluentAccessibilitySpec,
   demoteHeadings,
+  fluentAccessibilityPractices,
   readComponentDefaults,
   readStyleOverrides,
 } from '../scripts/ComponentDetails.mjs';
@@ -50,6 +51,15 @@ test('Fluent accessibility specs keep readable Markdown without MDX chrome', () 
   );
   assert.doesNotMatch(markdown, /import|<Meta|^# /m);
   assert.match(markdown, /Press `Enter` to activate\./);
+});
+
+test('Fluent best practices keep only accessibility items, including wrapped bullets', () => {
+  assert.equal(
+    fluentAccessibilityPractices(
+      "## Best practices\n\n### Do\n\n- Validate entries before closing.\n- **Use `aria-label` on the input:**\n  so screen readers know its purpose.\n\n### Don't\n\n- Don't use more than three buttons.\n",
+    ),
+    '### Do\n\n- **Use `aria-label` on the input:** so screen readers know its purpose.',
+  );
 });
 
 test('agent Markdown nests generated tab headings without touching code fences', () => {
