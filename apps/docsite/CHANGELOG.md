@@ -15,6 +15,8 @@ meaningful changes, not documentation snapshots or npm package releases.
 - Reconcile existing best practices with Fluent, remove duplicated guidance and
   correct inaccurate behavior descriptions.
 - Fix grammar, sentence case and outdated source paths across the docs.
+- Correct the Variations from Fluent guide and add FileUpload, Illicon, theme
+  exports and the fonts stylesheet to its inventory.
 
 ## Redesign component pages and search - 2026-12-28
 
