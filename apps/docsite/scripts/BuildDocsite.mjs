@@ -27,7 +27,12 @@ import {
 } from './ReadReferencePages.mjs';
 import { readSourceCatalog } from './sources/Catalog.mjs';
 import { createComponentApiReader, componentApiMarkdown } from './sources/ComponentApi.mjs';
-import { demoteHeadings, libraryLinksHtml, readComponentDetails } from './ComponentDetails.mjs';
+import {
+  componentOrigins,
+  demoteHeadings,
+  libraryLinksHtml,
+  readComponentDetails,
+} from './ComponentDetails.mjs';
 import {
   expandStandaloneMarkdown,
   rewriteDocumentationLinks,
@@ -53,6 +58,25 @@ export const outputDirectory = path.join(appRoot, 'dist');
 const storyRoot = path.resolve(appRoot, '../storybook');
 const repositoryRoot = path.resolve(appRoot, '../..');
 const require = createRequire(import.meta.url);
+
+export const componentStatuses = {
+  preview: { label: 'Preview', description: 'Available to try. The API or design may change.' },
+  deprecated: {
+    label: 'Deprecated',
+    description: 'Avoid in new work. See the page for alternatives.',
+  },
+};
+
+export function componentStatusMarkdown(page) {
+  const origin = componentOrigins[page.details?.origin];
+  const status = componentStatuses[page.status];
+  return [
+    origin ? `Origin: ${origin.label}. ${origin.description}` : '',
+    status ? `Status: ${status.label}. ${status.description}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
 
 export const providerSource = `import * as React from 'react';
 import { CoreAIFluentProvider, coreaiLightTheme } from '@coreai-ds/react-components';
@@ -465,6 +489,7 @@ export function pageMarkdown(page, metadata) {
     ].join('\n\n');
   return [
     parts.introduction,
+    componentStatusMarkdown(page),
     ...(page.details ? [libraryLinksMarkdown(page.details.libraries)] : []),
     parts.body,
     ...(page.details?.specificationsMarkdown
@@ -565,7 +590,18 @@ export function componentPageGuidanceHtml(page, metadata) {
   const guidanceHtml = lowerBestPracticesHeading(renderGuidance(parts.body).html);
   const details = page.details;
   const header = pageTemplateHeader(page, metadata, parts);
-  return `<div class="reference-page-introduction${page.layout ? ` reference-page--${page.layout}` : ''}${details ? ' reference-page--detailed' : ''}">${details ? header.replace(/<\/header>$/, `${libraryLinksHtml(details.libraries)}</header>`) : header}${details && basic ? '<h2 id="guidance-live-demo">Live demo</h2>' : ''}${basic ? exampleHtml(basic, metadata.basePath, true) : ''}${pageTemplateResources(page, metadata)}<div class="component-markdown">${guidanceHtml}</div>${api ? `<section class="reference-api"><details><summary><strong>API reference</strong><span>Generated CoreAI prop and type summaries</span></summary><div class="reference-api__content">${renderGuidance(api).html}</div></details></section>` : ''}${details ? componentTabHtml('specifications', details.specificationsMarkdown) + componentTabHtml('accessibility', details.accessibilityMarkdown) : ''}</div>`;
+  const origin = componentOrigins[details?.origin];
+  const pageStatus = componentStatuses[page.status];
+  const status = [
+    origin
+      ? ` data-page-origin="${details.origin}" data-page-origin-label="${escapeHtml(origin.label)}" data-page-origin-description="${escapeHtml(origin.description)}"`
+      : '',
+    pageStatus
+      ? ` data-page-status="${page.status}" data-page-status-label="${escapeHtml(pageStatus.label)}" data-page-status-description="${escapeHtml(pageStatus.description)}"`
+      : '',
+  ].join('');
+  const statusHeader = header.replace('data-page-header', `data-page-header${status}`);
+  return `<div class="reference-page-introduction${page.layout ? ` reference-page--${page.layout}` : ''}${details ? ' reference-page--detailed' : ''}">${details ? statusHeader.replace(/<\/header>$/, `${libraryLinksHtml(details.libraries)}</header>`) : statusHeader}${details && basic ? '<h2 id="guidance-live-demo">Live demo</h2>' : ''}${basic ? exampleHtml(basic, metadata.basePath, true) : ''}${pageTemplateResources(page, metadata)}<div class="component-markdown">${guidanceHtml}</div>${api ? `<section class="reference-api"><details><summary><strong>API reference</strong><span>Generated CoreAI prop and type summaries</span></summary><div class="reference-api__content">${renderGuidance(api).html}</div></details></section>` : ''}${details ? componentTabHtml('specifications', details.specificationsMarkdown) + componentTabHtml('accessibility', details.accessibilityMarkdown) : ''}</div>`;
 }
 
 export function initialThemeStyles(themes, stylesheets) {
@@ -785,6 +821,10 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
     if (component) coverage.push(...accountForStories(component, scope.examples, scope.exclude));
     const guidancePath = path.join(appRoot, 'content', scope.guidance);
     const { data, content } = matter(await fs.readFile(guidancePath, 'utf8'));
+    if (data.status !== undefined && !Object.hasOwn(componentStatuses, data.status))
+      throw new Error(
+        `${scope.guidance}: status must be one of ${Object.keys(componentStatuses)}.`,
+      );
     const page = {
       id: scope.id,
       title: data.title,
@@ -798,6 +838,7 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
       hideSummary: scope.hideSummary,
       mergedInto: scope.mergedInto,
       resources: data.resources ?? [],
+      status: data.status,
       aliases: scope.aliases ?? [],
       legacyIds: [
         ...(scope.legacyIds ?? []),
@@ -1221,7 +1262,9 @@ ${sourceHtml(source.source, `template-${page.id}-${index}`, source.path, basePat
     indexPages.push({
       ...page,
       guidance: undefined,
-      details: page.details ? { libraries: page.details.libraries } : undefined,
+      details: page.details
+        ? { origin: page.details.origin, libraries: page.details.libraries }
+        : undefined,
       htmlPath,
       markdownPath,
       examples: page.examples.map((example) => ({ ...example, source: undefined })),

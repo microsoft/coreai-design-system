@@ -3,6 +3,7 @@
 
 import * as React from 'react';
 import {
+  Badge,
   Link,
   LinkButton,
   Menu,
@@ -12,6 +13,7 @@ import {
   MenuPopover,
   MenuTrigger,
   Text,
+  Tooltip,
 } from '@coreai-ds/react-components';
 import { DocumentText20Regular } from '@fluentui/react-icons';
 import { MarkdownActions } from '../components/MarkdownActions';
@@ -35,6 +37,12 @@ export interface PageLibrary {
   label: string;
   links: { kind: string; label: string; href: string }[];
 }
+export interface PageBadge {
+  kind: 'origin' | 'status';
+  value: string;
+  label: string;
+  description: string;
+}
 export interface PagePresentation {
   title: string;
   summaryHtml: string;
@@ -43,6 +51,7 @@ export interface PagePresentation {
   home: boolean;
   resources: PageResource[];
   libraries: PageLibrary[];
+  badges: PageBadge[];
 }
 
 export function isShowcaseResource(resource: PageResource) {
@@ -62,6 +71,21 @@ export function readPagePresentation(root: HTMLElement): PagePresentation {
     headingId: header.dataset.headingId,
     markdownUrl: header.dataset.markdownUrl,
     home: header.dataset.home === 'true',
+    badges: (['Origin', 'Status'] as const).flatMap((key) => {
+      const value = header.dataset[`page${key}`];
+      const label = header.dataset[`page${key}Label`];
+      const description = header.dataset[`page${key}Description`];
+      return value && label && description
+        ? [
+            {
+              kind: key === 'Origin' ? ('origin' as const) : ('status' as const),
+              value,
+              label,
+              description,
+            },
+          ]
+        : [];
+    }),
     resources: [...root.querySelectorAll<HTMLAnchorElement>('[data-page-resources] a')].map(
       (link) => ({
         href: link.href,
@@ -148,6 +172,46 @@ function LibrarySelector({ title, libraries }: { title: string; libraries: PageL
   );
 }
 
+const badgeColors: Record<string, 'brand' | 'informative' | 'subtle' | 'warning' | 'danger'> = {
+  coreai: 'brand',
+  customized: 'informative',
+  fluent: 'subtle',
+  preview: 'warning',
+  deprecated: 'danger',
+};
+
+function PageBadges({ badges }: { badges: PageBadge[] }) {
+  if (!badges.length) return null;
+  return (
+    <div className="page-header__badges">
+      {badges.map((badge) => {
+        const content = (
+          <Badge appearance="tint" color={badgeColors[badge.value] ?? 'subtle'} shape="rounded">
+            {badge.label}
+          </Badge>
+        );
+        return (
+          <Tooltip key={badge.kind} content={badge.description} relationship="description">
+            {badge.kind === 'origin' ? (
+              <a
+                className="page-header__badge-link"
+                href={`${import.meta.env.BASE_URL}guides/VariationsFromFluent/`}
+                aria-label={`${badge.label}. Learn how CoreAI varies from Fluent`}
+              >
+                {content}
+              </a>
+            ) : (
+              <span className="page-header__badge-link" tabIndex={0}>
+                {content}
+              </span>
+            )}
+          </Tooltip>
+        );
+      })}
+    </div>
+  );
+}
+
 export function PageHeader({ model }: { model: PagePresentation }) {
   if (model.home) return null;
   return (
@@ -156,6 +220,7 @@ export function PageHeader({ model }: { model: PagePresentation }) {
         <Text as="h1" id={model.headingId} size={900} weight="regular" foreground={1}>
           {model.title}
         </Text>
+        <PageBadges badges={model.badges} />
         <MarkdownActions markdownUrl={model.markdownUrl} iconOnly />
       </div>
       <Text as="p" className="page-summary" size={400} foreground={3}>

@@ -28,6 +28,36 @@ async function exists(file) {
   }
 }
 
+export const componentOrigins = {
+  coreai: {
+    label: 'CoreAI',
+    description: 'Built by CoreAI. Not part of Fluent UI React v9.',
+  },
+  customized: {
+    label: 'Customized Fluent',
+    description: 'Fluent UI React v9 component with CoreAI defaults or styles.',
+  },
+  fluent: {
+    label: 'Fluent',
+    description: 'Fluent UI React v9 component, unchanged apart from the CoreAI theme.',
+  },
+};
+
+/** Style hook names CoreAI registers on FluentProvider, such as `MenuPopover` or `Card`. */
+export function readStyleHookTargets(source) {
+  return [...source.matchAll(/^\s+use(\w+?)Styles_unstable:/gm)].map((match) => match[1]);
+}
+
+export function componentOrigin({ name, customizedFile, styleHookTargets, fluentExports }) {
+  if (!fluentExports.has(name)) return 'coreai';
+  if (customizedFile || styleHookTargets.some((target) => target.startsWith(name)))
+    return 'customized';
+  return 'fluent';
+}
+
+let styleHookTargets;
+let fluentExports;
+
 function sourceFile(file, source) {
   return ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
 }
@@ -320,6 +350,19 @@ export async function readComponentDetails({
   const defaults = wrapperFile
     ? readComponentDefaults(wrapperFile, await fs.readFile(wrapperFile, 'utf8'))
     : [];
+  styleHookTargets ??= readStyleHookTargets(
+    await fs.readFile(
+      path.join(repositoryRoot, 'packages/react-components/src/contexts/styleHooks.ts'),
+      'utf8',
+    ),
+  );
+  fluentExports ??= new Set(Object.keys(await import('@fluentui/react-components')));
+  const origin = componentOrigin({
+    name,
+    customizedFile: wrapperFile ?? stylesFile,
+    styleHookTargets,
+    fluentExports,
+  });
   const overrides = stylesFile
     ? readStyleOverrides(stylesFile, await fs.readFile(stylesFile, 'utf8'))
     : [];
@@ -401,6 +444,7 @@ export async function readComponentDetails({
   ];
 
   return {
+    origin,
     libraries,
     specificationsMarkdown,
     accessibilityMarkdown: accessibilityMarkdown({ fluent, name, examples, exampleLink }),

@@ -79,7 +79,8 @@
     .reference-sample-download,
     .reference-sample-action,
     .reference-home-action,
-    .reference-pagination__link
+    .reference-pagination__link,
+    .page-header__badge-link
   ) {
   color: var(--colorBrandForegroundLink);
   text-decoration: underline;
@@ -105,6 +106,24 @@
 
 .reference-shell .page-header__title-row .component-copy-menu__trigger {
   margin-top: 4px;
+}
+
+.reference-shell .page-header__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacingHorizontalXS);
+  margin-inline: var(--spacingHorizontalS) var(--spacingHorizontalXS);
+}
+
+.reference-shell .page-header__badge-link {
+  display: inline-flex;
+  border-radius: var(--borderRadiusMedium);
+  text-decoration: none;
+}
+
+.reference-shell .page-header__badge-link:focus-visible {
+  outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2);
+  outline-offset: var(--strokeWidthThin);
 }
 
 .reference-shell .page-summary {

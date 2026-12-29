@@ -5,9 +5,11 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   adaptFluentAccessibilitySpec,
+  componentOrigin,
   demoteHeadings,
   fluentAccessibilityPractices,
   readComponentDefaults,
+  readStyleHookTargets,
   readStyleOverrides,
 } from '../scripts/ComponentDetails.mjs';
 
@@ -67,4 +69,19 @@ test('agent Markdown nests generated tab headings without touching code fences',
     demoteHeadings('## Variants\n\n```md\n## not a heading\n```\n### Part'),
     '### Variants\n\n```md\n## not a heading\n```\n#### Part',
   );
+});
+
+test('component origin separates CoreAI, customized and stock Fluent components', () => {
+  const styleHookTargets = readStyleHookTargets(
+    'export const coreAIStyleHooks = {\n  useCardStyles_unstable: useCard,\n  useMenuPopoverStyles_unstable: useMenu,\n};',
+  );
+  assert.deepEqual(styleHookTargets, ['Card', 'MenuPopover']);
+  const fluentExports = new Set(['Button', 'Card', 'Menu', 'Slider']);
+  const origin = (name, customizedFile) =>
+    componentOrigin({ name, customizedFile, styleHookTargets, fluentExports });
+  assert.equal(origin('CodeBlock'), 'coreai');
+  assert.equal(origin('Button', 'Button.tsx'), 'customized');
+  assert.equal(origin('Card'), 'customized');
+  assert.equal(origin('Menu'), 'customized');
+  assert.equal(origin('Slider'), 'fluent');
 });
