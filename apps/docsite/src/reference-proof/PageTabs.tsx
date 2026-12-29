@@ -316,7 +316,7 @@ export function preparePageTabs(root: HTMLElement): PageTabTargets | null {
     panels[name] = panel;
     section.remove();
   }
-  const detailed = Boolean(panels.specifications || panels.accessibility);
+  const detailed = introduction.classList.contains('reference-page--detailed');
   const tabs = (['usage', 'specifications', 'samples', 'accessibility'] as const).filter(
     (name) => panels[name],
   );

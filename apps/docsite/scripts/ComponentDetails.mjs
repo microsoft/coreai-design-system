@@ -6,9 +6,6 @@ import path from 'node:path';
 import ts from 'typescript';
 import { escapeHtml } from './PageTemplate.mjs';
 
-// Component pages that use the Carbon-style layout: library links, four tabs and per-tab contents.
-export const detailedComponentPages = new Set(['button', 'dialog', 'tag-picker']);
-
 const coreaiRepository = 'https://github.com/microsoft/coreai-design-system';
 const fluentRepository = 'https://github.com/microsoft/fluentui';
 const fluentStorybook = 'https://storybooks.fluentui.dev/react/';

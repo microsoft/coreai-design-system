@@ -27,12 +27,7 @@ import {
 } from './ReadReferencePages.mjs';
 import { readSourceCatalog } from './sources/Catalog.mjs';
 import { createComponentApiReader, componentApiMarkdown } from './sources/ComponentApi.mjs';
-import {
-  demoteHeadings,
-  detailedComponentPages,
-  libraryLinksHtml,
-  readComponentDetails,
-} from './ComponentDetails.mjs';
+import { demoteHeadings, libraryLinksHtml, readComponentDetails } from './ComponentDetails.mjs';
 import {
   expandStandaloneMarkdown,
   rewriteDocumentationLinks,
@@ -872,7 +867,7 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
         );
       page.defaultExampleId = defaults[0].id;
       page.examples = [defaults[0], ...page.examples.filter((example) => example !== defaults[0])];
-      if (page.kind === 'components' && detailedComponentPages.has(scope.id))
+      if (page.kind === 'components')
         page.details = await readComponentDetails({
           page,
           component,
