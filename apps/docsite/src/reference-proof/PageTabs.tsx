@@ -520,10 +520,35 @@ function contentsEntries(panel: HTMLElement, prefix: string): ContentsEntry[] {
   });
 }
 
+const compactContentsQuery = '(max-width: 1280px)';
+
+function useCompactContents() {
+  const [compact, setCompact] = React.useState(() => matchMedia(compactContentsQuery).matches);
+  React.useEffect(() => {
+    const query = matchMedia(compactContentsQuery);
+    const update = () => setCompact(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
+  return compact;
+}
+
 function PageContents({ targets, selected }: { targets: PageTabTargets; selected: PageTab }) {
   const [entries, setEntries] = React.useState<ContentsEntry[]>([]);
   const [current, setCurrent] = React.useState<string>();
+  const [open, setOpen] = React.useState(false);
+  const compact = useCompactContents();
   const chosen = React.useRef<string>(undefined);
+  // Without a side column the contents lead the tab content, so reading and focus order match.
+  React.useLayoutEffect(() => {
+    const aside = targets.contents;
+    const body = aside?.parentElement;
+    if (!aside || !body) return;
+    if (compact) body.prepend(aside);
+    else body.append(aside);
+  }, [compact, targets]);
+  React.useEffect(() => setOpen(false), [selected]);
   React.useLayoutEffect(() => {
     const panel = targets.panels[selected];
     setEntries(panel ? contentsEntries(panel, `${targets.prefix}-${selected}`) : []);
@@ -571,27 +596,46 @@ function PageContents({ targets, selected }: { targets: PageTabTargets; selected
     };
   }, [entries, selected, targets]);
   if (!entries.length) return null;
+  const list = (
+    <ul>
+      {entries.map((entry) => (
+        <li key={entry.id}>
+          <a
+            href={`#${entry.id}`}
+            aria-current={entry.id === current ? 'location' : undefined}
+            onClick={() => {
+              chosen.current = entry.id;
+              setCurrent(entry.id);
+              setOpen(false);
+            }}
+          >
+            {entry.label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
+  if (compact)
+    return (
+      <nav className="reference-page-contents__nav" aria-labelledby={`${targets.prefix}-contents`}>
+        <details
+          className="reference-page-contents__disclosure"
+          open={open}
+          onToggle={(event) => setOpen(event.currentTarget.open)}
+        >
+          <summary className="reference-page-contents__title" id={`${targets.prefix}-contents`}>
+            On this page
+          </summary>
+          {list}
+        </details>
+      </nav>
+    );
   return (
     <nav className="reference-page-contents__nav" aria-labelledby={`${targets.prefix}-contents`}>
       <p className="reference-page-contents__title" id={`${targets.prefix}-contents`}>
         On this page
       </p>
-      <ul>
-        {entries.map((entry) => (
-          <li key={entry.id}>
-            <a
-              href={`#${entry.id}`}
-              aria-current={entry.id === current ? 'location' : undefined}
-              onClick={() => {
-                chosen.current = entry.id;
-                setCurrent(entry.id);
-              }}
-            >
-              {entry.label}
-            </a>
-          </li>
-        ))}
-      </ul>
+      {list}
     </nav>
   );
 }
