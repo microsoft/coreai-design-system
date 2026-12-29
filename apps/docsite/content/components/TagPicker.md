@@ -6,9 +6,9 @@ navigation:
   showInSidebar: true
 figmaPageId: '304788:6799'
 summary: >-
-  A TagPicker combines a text field and a dropdown giving people a way to select
-  an option from a list or enter their own choice, these selections are
-  represented as Tags.
+  A tag picker combines a text field and a dropdown, giving people a way to
+  select an option from a list or enter their own choice. Selections are
+  represented as tags.
 resources:
   - label: Figma component
     url: >-
@@ -21,6 +21,19 @@ reference:
   component: components-tagpicker
   aliases: [/tag-picker-dropdown/, /tag-picker-item/, /tag-picker-secondary-action/]
 ---
+
+## Best practices
+
+### Do
+
+- Use a tag picker when people need to select multiple values, such as people, files, or categories, and see each selection as a tag.
+- Show the most relevant information in each tag, such as a person’s name instead of their alias.
+- Tell people that pressing Backspace in the input removes the last tag.
+
+### Don't
+
+- Use interaction tags in a tag picker; they aren’t supported.
+- Use a tag picker to select a single value; use a combobox or dropdown.
 
 ## Behavior and states
 
