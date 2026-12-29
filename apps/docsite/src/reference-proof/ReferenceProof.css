@@ -908,6 +908,40 @@
   color: var(--colorNeutralForegroundOnBrand);
 }
 
+/* Static stand-in for the hydrated SplitButton, so the starter actions keep their size. */
+.reference-home-split {
+  display: flex;
+  letter-spacing: 0.038em;
+}
+
+.reference-home-split__primary {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+.reference-home-split__menu {
+  justify-content: center;
+  min-width: 24px;
+  padding: 5px;
+  border-inline-start-width: 0;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+.reference-home-split__menu svg {
+  margin: 0;
+}
+
+@media (scripting: none) {
+  .reference-home-split__menu {
+    display: none;
+  }
+
+  .reference-home-split__primary {
+    border-radius: var(--borderRadiusCircular);
+  }
+}
+
 .reference-shell .reference-home-action--secondary {
   border-color: var(--colorNeutralStroke1);
   background: transparent;
