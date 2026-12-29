@@ -1541,6 +1541,14 @@
   gap: var(--spacingHorizontalS);
 }
 
+.reference-shell .component-index__badge {
+  block-size: auto;
+  min-block-size: 20px;
+  padding-block: var(--spacingVerticalXXS);
+  line-height: var(--lineHeightBase100);
+  text-align: center;
+}
+
 .reference-shell #guidance-related-components + ul {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));

@@ -1331,6 +1331,7 @@ function ComponentIndexView({ sourceHtml }: PageWidgetProps) {
                   </Text>
                   {item.origin ? (
                     <Badge
+                      className="component-index__badge"
                       appearance="tint"
                       color={badgeColors[componentIndexOriginValues[item.origin]] ?? 'subtle'}
                       shape="rounded"
