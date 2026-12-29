@@ -7,6 +7,19 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Make the docs easier to navigate - 2026-12-29
+
+- Add a Get started page with suggested reading paths for designers, product
+  managers and engineers.
+- Add a Components overview page that lists every component with a name filter
+  and an origin filter (CoreAI, Customized Fluent or Fluent).
+- Show an origin label on each component page header, linked to Variations from
+  Fluent, plus Preview or Deprecated labels when a page declares a status.
+- Add Related components cards to each component's Guidelines tab.
+- Outline each component's parts in a numbered Anatomy figure on the
+  Specifications tab, generated from the live example.
+- Add previous and next page links and a Back to top button.
+
 ## Improve component guidance - 2026-12-29
 
 - Add Do and Don't best practices to every component page that lacked them,
