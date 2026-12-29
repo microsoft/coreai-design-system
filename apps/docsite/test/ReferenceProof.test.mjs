@@ -23,7 +23,20 @@ import {
   initialThemeStyles,
   searchableGuidance,
   shell,
+  paginationHtml,
 } from '../scripts/BuildDocsite.mjs';
+
+test('page pagination links neighbors under the base path and keeps next on the right', () => {
+  const first = paginationHtml(
+    undefined,
+    { path: '/overview/Faq/', title: 'FAQ & help' },
+    '/docs/',
+  );
+  assert.match(first, /reference-pagination__spacer.*rel="next" href="\/docs\/overview\/Faq\/"/);
+  assert.ok(first.includes('FAQ &amp; help'));
+  assert.doesNotMatch(first, /rel="prev"/);
+  assert.equal(paginationHtml(undefined, undefined, '/'), '');
+});
 
 test('page shells use the real favicon at the deployment root on home and nested routes', () => {
   for (const basePath of ['/', '/coreai-design-system/']) {

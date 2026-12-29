@@ -637,6 +637,15 @@ ${assets.css.map((file) => `<link rel="stylesheet" href="${metadata.basePath}${f
 </main></div></div></div></div><div class="copy-toast" role="status"></div></div></div><script type="module" src="${metadata.basePath}${assets.entry}"></script></body></html>\n`;
 }
 
+export function paginationHtml(previous, next, basePath) {
+  if (!previous && !next) return '';
+  const link = (entry, direction) =>
+    entry
+      ? `<a class="reference-pagination__link reference-pagination__link--${direction}" rel="${direction === 'previous' ? 'prev' : 'next'}" href="${basePath}${entry.path.slice(1)}"><span class="reference-pagination__direction">${direction === 'previous' ? 'Previous' : 'Next'}</span><span class="reference-pagination__title">${escapeHtml(entry.title)}</span></a>`
+      : '<span class="reference-pagination__spacer"></span>';
+  return `<nav class="reference-pagination" aria-label="Previous and next pages">${link(previous, 'previous')}${link(next, 'next')}</nav>`;
+}
+
 function redirectHtml(destination, title, basePath) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${destination}"><link rel="canonical" href="${destination}"><link rel="icon" href="${basePath}assets/favicon.svg" type="image/svg+xml"><title>${escapeHtml(title)}</title></head><body><a href="${destination}">Continue to ${escapeHtml(title)}</a></body></html>`;
 }
@@ -1126,6 +1135,9 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
     .map((group) => ({ ...group, items: group.items.filter(({ page }) => !page.mergedInto) }))
     .filter((group) => group.items.length);
   const orderedPages = catalogGroups.flatMap((group) => group.items.map((entry) => entry.page));
+  const paginationSequence = navigationGroups
+    .flatMap((group) => group.items)
+    .filter(({ page }) => page.renderer !== 'home');
   const searchIndex = JSON.stringify(
     navigationGroups.flatMap((group) =>
       group.items.map(({ path, title, page }) => ({
@@ -1174,6 +1186,13 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
 ${sourceHtml(source.source, `template-${page.id}-${index}`, source.path, basePath)}</section>`;
       await write(source.path, source.source);
     }
+    const sequenceIndex = paginationSequence.findIndex((entry) => entry.page === page);
+    if (sequenceIndex >= 0)
+      body += paginationHtml(
+        paginationSequence[sequenceIndex - 1],
+        paginationSequence[sequenceIndex + 1],
+        basePath,
+      );
     await write(markdownPath, markdown);
     const mergedDestination = page.mergedInto
       ? `${basePath}${page.mergedInto}/#${mergedSectionId(page)}`

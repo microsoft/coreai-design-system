@@ -364,7 +364,9 @@ export function preparePageTabs(root: HTMLElement): PageTabTargets | null {
   for (const child of [...root.children]) {
     if (
       child === introduction ||
-      child.matches('.reference-footer, [data-single-preview], [data-agent-discovery]')
+      child.matches(
+        '.reference-footer, .reference-pagination, [data-single-preview], [data-agent-discovery]',
+      )
     )
       continue;
     extractSamples(

@@ -78,7 +78,8 @@
     .font-card-link,
     .reference-sample-download,
     .reference-sample-action,
-    .reference-home-action
+    .reference-home-action,
+    .reference-pagination__link
   ) {
   color: var(--colorBrandForegroundLink);
   text-decoration: underline;
@@ -1139,6 +1140,78 @@
 
 .reference-retry {
   margin: 8px 24px;
+}
+
+.reference-pagination {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--spacingHorizontalL);
+  margin-block-start: 48px;
+}
+
+.reference-pagination__link {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalXS);
+  padding: var(--spacingVerticalL) var(--spacingHorizontalL);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusLarge);
+  color: var(--colorNeutralForeground1);
+  text-decoration: none;
+}
+
+.reference-pagination__link--next {
+  grid-column: 2;
+  align-items: flex-end;
+  text-align: end;
+}
+
+.reference-pagination__link:hover {
+  background: var(--colorSubtleBackgroundHover);
+  border-color: var(--colorNeutralStroke1Hover);
+}
+
+.reference-pagination__link:active {
+  background: var(--colorSubtleBackgroundPressed);
+}
+
+.reference-pagination__link:focus-visible {
+  outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2);
+  outline-offset: var(--strokeWidthThin);
+}
+
+.reference-pagination__direction {
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+}
+
+.reference-pagination__title {
+  font-size: var(--fontSizeBase400);
+  line-height: var(--lineHeightBase400);
+  font-weight: var(--fontWeightSemibold);
+}
+
+@media (max-width: 640px) {
+  .reference-pagination {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .reference-pagination__link--next {
+    grid-column: 1;
+  }
+
+  .reference-pagination__spacer {
+    display: none;
+  }
+}
+
+.reference-back-to-top {
+  position: fixed;
+  inset-block-end: var(--spacingVerticalXXL);
+  inset-inline-end: var(--spacingHorizontalXXL);
+  z-index: 10;
+  box-shadow: var(--shadow8);
 }
 
 .reference-footer {

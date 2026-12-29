@@ -5,7 +5,8 @@ import * as React from 'react';
 import { createRoot } from 'react-dom/client';
 import { createPortal } from 'react-dom';
 import { BrowserRouter, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import { Button } from '@coreai-ds/react-components';
+import { Button, Tooltip } from '@coreai-ds/react-components';
+import { ArrowUp20Regular } from '@fluentui/react-icons';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { CoreAILogo } from '../components/Icons';
 import { Header } from '../components/Header';
@@ -85,6 +86,32 @@ function ShellSlot({
   return createPortal(<div className={className}>{children}</div>, target);
 }
 
+function BackToTop({ region, hidden }: { region: HTMLElement | null; hidden: boolean }) {
+  const [visible, setVisible] = React.useState(false);
+  React.useEffect(() => {
+    if (!region) return;
+    const update = () => setVisible(region.scrollTop > region.clientHeight);
+    update();
+    region.addEventListener('scroll', update, { passive: true });
+    return () => region.removeEventListener('scroll', update);
+  }, [region]);
+  if (!region || !visible || hidden) return null;
+  return (
+    <Tooltip content="Back to top" relationship="label">
+      <Button
+        className="reference-back-to-top"
+        appearance="secondary"
+        icon={<ArrowUp20Regular />}
+        onClick={() => {
+          const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          region.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+          region.querySelector<HTMLElement>('#main')?.focus({ preventScroll: true });
+        }}
+      />
+    </Tooltip>
+  );
+}
+
 function DocumentationShell({
   page,
   renderedPage,
@@ -107,6 +134,7 @@ function DocumentationShell({
   const scrollPositions = React.useRef(new Map<string, number>());
   const initialLocation = React.useRef(location.key);
   const [slots, setSlots] = React.useState<Record<string, HTMLElement>>({});
+  const [scrollRegion, setScrollRegion] = React.useState<HTMLElement | null>(null);
   const [searchOpen, setSearchOpen] = React.useState(false);
   const searchReturnFocus = React.useRef<HTMLElement | null>(null);
   const [recentPaths, setRecentPaths] = React.useState(readRecentPaths);
@@ -177,6 +205,7 @@ function DocumentationShell({
       next[name] = element;
     }
     setSlots(next);
+    setScrollRegion(root.querySelector<HTMLElement>('.app-page'));
     onMainTarget(target);
   }, [onMainTarget]);
 
@@ -427,6 +456,7 @@ function DocumentationShell({
           </button>
         </ShellSlot>
       ) : null}
+      <BackToTop region={scrollRegion} hidden={navigationOpen || pathname === '/'} />
       <SearchDialog
         open={searchOpen}
         onOpenChange={changeSearchOpen}
