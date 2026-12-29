@@ -23,6 +23,8 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   for (const record of metadata.pages) {
+    // Merged pages redirect to a section of their combined page, which is checked instead.
+    if (record.mergedInto) continue;
     const url = new URL(record.htmlPath, root);
     const html = await (await fetch(url)).text();
     await page.goto(url.href);
@@ -425,12 +427,14 @@ try {
     .getByRole('button', { name: 'Copy code', exact: true })
     .click();
   await page.waitForFunction(async () =>
-    (await navigator.clipboard.readText()).includes(
+    (await navigator.clipboard.readText().then((text) => text.replace(/\r\n/g, '\n'))).includes(
       "import { Button } from '@coreai-ds/react-components'",
     ),
   );
   assert.equal(
-    await page.evaluate(() => navigator.clipboard.readText()),
+    await page.evaluate(() =>
+      navigator.clipboard.readText().then((text) => text.replace(/\r\n/g, '\n')),
+    ),
     await (
       await fetch(new URL('source/examples/components-button-button--default.tsx', root))
     ).text(),
@@ -449,7 +453,11 @@ try {
   await page.getByRole('menuitem', { name: 'Copy .md', exact: true }).click();
   await page.getByRole('button', { name: 'Copied', exact: true }).waitFor();
   assert.equal(
-    (await page.evaluate(() => navigator.clipboard.readText())).trim(),
+    (
+      await page.evaluate(() =>
+        navigator.clipboard.readText().then((text) => text.replace(/\r\n/g, '\n')),
+      )
+    ).trim(),
     (await (await fetch(new URL('components/Button.md', root))).text()).trim(),
     'Copy .md includes both guidance and samples',
   );
