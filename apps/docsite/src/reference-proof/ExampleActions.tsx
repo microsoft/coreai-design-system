@@ -3,11 +3,26 @@
 
 import * as React from 'react';
 import { Button, LinkButton } from '@coreai-ds/react-components';
-import { Code16Regular, Flash16Regular, WindowNew16Regular } from '@fluentui/react-icons';
+import {
+  Code16Regular,
+  Flash16Regular,
+  Play16Regular,
+  WindowNew16Regular,
+} from '@fluentui/react-icons';
 import { storybookBase } from 'virtual:docsite-runtime-config';
 import { fragmentId } from '../BrowserState.mjs';
 import type { SampleExample } from './PageTabs';
 import { openInStackBlitz } from './StackBlitz';
+
+function exampleTitle(example: SampleExample) {
+  const page = document.querySelector('h1')?.textContent?.trim();
+  return page ? `${page}: ${example.name}` : example.name;
+}
+
+function playgroundHref(example: SampleExample) {
+  const params = new URLSearchParams({ example: example.id, title: exampleTitle(example) });
+  return `${import.meta.env.BASE_URL}playground/?${params}`;
+}
 
 /** Actions under a live example; the source starts collapsed when a preview is shown. */
 export function ExampleActions({
@@ -35,18 +50,28 @@ export function ExampleActions({
 
   return (
     <div className="reference-sample-actions" role="group" aria-label={`${example.name} actions`}>
+      <LinkButton
+        className="reference-sample-action"
+        href={playgroundHref(example)}
+        external
+        appearance="subtle"
+        size="small"
+        icon={<Play16Regular />}
+        iconPosition="before"
+      >
+        Open in Playground
+      </LinkButton>
       <Button
         appearance="subtle"
         size="small"
         icon={<Flash16Regular />}
-        onClick={() => {
-          const page = document.querySelector('h1')?.textContent?.trim();
+        onClick={() =>
           openInStackBlitz({
             code,
-            title: page ? `CoreAI ${page}: ${example.name}` : `CoreAI: ${example.name}`,
+            title: `CoreAI ${exampleTitle(example)}`,
             description: `CoreAI Design System example ${example.id}`,
-          });
-        }}
+          })
+        }
       >
         Open in StackBlitz
       </Button>
