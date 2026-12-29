@@ -24,3 +24,19 @@ reference:
     - src/stories/templates/FilterableList.tsx
   route: templates/FilterableList
 ---
+
+## Best practices
+
+### Do
+
+- Place the search input first in the toolbar, followed by the filter dropdowns, above the list.
+- Use multi-select, clearable dropdowns with inline labels for filters so active criteria stay visible and easy to clear.
+- Return to the first page whenever the search or filters change.
+- Show the range and total count of results, and say clearly when there are no results.
+- Give the search input and the DataGrid accessible names that describe the data set.
+
+### Don't
+
+- Hide active filters behind a separate panel when they fit in the toolbar.
+- Reset the search or filters when people sort, select, or page through results.
+- Use single-select filters when people may need to match several values in the same category.
