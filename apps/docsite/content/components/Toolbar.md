@@ -24,6 +24,7 @@ reference:
 
 ### Do
 
+- Use a toolbar to group three or more related controls.
 - Group related actions with dividers and white space.
 - Give each toolbar an accessible label when an app contains multiple toolbars.
 - Provide icon-only buttons with tooltip text and an accessible label.
@@ -38,5 +39,3 @@ reference:
 
 - A toolbar grows to fit its parent container but never wraps to a second line.
 - Use an overflow menu when all options don’t fit.
-- Group related actions with dividers and white space.
-- Separate destructive or status-changing actions from other options.

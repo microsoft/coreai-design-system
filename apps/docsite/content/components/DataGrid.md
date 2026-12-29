@@ -28,23 +28,23 @@ reference:
 
 ### Do
 
+- Include a header row so every column has a visible name.
 - Use a hyphen (-) for any empty values.
-- Left-align textual data within DataGrid cells.
-- Left-align categorical numeric data within DataGrid cells.
-- Use the cell link variant instead of the cell text variant to help users distinguish links from other text content in adjoining cells.
+- Left-align textual data and categorical numeric data within cells.
+- Use the cell link variant instead of the cell text variant so people can distinguish links from text in adjoining cells.
 - Use a subtle badge with a status icon instead of an outline badge.
-- Consider a sticky header when a DataGrid has more than 20 items per page.
-- Consider a sticky header when values may be ambiguous without column headers.
-- Consider a sticky header when users need to act on resources upon selection.
-- Consider a sticky header when a DataGrid has more than five columns or sortable columns.
+- Consider a sticky header when a DataGrid has more than 20 items per page, more than five columns, or sortable columns.
+- Consider a sticky header when values may be ambiguous without column headers or when people need to act on selected resources.
+- Set a minimum width so the DataGrid displays properly at high zoom levels and on small screens.
 
 ### Don't
 
-- Allow text to wrap to more than three rows.
+- Use a DataGrid to display single-column content.
+- Allow text to wrap to more than three lines.
 - Leave too much white space after cell content.
 - Use a sticky header in DataGrids without actions in the header.
 - Use a sticky header for continuous scrolling.
-- Place interactive elements inside DataGrid header cells.
+- Place interactive elements other than sort controls inside header cells.
 
 ## Behavior and states
 

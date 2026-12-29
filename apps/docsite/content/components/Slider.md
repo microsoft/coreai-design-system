@@ -28,21 +28,19 @@ reference:
 
 ### Do
 
-- Use a slider when approximate or imprecise values are acceptable.
-- Use a step slider when selection must snap to discrete values.
+- Use a slider when approximate values are acceptable and seeing the value within the range is helpful.
+- Add steps when values must snap to discrete points instead of any value between the minimum and maximum.
 - Provide a label, even if it is visually hidden.
 
 ### Don't
 
-- Use a slider for extremely small or large ranges.
-- Use a slider for precise numerical input; use an input.
+- Use a slider for binary settings; use a switch or checkbox.
+- Use a slider for very small ranges, such as fewer than three values, or a continuous slider for very large ranges.
+- Use a slider for precise numerical input, like a dollar amount; use an input.
 
 ## Behavior and states
 
 - Default sliders let someone choose any approximate value along an unmarked range.
 - Step sliders divide a track into discrete values and snap the thumb to the closest value.
 - Move the thumb along the track or select a point on the track for the thumb to jump to.
-- Sliders can be laid out vertically or horizontally.
-- Use a slider for imprecise values.
-- Don't use them for ranges that are very small or very large.
-- For precise numerical inputs, like a dollar amount, try an input.
+- Sliders are horizontal by default and can be laid out vertically when needed.

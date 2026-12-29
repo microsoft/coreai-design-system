@@ -30,14 +30,14 @@ reference:
 
 - Use checkboxes to allow users to select any number of options, including zero, one, or several.
 - Use a radio group if only one option can be selected from a group.
-- Use a multiselect if the group of non-mutually exclusive options is higher than seven.
+- Use a multiselect, such as a dropdown or combobox, if there are more than seven options that aren’t mutually exclusive.
 - Use checkboxes for options that turn a group of elements on or off.
 - When providing a default selection state, consider the recommended or most likely choice for a user.
 
 ### Don't
 
 - Use checkboxes for options that require descriptions to understand the implications of both the on and off states. Use a radio group instead.
-- Use checkboxes for options that take immediate effect. Use a toggle instead.
+- Use checkboxes for options that take immediate effect. Use a switch instead.
 - Label a checkbox as optional.
 
 ## Behavior and states
@@ -46,4 +46,3 @@ reference:
 - Use an indeterminate state to show when some, but not all, of the options are selected.
 - Create a visual separation between parent and child checkboxes to increase scannability.
 - Checkboxes don’t trigger an immediate change and require a submission step, like selecting a button.
-- If you need a component that has immediate effect, try a switch.

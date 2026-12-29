@@ -27,19 +27,21 @@ reference:
 
 ### Do
 
-- Use one Field per input.
+- Use Field to add a label and validation message to a form control.
+- Use Field to label controls that don’t have their own label, such as ProgressBar.
 - Use a short sentence-case label with optional one-line help.
-- Use required for mandatory fields.
+- Use the required prop for mandatory fields.
 - Put plain-language errors in validationMessage.
-- Pick the right state: success, warning, or error.
+- Choose the validation state that matches the message: error, warning, or success.
 
 ### Don't
 
 - Put multiple inputs in one Field, except checkbox or radio groups.
+- Use the Field label for a single Checkbox; use the Checkbox label instead.
 - Treat placeholder text as the label.
 - Show errors before the user interacts.
 - Use red for anything other than errors or required marks.
-- Show success and error on the same Field.
+- Show hint text and a validation message at the same time.
 
 ## Behavior and states
 
@@ -47,7 +49,7 @@ reference:
 - Use the required prop to display a red asterisk and announce the field as required to screen readers.
 - When a field is disabled, only the form component appears disabled; its label remains enabled.
 - Helper text and validation text that appeared before the field was disabled also remain enabled.
-- Optionally, fields can also have info buttons, helper text, and validation states to give people clues about the information they need to enter.
+- Fields can optionally include info buttons, helper text, and validation states to give people clues about the information they need to enter.
 
 ## Forms
 

@@ -8,7 +8,7 @@ figmaPageId: '1011:48417'
 summary: >-
   A tooltip provides supplemental, contextual information elevated near its
   target component. Tooltips should be used to provide helpful but
-  non-essential, plaintext information.
+  non-essential, plain-text information.
 resources:
   - label: Figma component
     url: >-
@@ -28,13 +28,17 @@ reference:
 
 ### Do
 
-- Use tooltips for helpful, non-essential, plaintext information.
-- Provide additional information rather than repeating visible content.
-- Position the tooltip so it does not obscure important information.
+- Use tooltips for helpful, non-essential, plain-text information.
+- Provide information that isn't already visible instead of restating a visible label.
+- Describe an unlabeled control with a short noun phrase, such as "Highlighting pen."
+- Briefly describe what a control does using the imperative form, such as "Find text in this file."
+- Show the full text of a truncated label, unless it's available elsewhere on the page.
+- Position the tooltip so it doesn't obscure important information.
 
 ### Don't
 
 - Use tooltips to communicate system feedback.
+- Use a tooltip for robust, formatted information; use a popover.
 - Add end punctuation unless the tooltip contains a complete sentence.
 
 ## Behavior and states
@@ -43,5 +47,3 @@ reference:
 - They close on blur or when the pointer leaves the target or tooltip container.
 - Tooltips appear 4 pixels from their target by default.
 - The optional arrow always points to the target element.
-- Don't use them to communicate system feedback.
-- If you need to deliver robust, formatted information, use a popover instead.

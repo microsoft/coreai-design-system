@@ -6,8 +6,8 @@ navigation:
   showInSidebar: true
 figmaPageId: '190351:2605'
 summary: >-
-  Rating is used to communicate user sentiment. It also allows customers to
-  determine a sense of value of a good or a service.
+  Rating is used to communicate user sentiment. It also helps people gauge the
+  value of a product or service.
 resources:
   - label: Figma component
     url: >-
@@ -26,11 +26,14 @@ reference:
 
 - Use interactive rating when asking someone to provide feedback.
 - Use rating display for ratings that were already submitted.
+- Keep the rating scale simple, such as one to five stars.
+- Use simple, recognizable icons for rating items.
 - Maintain 3:1 contrast between foreground and background and between selected and unselected states.
 
 ### Don't
 
 - Use an interactive rating to represent a previously submitted value.
+- Show many ratings on one page at the same time.
 - Use the contrast exception unless the numeric value is explicit and visually hidden text is supplied.
 
 ## Behavior and states

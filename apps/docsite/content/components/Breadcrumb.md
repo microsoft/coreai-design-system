@@ -25,11 +25,11 @@ reference:
 
 ### Do
 
-- The first, or logo, breadcrumb must always return the user to the homepage.
-- Use breadcrumbs to reflect the information architecture of a project, not a historical trail.
-- Truncate text over the character count limit of 30 characters.
-- Expand on truncated breadcrumb items in a tooltip.
+- Make the first, or logo, breadcrumb return people to the homepage.
+- Use breadcrumbs to reflect the information architecture of a project.
+- Truncate item names longer than 30 characters, including spaces, and show the full name in a tooltip.
 - Shorten names to avoid repetition or truncation.
+- Keep the first and last items visible when the breadcrumb collapses into an overflow menu.
 
 ### Don't
 
@@ -41,7 +41,6 @@ reference:
 ## Behavior and states
 
 - Breadcrumbs never wrap, but they may scroll horizontally if not constrained.
-- When the maximum width is exceeded, the breadcrumb collapses into an overflow menu, starting with the second item. The first and last items are always visible.
+- When the breadcrumb exceeds its maximum width, collapse items into an overflow menu, starting with the second item.
 - Use a disabled breadcrumb item to indicate a step in the hierarchy with no associated landing page.
-- By default, an interactive breadcrumb item label truncates when its name is longer than 30 characters, including spaces.
-- A breadcrumb also may act as compact secondary navigation, providing one-click access to higher levels of the hierarchy, and back to the homepage.
+- A breadcrumb can also act as compact secondary navigation, providing one-click access to higher levels of the hierarchy and back to the homepage.

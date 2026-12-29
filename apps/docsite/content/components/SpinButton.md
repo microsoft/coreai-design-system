@@ -27,18 +27,15 @@ reference:
 
 - Use spin buttons for precise increments within small ranges.
 - Choose increments that are reasonable for the represented value.
-- Keep the input enabled when a boundary disables an increment button.
 
 ### Don't
 
-- Use a spin button for very large ranges; use an input.
-- Use it for fewer than three values; use an input.
-- Use it when values may be imprecise and visual position matters; use a slider.
+- Use a spin button for very large ranges or for fewer than three values; use an input.
+- Use a spin button when values can be imprecise and a visual representation of the range is helpful; use a slider.
+- Place the default filled spin button on a surface with less than 3:1 contrast; use the outline or underline appearance instead.
 
 ## Behavior and states
 
-- Use spin buttons for precise increments in small ranges.
-- Use an input instead when the range is very large or has fewer than three values.
-- Use a slider when values can be imprecise and a visual representation of the range is helpful.
-- If the range is very large or very small (less than three values), use an input instead.
-- If the values can be imprecise and a visual representation of the value on the range is helpful, try a slider.
+- The increment and decrement buttons change the value by a set step.
+- When the value reaches the minimum or maximum, the matching button is disabled while the input stays editable.
+- CoreAI spin buttons use the filled-darker appearance by default.

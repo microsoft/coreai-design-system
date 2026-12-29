@@ -18,19 +18,20 @@ reference:
 
 ### Do
 
-- Use buttons for actions.
-- Use active language that reflects the action that will happen next.
+- Use a split button when one action is most common and related alternatives can be tucked away in a menu.
+- Label the primary button with the dominant action, using active language that reflects what will happen next.
 - Be brief. Usually a single verb is best, but include a noun if it increases clarity.
 - Use sentence case and no end punctuation.
 
 ### Don't
 
-- Hide buttons.
+- Put actions in the menu that aren’t related to the primary action.
 - Use articles such as “a,” “an,” or “the.”
-- Use punctuation.
-- Use an icon in a call-to-action button.
+- Use a split button to navigate to another place; use a link.
+- Use a small split button unless people have chosen a compact layout or have an equally efficient way to perform the same action.
 
 ## Behavior and states
 
-- The dominant action is the button label.
-- Additional actions are tucked away in a menu.
+- Selecting the primary button performs the dominant action.
+- Selecting the menu button opens a menu of additional, related actions.
+- CoreAI split buttons use the circular shape by default.

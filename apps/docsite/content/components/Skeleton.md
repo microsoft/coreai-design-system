@@ -26,12 +26,14 @@ reference:
 
 - Use skeletons for gradually loading structured content that takes longer than one second.
 - Prefer the wave animation in most cases.
-- Keep the placeholder simple and represent only consistent, high-level content structure.
+- Keep the placeholder simple; circles and rectangles that match the content’s high-level structure are enough.
+- Set widths on skeleton items so the layout closely matches the content it replaces.
 
 ### Don't
 
 - Use skeletons for fixed layout elements.
 - Use skeletons for long-running processes.
+- Use a skeleton when content will load in less than one second.
 - Use a skeleton when the eventual content structure is unknown; use a progress bar or spinner.
 
 ## Behavior and states
@@ -39,4 +41,3 @@ reference:
 - Skeletons have wave and pulse animation styles.
 - Wave is the default animation and provides the smoothest transition.
 - Keep skeleton animations in sync when staggered loading is unavoidable.
-- Use skeletons for dynamic content, not fixed parts of a layout.

@@ -26,7 +26,7 @@ reference:
 ### Do
 
 - Pair the label with the component or group it names.
-- Use an asterisk to identify required information.
+- Use the required prop to mark required information with an asterisk.
 - Keep label text brief and use sentence-style capitalization.
 
 ### Don't
@@ -41,6 +41,6 @@ reference:
 - A label can display a disabled state if the component it names is also disabled.
 - If a label is longer than its container, the text wraps onto the next line.
 - Labels never truncate.
-- Pair them with components like checkboxes and inputs to prompt someone to enter certain information, or with plaintext to categorize information.
+- Pair labels with components like checkboxes and inputs to prompt someone to enter certain information, or with plain text to categorize information.
 - If you need a label with an info button, consider InfoLabel.
-- If you are are combining Label, any form component and need helper text and validation, consider Field.
+- If you’re combining a label with a form component and need helper text and validation, consider Field.

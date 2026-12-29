@@ -6,8 +6,8 @@ navigation:
   showInSidebar: true
 figmaPageId: '33:559'
 summary: >-
-  An input allows people to enter short, free form text data. If you need to
-  collect more than one line of information, try textarea.
+  An input allows people to enter short, free-form text data. If you need to
+  collect more than one line of information, try a textarea.
 resources:
   - label: Figma component
     url: >-
@@ -26,7 +26,7 @@ reference:
 
 - Size the input to the approximate length of the expected content.
 - Use placeholder text only as a short supplementary hint or formatting example.
-- Associate placeholder text with an accessible label.
+- Use the default filled-darker appearance only on surfaces with enough contrast; switch to outline or underline when the surrounding color has less than 3:1 contrast.
 
 ### Don't
 
@@ -39,5 +39,4 @@ reference:
 - Inputs can be masked or use custom type attributes that affect their formatting.
 - Input masking can work like placeholder text to help people enter data in a specific format.
 - Inputs can appear standalone, as full-width block elements, or inline with text.
-- The input width should fit the approximate length of the expected content.
 - Put Input into Field if you need info buttons, helper text, and validation states.

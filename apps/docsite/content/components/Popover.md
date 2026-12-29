@@ -32,14 +32,12 @@ reference:
 
 - Nest popovers.
 - Put task-essential or repeated information in a popover.
+- Put so much content in a popover that it belongs on the main page.
 - Use a popover for a complex layout or blocking interaction; use a dialog.
+- Use a popover for unstructured plain text or simple labels; use a tooltip.
 
 ## Behavior and states
 
 - Popovers grow to accommodate their content by default.
 - Set overflow to scroll when content exceeds the available dimensions.
-- Position popovers so people can tell what the information relates to.
-- Don’t nest popovers.
 - Popovers can have structured content and interactive components.
-- If you need to show a more complex layout or block the page behind, try a dialog.
-- For unstructured plain text, try a tooltip.

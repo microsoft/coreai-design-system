@@ -31,9 +31,10 @@ reference:
 
 ### Don't
 
+- Rely on color alone to communicate status.
 - Mix indicator sizes in the same context.
 - Use labels long enough to truncate.
 
 ## Behavior and states
 
-- It consists of icon and text which reinforces each other’s meaning.
+- A status indicator pairs an icon with text so each reinforces the other’s meaning.

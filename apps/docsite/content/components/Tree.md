@@ -25,14 +25,18 @@ storybookTitles:
 
 ### Do
 
+- Use a tree when data naturally follows a parent-child hierarchy.
 - Use branches to group related items into hierarchical categories and subcategories.
+- Use FlatTree when you need to manipulate large or complex hierarchical data efficiently.
 - Use simple, easily recognizable icons.
 - Keep item labels short, clear, and grammatically consistent.
+- Adjust indentation styles if the tree needs more than 10 levels of nesting.
 
 ### Don't
 
 - Use complex or abstract icons that might confuse people.
 - Provide more than one or two quick actions per item.
+- Use a tree for content without hierarchy; use an accordion, list, or table.
 
 ## Behavior and states
 
@@ -41,5 +45,3 @@ storybookTitles:
 - Multiselect mode supports batch operations across multiple items.
 - Tree item content wraps by default within the container width.
 - Each tree has a parent node and one or more levels of child nodes that can expand or collapse.
-- To show or hide information without regard to hierarchy, use an accordion instead.
-- For information that's organized in a simpler structure, consider using a list or table instead.

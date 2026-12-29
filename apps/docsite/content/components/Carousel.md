@@ -28,19 +28,22 @@ reference:
 - Support swipe gestures on mobile for intuitive control.
 - Ensure keyboard navigation, focus management, and ARIA roles.
 - Optimize the layout for multiple breakpoints, including mobile, tablet, and desktop.
+- Keep cards a uniform size where possible, and no wider than the screen.
 
 ### Don't
 
 - Cycle slides faster than users can read them.
 - Hide navigation controls or require hover to see them.
 - Use carousels where simpler layout structures would work better.
+- Start autoplay before the user chooses it, such as by selecting a play button.
+- Use percentage-based card widths without breakpoints that set how many cards fit at each screen size.
 
 ## Behavior and states
 
-- If there are clickable actions within the content area, the user may opt into interacting with it.
-- If the carousel is on auto-play, the user must always have the option of pausing the auto-play feature.
-- The carousel supports two navigation options: steps and image preview.
-- Setting the navigation type to image gallery replaces the steps with image thumbnails.
-- The carousel mechanism collects content in one component, providing an interactive and engaging way for users to interact with various pieces of content without leaving the current page.
+- If there are clickable actions within the content area, users can choose to interact with them.
+- If the carousel is on autoplay, the user must always have the option of pausing it.
+- The carousel supports two navigation options: steps and image thumbnails.
+- Using image thumbnails replaces the steps with a preview of each slide.
+- The carousel collects content in one component, giving users an engaging way to explore various pieces of content without leaving the current page.
 - This design pattern is commonly used in web and mobile applications to highlight featured articles, products, or services.
 - It can also be used to create a visual narrative by sequentially displaying related content, enhancing the user experience through a seamless and intuitive interface.

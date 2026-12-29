@@ -23,18 +23,20 @@ reference:
 ### Do
 
 - Use toasts for non-critical messages.
-- Configure defaults on the toaster.
+- Configure defaults, such as position, timeout, and limit, on the toaster.
+- Use the politeness setting to distinguish urgent messages from non-urgent ones.
 - Let people view toast content in the application after the toast is dismissed.
 - Create a keyboard shortcut to move focus to actionable toasts.
 
 ### Don't
 
-- Render too many toasts at once.
-- Use different positions for toasts.
+- Show too many toasts at once.
+- Show toasts in different positions within the same application.
 - Use more than one toaster in an application.
 - Make every toast use assertive politeness.
 
 ## Behavior and states
 
-- Use toasts to communicate task status, progress, required actions, application updates, or errors.
-- Make notifications available on a permanent surface so important information remains accessible.
+- Toasts can communicate task status, progress, required actions, application updates, or errors.
+- Toasts are dispatched through a toaster with the `useToastController` hook.
+- People can dismiss toasts, or they can close automatically after a timeout.
