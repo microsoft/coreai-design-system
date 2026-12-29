@@ -18,6 +18,9 @@ resources:
       https://fluent2.microsoft.design/components/web/react/core/progressbar/usage
 storybookTitles:
   - Components/ProgressBar
+related:
+  - Spinner
+  - Skeleton
 reference:
   component: components-progressbar
   aliases: [/static-progress-bar/]

@@ -3,6 +3,10 @@ id: dropdown-button
 title: DropdownButton
 summary: 'A Dropdown with a labeled, button-like trigger instead of an input field.'
 resources: []
+related:
+  - Dropdown
+  - MenuButton
+  - SplitButton
 reference:
   component: components-button-dropdownbutton
 ---

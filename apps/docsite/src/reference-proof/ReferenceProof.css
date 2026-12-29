@@ -1539,3 +1539,53 @@
   justify-content: space-between;
   gap: var(--spacingHorizontalS);
 }
+
+.reference-shell #guidance-related-components + ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--spacingVerticalM) var(--spacingHorizontalM);
+  padding: 0;
+  list-style: none;
+}
+
+.reference-shell #guidance-related-components + ul > li {
+  position: relative;
+  margin: 0;
+  padding: var(--spacingVerticalM) var(--spacingHorizontalL);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusLarge);
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase300);
+  line-height: var(--lineHeightBase300);
+}
+
+.reference-shell #guidance-related-components + ul > li:hover {
+  border-color: var(--colorNeutralStroke1Hover);
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.reference-shell #guidance-related-components + ul > li > a {
+  display: block;
+  margin-block-end: var(--spacingVerticalXS);
+  color: var(--colorNeutralForeground1);
+  font-size: var(--fontSizeBase400);
+  font-weight: var(--fontWeightSemibold);
+  line-height: var(--lineHeightBase400);
+  text-decoration: none;
+}
+
+.reference-shell #guidance-related-components + ul > li > a::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.reference-shell #guidance-related-components + ul > li:focus-within {
+  outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2);
+  outline-offset: var(--strokeWidthThin);
+}
+
+.reference-shell #guidance-related-components + ul > li > a:focus-visible {
+  outline: none;
+}

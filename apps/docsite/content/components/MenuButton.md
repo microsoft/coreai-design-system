@@ -3,6 +3,10 @@ id: menu-button
 title: MenuButton
 summary: Button with a trailing chevron that opens a menu.
 resources: []
+related:
+  - Menu
+  - SplitButton
+  - DropdownButton
 reference:
   component: components-button-menubutton
 ---

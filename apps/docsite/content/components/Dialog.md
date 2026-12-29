@@ -1,6 +1,10 @@
 ---
 id: dialog
 title: Dialog
+related:
+  - Drawer
+  - Popover
+  - MessageBar
 reference:
   component: components-dialog
 navigation:

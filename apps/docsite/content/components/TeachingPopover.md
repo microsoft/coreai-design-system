@@ -14,6 +14,9 @@ resources:
       https://www.figma.com/design/eXfSQrRg3poHRgmr0ivN5V/CoreAI-Figma-Library?node-id=170592-76650
 storybookTitles:
   - Components/TeachingPopover
+related:
+  - Popover
+  - Tooltip
 reference:
   component: components-teachingpopover
 ---

@@ -16,6 +16,11 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/popover/usage'
 storybookTitles:
   - Components/Popover
+related:
+  - TeachingPopover
+  - Tooltip
+  - Dialog
+  - Menu
 reference:
   component: components-popover
 ---

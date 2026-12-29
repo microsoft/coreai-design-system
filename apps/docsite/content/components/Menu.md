@@ -16,6 +16,11 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/menu/usage'
 storybookTitles:
   - Components/Menu/Menu
+related:
+  - MenuButton
+  - MenuList
+  - Popover
+  - SplitButton
 reference:
   component: components-menu-menu
   aliases: [/menu-item/, /menu-section/, /menu-split-item/]

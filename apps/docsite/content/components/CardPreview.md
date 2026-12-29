@@ -3,6 +3,10 @@ id: card-preview
 title: CardPreview
 summary: Preview region of a Card for prominent media or content.
 resources: []
+related:
+  - Card
+  - CardHeader
+  - CardFooter
 reference:
   component: components-card-cardpreview
 ---

@@ -16,6 +16,10 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/list/usage'
 storybookTitles:
   - Components/List
+related:
+  - Table
+  - DataGrid
+  - Tree
 reference:
   component: components-list
   aliases: [/list-content/]

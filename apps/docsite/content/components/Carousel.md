@@ -16,6 +16,9 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/carousel/usage'
 storybookTitles:
   - Components/Carousel/Carousel
+related:
+  - CarouselNav
+  - Image
 reference:
   component: components-carousel-carousel
 ---

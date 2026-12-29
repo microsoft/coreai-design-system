@@ -67,6 +67,35 @@ export const componentStatuses = {
   },
 };
 
+export function addRelatedSections(pages, generated) {
+  const byName = new Map(
+    pages
+      .filter((page) => ['components', 'templates'].includes(page.kind))
+      .map((page) => [page.route.split('/').at(-1), page]),
+  );
+  for (const page of pages) {
+    if (!page.related?.length) continue;
+    const related = page.related.map((name) => {
+      const target = byName.get(name);
+      if (!target || target === page)
+        throw new Error(
+          `${page.route}: related page ${name} is not another component or template.`,
+        );
+      return target;
+    });
+    const key = `related-${page.id}`;
+    generated[key] = related
+      .map((target) => `- [${target.label}](/${target.route}.md)\n  ${target.summary}`)
+      .join('\n');
+    const section = `## Related components\n\n<!-- generated:${key} -->\n\n`;
+    const resources = page.guidance.lastIndexOf('\n## Resources\n');
+    page.guidance =
+      resources >= 0
+        ? `${page.guidance.slice(0, resources + 1)}${section}${page.guidance.slice(resources + 1)}`
+        : `${page.guidance.trimEnd()}\n\n${section}`;
+  }
+}
+
 export function componentStatusMarkdown(page) {
   const origin = componentOrigins[page.details?.origin];
   const status = componentStatuses[page.status];
@@ -839,6 +868,7 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
       mergedInto: scope.mergedInto,
       resources: data.resources ?? [],
       status: data.status,
+      related: data.related ?? [],
       aliases: scope.aliases ?? [],
       legacyIds: [
         ...(scope.legacyIds ?? []),
@@ -1031,6 +1061,7 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
     .join('\n');
   const mergedSections = mergedTemplateSections(pages);
   Object.assign(generated, mergedSections.generated);
+  addRelatedSections(pages, generated);
   for (const page of pages) {
     if (page.standalone) {
       Object.assign(

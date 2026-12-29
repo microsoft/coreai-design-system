@@ -8,6 +8,10 @@ resources:
       https://www.figma.com/design/eXfSQrRg3poHRgmr0ivN5V/CoreAI-Figma-Library?node-id=77695-190112
   - label: Fluent info label guidance
     url: 'https://fluent2.microsoft.design/components/web/react/core/infolabel/usage'
+related:
+  - InfoLabel
+  - Tooltip
+  - Popover
 reference:
   component: components-infobutton
 ---

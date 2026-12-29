@@ -17,6 +17,10 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/tagpicker/usage'
 storybookTitles:
   - Components/TagPicker
+related:
+  - Combobox
+  - Tag
+  - TagGroup
 reference:
   component: components-tagpicker
   aliases: [/tag-picker-dropdown/, /tag-picker-item/, /tag-picker-secondary-action/]

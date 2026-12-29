@@ -14,6 +14,9 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/label/usage'
 storybookTitles:
   - Components/Label
+related:
+  - Field
+  - InfoLabel
 reference:
   component: components-label
   omitDecorators: >-

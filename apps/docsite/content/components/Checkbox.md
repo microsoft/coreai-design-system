@@ -17,6 +17,10 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/checkbox/usage'
 storybookTitles:
   - Components/Checkbox
+related:
+  - Switch
+  - RadioGroup
+  - Field
 reference:
   component: components-checkbox
   omitDecorators: >-

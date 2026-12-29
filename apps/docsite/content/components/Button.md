@@ -1,6 +1,12 @@
 ---
 id: button
 title: Button
+related:
+  - CompoundButton
+  - ToggleButton
+  - SplitButton
+  - MenuButton
+  - LinkButton
 reference:
   component: components-button-button
 navigation:

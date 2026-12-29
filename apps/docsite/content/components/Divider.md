@@ -17,6 +17,9 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/divider/usage'
 storybookTitles:
   - Components/Divider
+related:
+  - Toolbar
+  - List
 reference:
   component: components-divider
 ---

@@ -5,6 +5,8 @@ summary: >-
   Lets users browse and select a color across a spectrum. Subcomponents:
   ColorArea, ColorSlider, AlphaSlider.
 resources: []
+related:
+  - SwatchPicker
 reference:
   component: components-colorpicker
 ---

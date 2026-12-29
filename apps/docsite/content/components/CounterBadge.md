@@ -3,6 +3,9 @@ id: counter-badge
 title: CounterBadge
 summary: Badge that displays a numerical count.
 resources: []
+related:
+  - Badge
+  - PresenceBadge
 reference:
   component: components-badge-counter-badge
   omitDecorators: >-

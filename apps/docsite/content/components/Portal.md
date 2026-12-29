@@ -3,6 +3,10 @@ id: portal
 title: Portal
 summary: 'Renders content at the end of the document, outside the normal DOM tree.'
 resources: []
+related:
+  - Popover
+  - Dialog
+  - CoreAIFluentProvider
 reference:
   component: components-portal-portal
   omitDecorators: >-

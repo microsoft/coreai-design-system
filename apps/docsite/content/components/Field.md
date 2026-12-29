@@ -16,6 +16,10 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/field/usage'
 storybookTitles:
   - Components/Field
+related:
+  - Label
+  - InfoLabel
+  - Input
 reference:
   component: components-field
   omitDecorators: >-

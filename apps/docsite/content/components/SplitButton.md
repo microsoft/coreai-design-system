@@ -10,6 +10,10 @@ resources:
       https://www.figma.com/design/eXfSQrRg3poHRgmr0ivN5V/CoreAI-Figma-Library?node-id=160724-5710
   - label: Fluent button guidance
     url: 'https://fluent2.microsoft.design/components/web/react/core/button/usage'
+related:
+  - MenuButton
+  - Button
+  - Menu
 reference:
   component: components-button-splitbutton
 ---

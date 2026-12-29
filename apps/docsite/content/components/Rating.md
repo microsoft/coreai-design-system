@@ -16,6 +16,9 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/rating/usage'
 storybookTitles:
   - Components/Rating
+related:
+  - RatingDisplay
+  - Slider
 reference:
   component: components-rating
 ---

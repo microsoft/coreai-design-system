@@ -18,6 +18,9 @@ resources:
       https://fluent2.microsoft.design/components/web/react/core/messagebar/usage
 storybookTitles:
   - Components/MessageBar
+related:
+  - Toast
+  - Dialog
 reference:
   component: components-messagebar
 ---

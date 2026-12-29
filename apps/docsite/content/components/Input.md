@@ -16,6 +16,11 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/input/usage'
 storybookTitles:
   - Components/Input
+related:
+  - Textarea
+  - SearchBox
+  - SpinButton
+  - Field
 reference:
   component: components-input
 ---

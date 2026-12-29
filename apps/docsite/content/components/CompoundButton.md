@@ -10,6 +10,9 @@ resources:
       https://www.figma.com/design/eXfSQrRg3poHRgmr0ivN5V/CoreAI-Figma-Library?node-id=161008-6469
   - label: Fluent button guidance
     url: 'https://fluent2.microsoft.design/components/web/react/core/button/usage'
+related:
+  - Button
+  - ToggleButton
 reference:
   component: components-button-compoundbutton
 ---

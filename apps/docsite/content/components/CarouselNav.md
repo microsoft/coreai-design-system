@@ -3,6 +3,8 @@ id: carousel-nav
 title: CarouselNav
 summary: Index-based pagination control for a Carousel.
 resources: []
+related:
+  - Carousel
 reference:
   component: components-carousel-carouselnav
 ---

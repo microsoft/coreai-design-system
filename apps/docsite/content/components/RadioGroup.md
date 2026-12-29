@@ -18,6 +18,10 @@ resources:
       https://fluent2.microsoft.design/components/web/react/core/radiogroup/usage
 storybookTitles:
   - Components/RadioGroup
+related:
+  - Checkbox
+  - Select
+  - Dropdown
 reference:
   component: components-radiogroup
   aliases: [/radio/]

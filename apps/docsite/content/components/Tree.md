@@ -1,6 +1,9 @@
 ---
 id: tree-item
 title: Tree
+related:
+  - Accordion
+  - List
 reference:
   component: components-tree
 navigation:

@@ -5,6 +5,9 @@ summary: >-
   Renders a Markdown string as themed Fluent content, including code blocks and
   tables. Math rendering is opt-in.
 resources: []
+related:
+  - CodeBlock
+  - Text
 reference:
   component: components-markdown
 ---

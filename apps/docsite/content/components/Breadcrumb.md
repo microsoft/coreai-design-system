@@ -17,6 +17,10 @@ resources:
       https://fluent2.microsoft.design/components/web/react/core/breadcrumb/usage
 storybookTitles:
   - Components/Breadcrumb
+related:
+  - Link
+  - TabList
+  - ReactRouterBreadcrumbLink
 reference:
   component: components-breadcrumb
 ---

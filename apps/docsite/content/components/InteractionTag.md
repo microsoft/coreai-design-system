@@ -10,6 +10,10 @@ resources:
       https://www.figma.com/design/eXfSQrRg3poHRgmr0ivN5V/CoreAI-Figma-Library?node-id=175028-86039
   - label: Fluent guidance
     url: 'https://fluent2.microsoft.design/components/web/react/core/tag/usage'
+related:
+  - Tag
+  - TagGroup
+  - TagPicker
 reference:
   component: components-tag-interactiontag
 ---

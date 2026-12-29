@@ -24,6 +24,7 @@ import {
   searchableGuidance,
   shell,
   paginationHtml,
+  addRelatedSections,
 } from '../scripts/BuildDocsite.mjs';
 
 test('page pagination links neighbors under the base path and keeps next on the right', () => {
@@ -542,4 +543,30 @@ test('Markdown puts authored guidance before examples and APIs without losing so
   assert.match(markdown, /\(\/repo\/source\/examples\/default\.tsx\)/);
   assert.equal(markdown.split(codeFence(source)).length - 1, 2);
   assert.doesNotMatch(markdown, /<Example|<ApiTable/);
+});
+
+test('related components render before resources and must name another page', () => {
+  const page = (route, related = []) => ({
+    id: route.toLowerCase(),
+    kind: 'components',
+    route: `components/${route}`,
+    label: route,
+    summary: `${route} summary.`,
+    related,
+    guidance: `# ${route}\n\n${route} summary.\n\n## Usage\n\nText.\n\n## Resources\n\n- [Figma](https://figma.com)\n`,
+  });
+  const pages = [page('Menu', ['Popover']), page('Popover')];
+  const generated = {};
+  addRelatedSections(pages, generated);
+  assert.equal(
+    generated['related-menu'],
+    '- [Popover](/components/Popover.md)\n  Popover summary.',
+  );
+  assert.match(
+    pages[0].guidance,
+    /## Usage\n\nText\.\n\n## Related components\n\n<!-- generated:related-menu -->\n\n## Resources/,
+  );
+  assert.equal(pages[1].guidance.includes('Related components'), false);
+  assert.throws(() => addRelatedSections([page('Menu', ['Missing'])], {}), /related page Missing/);
+  assert.throws(() => addRelatedSections([page('Menu', ['Menu'])], {}), /related page Menu/);
 });

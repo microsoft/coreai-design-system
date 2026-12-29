@@ -3,6 +3,9 @@ id: file-upload
 title: FileUpload
 summary: Styled drop zone exposing stable react-dropzone options and render state.
 resources: []
+related:
+  - Button
+  - Field
 reference:
   component: components-fileupload
 ---

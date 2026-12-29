@@ -3,6 +3,10 @@ id: tag-group
 title: TagGroup
 summary: Container for multiple Tag or InteractionTag controls.
 resources: []
+related:
+  - Tag
+  - InteractionTag
+  - TagPicker
 reference:
   component: components-tag-taggroup
 ---

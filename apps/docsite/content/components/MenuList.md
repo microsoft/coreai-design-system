@@ -6,6 +6,9 @@ summary: >-
   Subcomponents: MenuDivider, MenuGroup, MenuGroupHeader, MenuItem,
   MenuItemCheckbox, MenuItemLink, MenuItemRadio, MenuSplitGroup.
 resources: []
+related:
+  - Menu
+  - List
 reference:
   component: components-menu-menulist
 ---

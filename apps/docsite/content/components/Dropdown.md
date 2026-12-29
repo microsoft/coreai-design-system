@@ -1,6 +1,11 @@
 ---
 id: dropdown
 title: Dropdown
+related:
+  - Combobox
+  - Select
+  - DropdownButton
+  - Menu
 reference:
   component: components-dropdown
 navigation:

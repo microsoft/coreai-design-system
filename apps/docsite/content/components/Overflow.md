@@ -5,6 +5,10 @@ summary: >-
   Low-level utility that moves items that don't fit into an overflow menu.
   Subcomponents: OverflowItem.
 resources: []
+related:
+  - Toolbar
+  - Menu
+  - TabList
 reference:
   component: components-overflow
 ---

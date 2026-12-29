@@ -6,6 +6,10 @@ resources:
   - label: Figma component
     url: >-
       https://www.figma.com/design/eXfSQrRg3poHRgmr0ivN5V/CoreAI-Figma-Library?node-id=2746-98970
+related:
+  - Avatar
+  - Badge
+  - StatusIndicator
 reference:
   component: components-badge-presencebadge
   omitDecorators: >-

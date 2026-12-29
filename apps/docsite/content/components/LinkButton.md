@@ -3,6 +3,10 @@ id: link-button
 title: LinkButton
 summary: 'A native anchor styled with Fluent Button chrome for a real, navigable link.'
 resources: []
+related:
+  - Link
+  - Button
+  - ReactRouterLinkButton
 reference:
   component: components-button-linkbutton
 ---

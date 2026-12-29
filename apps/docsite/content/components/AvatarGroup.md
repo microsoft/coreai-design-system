@@ -11,6 +11,9 @@ resources:
   - label: Fluent guidance
     url: >-
       https://fluent2.microsoft.design/components/web/react/core/avatargroup/usage
+related:
+  - Avatar
+  - Persona
 reference:
   component: components-avatargroup
   aliases: [/avatar-pie/]

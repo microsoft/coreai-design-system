@@ -16,6 +16,9 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/persona/usage'
 storybookTitles:
   - Components/Persona
+related:
+  - Avatar
+  - PresenceBadge
 reference:
   component: components-persona
 ---

@@ -3,6 +3,10 @@ id: select
 title: Select
 summary: Wrapper around the native select element for choosing one option.
 resources: []
+related:
+  - Dropdown
+  - Combobox
+  - RadioGroup
 reference:
   component: components-select
 ---

@@ -3,6 +3,9 @@ id: toggle-button
 title: ToggleButton
 summary: Button that can be toggled between checked and unchecked states.
 resources: []
+related:
+  - Button
+  - Switch
 reference:
   component: components-button-togglebutton
 ---

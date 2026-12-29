@@ -16,6 +16,10 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/toolbar/usage'
 storybookTitles:
   - Components/Toolbar
+related:
+  - Button
+  - Overflow
+  - Divider
 reference:
   component: components-toolbar
 ---

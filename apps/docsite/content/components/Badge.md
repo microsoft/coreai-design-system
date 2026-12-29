@@ -17,6 +17,11 @@ resources:
       https://www.figma.com/design/eXfSQrRg3poHRgmr0ivN5V/CoreAI-Figma-Library?node-id=151708-5234
   - label: Fluent guidance
     url: 'https://fluent2.microsoft.design/components/web/react/core/badge/usage'
+related:
+  - CounterBadge
+  - PresenceBadge
+  - StatusIndicator
+  - Tag
 reference:
   component: components-badge-badge
   omitDecorators: >-

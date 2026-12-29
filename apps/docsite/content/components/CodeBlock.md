@@ -1,6 +1,9 @@
 ---
 id: codeblock
 title: CodeBlock
+related:
+  - CopyButton
+  - Markdown
 reference:
   component: components-codeblock
 summary: Display source code as plain text or with syntax highlighting.

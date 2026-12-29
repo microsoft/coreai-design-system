@@ -6,6 +6,9 @@ summary: >-
   TableHeader, TableHeaderCell, TableBody, TableRow, TableCell,
   TableSelectionCell, TableCellLayout.
 resources: []
+related:
+  - DataGrid
+  - List
 reference:
   component: components-table
 ---

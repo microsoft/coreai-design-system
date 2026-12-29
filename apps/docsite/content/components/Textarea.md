@@ -17,6 +17,9 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/textarea/usage'
 storybookTitles:
   - Components/Textarea
+related:
+  - Input
+  - Field
 reference:
   component: components-textarea
 ---

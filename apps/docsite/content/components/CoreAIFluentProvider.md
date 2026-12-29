@@ -5,6 +5,8 @@ summary: >-
   Root provider applying the CoreAI theme, global styles, and component defaults
   over Fluent's FluentProvider.
 resources: []
+related:
+  - Portal
 reference:
   component: components-coreaifluentprovider
 ---

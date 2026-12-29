@@ -16,6 +16,10 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/link/usage'
 storybookTitles:
   - Components/Link
+related:
+  - LinkButton
+  - Button
+  - ReactRouterLink
 reference:
   component: components-link
 ---

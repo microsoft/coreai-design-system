@@ -17,6 +17,10 @@ resources:
       https://www.figma.com/design/eXfSQrRg3poHRgmr0ivN5V/CoreAI-Figma-Library?node-id=306874-117056
   - label: Fluent guidance
     url: 'https://fluent2.microsoft.design/components/web/react/core/avatar/usage'
+related:
+  - AvatarGroup
+  - Persona
+  - PresenceBadge
 reference:
   component: components-avatar
   omitDecorators: >-

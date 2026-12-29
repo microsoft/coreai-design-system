@@ -16,6 +16,9 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/switch/usage'
 storybookTitles:
   - Components/Switch
+related:
+  - Checkbox
+  - ToggleButton
 reference:
   component: components-switch
 ---

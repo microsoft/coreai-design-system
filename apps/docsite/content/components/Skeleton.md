@@ -16,6 +16,9 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/skeleton/usage'
 storybookTitles:
   - Components/Skeleton
+related:
+  - Spinner
+  - ProgressBar
 reference:
   component: components-skeleton
 ---

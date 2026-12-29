@@ -17,6 +17,9 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/tooltip/usage'
 storybookTitles:
   - Components/Tooltip
+related:
+  - Popover
+  - InfoButton
 reference:
   component: components-tooltip
   omitDecorators: >-

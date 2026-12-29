@@ -17,6 +17,9 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/spin/usage'
 storybookTitles:
   - Components/SpinButton
+related:
+  - Input
+  - Slider
 reference:
   component: components-spinbutton
 ---

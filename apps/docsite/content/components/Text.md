@@ -3,6 +3,9 @@ id: text
 title: Text
 summary: 'Typography primitive for consistent, standardized text styling.'
 resources: []
+related:
+  - Label
+  - Markdown
 reference:
   component: components-text
 ---

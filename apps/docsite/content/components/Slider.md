@@ -17,6 +17,9 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/slider/usage'
 storybookTitles:
   - Components/Slider
+related:
+  - SpinButton
+  - Rating
 reference:
   component: components-slider
   omitDecorators: >-

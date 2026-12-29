@@ -16,6 +16,9 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/image/usage'
 storybookTitles:
   - Components/Image
+related:
+  - Illicon
+  - CardPreview
 reference:
   component: components-image
 ---

@@ -17,6 +17,10 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/accordion/usage'
 storybookTitles:
   - Components/Accordion
+related:
+  - Tree
+  - TabList
+  - Card
 reference:
   component: components-accordion
 ---
