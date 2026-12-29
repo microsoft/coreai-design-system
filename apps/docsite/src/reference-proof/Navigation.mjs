@@ -25,7 +25,7 @@ const navigationGroups = [
       '/foundations/Layout/',
     ],
   },
-  { value: 'components', label: 'Components', paths: [] },
+  { value: 'components', label: 'Components', paths: ['/components/Overview/'] },
   { value: 'templates', label: 'Templates', paths: [] },
   { value: 'guides', label: 'Guides', paths: [] },
 ];

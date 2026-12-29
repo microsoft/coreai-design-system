@@ -80,7 +80,8 @@
     .reference-sample-action,
     .reference-home-action,
     .reference-pagination__link,
-    .page-header__badge-link
+    .page-header__badge-link,
+    .component-index__card
   ) {
   color: var(--colorBrandForegroundLink);
   text-decoration: underline;
@@ -1471,4 +1472,70 @@
     transform: none;
     visibility: visible;
   }
+}
+
+.reference-shell .component-index__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--spacingVerticalM) var(--spacingHorizontalL);
+  margin-block: var(--spacingVerticalL) var(--spacingVerticalS);
+}
+
+.reference-shell .component-index__search {
+  inline-size: min(100%, 320px);
+}
+
+.reference-shell .component-index__origins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--spacingHorizontalXS);
+}
+
+.reference-shell .component-index__count {
+  margin-block: 0 var(--spacingVerticalM);
+}
+
+.reference-shell .component-index__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: var(--spacingVerticalL) var(--spacingHorizontalL);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.reference-shell .component-index__grid > li {
+  display: flex;
+  margin: 0;
+}
+
+.reference-shell .component-index__card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--spacingVerticalS);
+  padding: var(--spacingVerticalL) var(--spacingHorizontalL);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusLarge);
+  background: var(--colorNeutralBackground1);
+  color: inherit;
+  text-decoration: none;
+}
+
+.reference-shell .component-index__card:hover {
+  border-color: var(--colorNeutralStroke1Hover);
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.reference-shell .component-index__card:focus-visible {
+  outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2);
+  outline-offset: var(--strokeWidthThin);
+}
+
+.reference-shell .component-index__card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--spacingHorizontalS);
 }

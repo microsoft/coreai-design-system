@@ -18,7 +18,9 @@ import {
   MessageBarActions,
   MessageBarBody,
   MessageBarTitle,
+  SearchBox,
   Text,
+  ToggleButton,
 } from '@coreai-ds/react-components';
 import {
   ArrowDownload20Regular,
@@ -32,6 +34,7 @@ import { ContentHelpCards } from '../components/ContentHelpCards';
 import { ContentPrincipleConnector } from '../components/ContentPrincipleConnector';
 import { WorkInProgress } from '../components/WorkInProgress';
 import { fragmentId } from '../BrowserState.mjs';
+import { badgeColors } from './PagePresentation';
 
 interface ResourceItem {
   title: string;
@@ -1240,6 +1243,115 @@ function ContentView({ sourceHtml }: PageWidgetProps) {
   );
 }
 
+interface ComponentIndexItem {
+  title: string;
+  href: string;
+  origin: string;
+  summary: string;
+}
+
+const componentIndexOrigins = ['CoreAI', 'Customized Fluent', 'Fluent'];
+const componentIndexOriginValues: Record<string, string> = {
+  CoreAI: 'coreai',
+  'Customized Fluent': 'customized',
+  Fluent: 'fluent',
+};
+
+function ComponentIndexView({ sourceHtml }: PageWidgetProps) {
+  const model = React.useMemo(() => {
+    const document = documentFrom(sourceHtml);
+    const list = document.querySelector('ul');
+    const introductionHtml = [...document.body.children]
+      .filter((element) => element !== list)
+      .map((element) => element.outerHTML)
+      .join('');
+    const items = [...(list?.querySelectorAll<HTMLLIElement>(':scope > li') ?? [])].map(
+      (item): ComponentIndexItem => {
+        const link = item.querySelector<HTMLAnchorElement>('a[href]');
+        if (!link) throw new Error('Missing component index link.');
+        const rest = item.textContent?.slice(link.textContent?.length ?? 0) ?? '';
+        const match = /^\s*(?:\(([^)]+)\))?:\s*([\s\S]*)$/.exec(rest);
+        return {
+          title: link.textContent?.trim() ?? '',
+          href: link.getAttribute('href') ?? '',
+          origin: match?.[1] ?? '',
+          summary: match?.[2]?.trim() ?? '',
+        };
+      },
+    );
+    return { introductionHtml, items };
+  }, [sourceHtml]);
+  const [query, setQuery] = React.useState('');
+  const [origin, setOrigin] = React.useState<string>();
+  const normalizedQuery = query.trim().toLowerCase();
+  const items = model.items.filter(
+    (item) =>
+      (!origin || item.origin === origin) &&
+      (!normalizedQuery || `${item.title} ${item.summary}`.toLowerCase().includes(normalizedQuery)),
+  );
+  return (
+    <div className="component-index">
+      <div dangerouslySetInnerHTML={{ __html: model.introductionHtml }} />
+      <div className="component-index__filters">
+        <SearchBox
+          className="component-index__search"
+          aria-label="Filter components"
+          placeholder="Filter components"
+          value={query}
+          onChange={(_, data) => setQuery(data.value)}
+        />
+        <div className="component-index__origins" role="group" aria-label="Origin">
+          {[undefined, ...componentIndexOrigins].map((value) => (
+            <ToggleButton
+              key={value ?? 'all'}
+              size="small"
+              shape="circular"
+              checked={origin === value}
+              onClick={() => setOrigin(value)}
+            >
+              {value ?? 'All'}
+            </ToggleButton>
+          ))}
+        </div>
+      </div>
+      <Text as="p" className="component-index__count" size={200} foreground={3} aria-live="polite">
+        {items.length === 1 ? '1 component' : `${items.length} components`}
+      </Text>
+      {items.length ? (
+        <ul className="component-index__grid">
+          {items.map((item) => (
+            <li key={item.href}>
+              <a className="component-index__card" href={item.href}>
+                <span className="component-index__card-header">
+                  <Text size={400} weight="semibold" foreground={1}>
+                    {item.title}
+                  </Text>
+                  {item.origin ? (
+                    <Badge
+                      appearance="tint"
+                      color={badgeColors[componentIndexOriginValues[item.origin]] ?? 'subtle'}
+                      shape="rounded"
+                    >
+                      {item.origin}
+                    </Badge>
+                  ) : null}
+                </span>
+                <Text size={300} foreground={3}>
+                  {item.summary}
+                </Text>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Text as="p" foreground={2}>
+          No components match. Clear the filter or choose another origin.
+        </Text>
+      )}
+    </div>
+  );
+}
+
 export const standaloneViews: Record<string, React.ComponentType<PageWidgetProps>> = {
   'work-in-progress': () => <WorkInProgress standalone />,
   'guide-accordions': GuideAccordionsView,
@@ -1250,4 +1362,5 @@ export const standaloneViews: Record<string, React.ComponentType<PageWidgetProps
   package: PackageView,
   changelog: ChangelogView,
   content: ContentView,
+  'component-index': ComponentIndexView,
 };

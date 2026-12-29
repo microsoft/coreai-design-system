@@ -172,7 +172,10 @@ function LibrarySelector({ title, libraries }: { title: string; libraries: PageL
   );
 }
 
-const badgeColors: Record<string, 'brand' | 'informative' | 'subtle' | 'warning' | 'danger'> = {
+export const badgeColors: Record<
+  string,
+  'brand' | 'informative' | 'subtle' | 'warning' | 'danger'
+> = {
   coreai: 'brand',
   customized: 'informative',
   fluent: 'subtle',

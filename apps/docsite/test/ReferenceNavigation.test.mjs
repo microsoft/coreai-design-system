@@ -26,6 +26,7 @@ const options = {
 test('site sections use the requested order with alphabetized component and template catalogs', () => {
   const entries = [
     { path: '/components/Button/', title: 'Button' },
+    { path: '/components/Overview/', title: 'Overview' },
     { path: '/templates/EmptyState/', title: 'Empty State' },
     { path: '/guides/Migration/', title: 'Migration' },
     { path: '/foundations/Content/', title: 'Content' },
@@ -51,7 +52,7 @@ test('site sections use the requested order with alphabetized component and temp
     [
       ['Home', 'Introduction', 'Changelog', 'NPM package', 'FAQ'],
       ['Typography', 'Colors', 'Content', 'Surfaces', 'Spacing', 'Layout'],
-      ['Button'],
+      ['Overview', 'Button'],
       ['Empty State'],
       ['Migration', 'Theming'],
     ],

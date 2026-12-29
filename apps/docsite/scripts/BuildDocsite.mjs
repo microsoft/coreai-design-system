@@ -1021,6 +1021,14 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
         `### ${markdownLabel(icon.title)}\n\n![${markdownLabel(icon.title)}](${basePath}assets/illicons/${icon.file})\n\n[Download original SVG](${basePath}assets/illicons/${icon.file})\n\nTags: ${icon.tags.map(markdownLabel).join(', ') || 'none'}.`,
     )
     .join('\n\n');
+  generated['component-index'] = pages
+    .filter((page) => page.kind === 'components' && page.renderer !== 'component-index')
+    .sort((first, second) => first.label.localeCompare(second.label))
+    .map((page) => {
+      const origin = componentOrigins[page.details?.origin];
+      return `- [${markdownLabel(page.label)}](/${page.route}.md)${origin ? ` (${origin.label})` : ''}: ${page.summary}`;
+    })
+    .join('\n');
   const mergedSections = mergedTemplateSections(pages);
   Object.assign(generated, mergedSections.generated);
   for (const page of pages) {
