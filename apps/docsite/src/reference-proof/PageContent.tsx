@@ -38,6 +38,7 @@ const standaloneViewNames = new Set([
   'work-in-progress',
   'guide-accordions',
   'component-index',
+  'role-paths',
 ]);
 
 export interface ReferencePage {

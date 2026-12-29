@@ -24,8 +24,11 @@ import {
 } from '@coreai-ds/react-components';
 import {
   ArrowDownload20Regular,
+  ClipboardTaskListLtr20Regular,
+  Code20Regular,
   Copy20Regular,
   DocumentSearch20Regular,
+  PaintBrush20Regular,
 } from '@fluentui/react-icons';
 import { ChevronRight, ExternalIcon } from '../components/Icons';
 import type { PageWidgetProps } from './FoundationViews';
@@ -1352,6 +1355,106 @@ function ComponentIndexView({ sourceHtml }: PageWidgetProps) {
   );
 }
 
+interface RolePathStep {
+  title: string;
+  href: string;
+  external: boolean;
+  descriptionHtml: string;
+}
+
+interface RolePath {
+  id: string;
+  title: string;
+  description: string;
+  steps: RolePathStep[];
+}
+
+const rolePathIcons = [PaintBrush20Regular, ClipboardTaskListLtr20Regular, Code20Regular];
+
+function RolePathsView({ sourceHtml }: PageWidgetProps) {
+  const roles = React.useMemo(() => {
+    const document = documentFrom(sourceHtml);
+    return [...document.querySelectorAll('h2')].map((heading): RolePath => {
+      const section = followingUntil(heading, (candidate) => candidate.tagName === 'H2');
+      const list = section.find((element) => element.tagName === 'OL');
+      if (!list) throw new Error(`Missing steps for role: ${heading.textContent}`);
+      return {
+        id: heading.id,
+        title: heading.textContent?.trim() ?? '',
+        description: section
+          .filter((element) => element.tagName === 'P')
+          .map((element) => element.textContent?.trim())
+          .join(' '),
+        steps: [...list.querySelectorAll<HTMLLIElement>(':scope > li')].map((item) => {
+          const link = item.querySelector<HTMLAnchorElement>('a[href]');
+          if (!link) throw new Error(`Missing step link for role: ${heading.textContent}`);
+          const description = item.cloneNode(true) as HTMLLIElement;
+          description.querySelector('a[href]')?.remove();
+          return {
+            title: link.textContent?.trim() ?? '',
+            href: link.getAttribute('href') ?? '',
+            external: /^https?:/.test(link.getAttribute('href') ?? ''),
+            descriptionHtml: description.innerHTML.replace(/^\s*:\s*/, ''),
+          };
+        }),
+      };
+    });
+  }, [sourceHtml]);
+  return (
+    <div className="role-paths">
+      {roles.map((role, index) => {
+        const Icon = rolePathIcons[index] ?? Code20Regular;
+        return (
+          <section
+            className="role-paths__role"
+            id={role.id}
+            key={role.id}
+            aria-labelledby={`${role.id}-title`}
+          >
+            <span className="role-paths__icon" aria-hidden="true">
+              <Icon />
+            </span>
+            <Text as="h2" id={`${role.id}-title`} preset="heading3" foreground={1}>
+              {role.title}
+            </Text>
+            <Text as="p" size={300} foreground={3}>
+              {role.description}
+            </Text>
+            <ol className="role-paths__steps">
+              {role.steps.map((step) => (
+                <li key={step.href + step.title}>
+                  <a
+                    className="role-paths__step"
+                    href={step.href}
+                    {...(step.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                  >
+                    <span className="role-paths__step-title">
+                      {step.title}
+                      {step.external ? (
+                        <>
+                          {' '}
+                          <span aria-hidden="true">
+                            <ExternalIcon />
+                          </span>
+                          <span className="sr-only"> (opens in a new tab)</span>
+                        </>
+                      ) : null}
+                    </span>
+                    <span
+                      className="role-paths__step-description"
+                      dangerouslySetInnerHTML={{ __html: step.descriptionHtml }}
+                    />
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 export const standaloneViews: Record<string, React.ComponentType<PageWidgetProps>> = {
   'work-in-progress': () => <WorkInProgress standalone />,
   'guide-accordions': GuideAccordionsView,
@@ -1363,4 +1466,5 @@ export const standaloneViews: Record<string, React.ComponentType<PageWidgetProps
   changelog: ChangelogView,
   content: ContentView,
   'component-index': ComponentIndexView,
+  'role-paths': RolePathsView,
 };

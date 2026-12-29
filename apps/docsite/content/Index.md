@@ -24,6 +24,7 @@ copy-and-adapt templates, and UX guidance.
 
 ## Get started
 
+- [Find your path by role](./overview/GetStarted.md): designers, product managers, and engineers.
 - [Set up the package](./guides/Package.md).
 - [Working with agents](./overview/Introduction.md#working-with-agents): use a starter prompt to install or update the repository skill.
 

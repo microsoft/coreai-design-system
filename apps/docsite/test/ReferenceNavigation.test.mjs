@@ -35,6 +35,7 @@ test('site sections use the requested order with alphabetized component and temp
     { path: '/overview/Changelog/', title: 'Changelog' },
     { path: '/guides/Package/', title: 'NPM package' },
     { path: '/overview/Introduction/', title: 'Introduction' },
+    { path: '/overview/GetStarted/', title: 'Get started' },
     { path: '/', title: 'Home' },
     { path: '/foundations/Layout/', title: 'Layout' },
     { path: '/foundations/Spacing/', title: 'Spacing' },
@@ -50,7 +51,7 @@ test('site sections use the requested order with alphabetized component and temp
   assert.deepEqual(
     groups.map((group) => group.items.map((entry) => entry.title)),
     [
-      ['Home', 'Introduction', 'Changelog', 'NPM package', 'FAQ'],
+      ['Home', 'Introduction', 'Get started', 'Changelog', 'NPM package', 'FAQ'],
       ['Typography', 'Colors', 'Content', 'Surfaces', 'Spacing', 'Layout'],
       ['Overview', 'Button'],
       ['Empty State'],

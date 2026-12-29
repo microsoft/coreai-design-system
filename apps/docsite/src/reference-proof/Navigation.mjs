@@ -8,6 +8,7 @@ const navigationGroups = [
     paths: [
       '/',
       '/overview/Introduction/',
+      '/overview/GetStarted/',
       '/overview/Changelog/',
       '/guides/Package/',
       '/overview/Faq/',

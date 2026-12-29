@@ -81,7 +81,8 @@
     .reference-home-action,
     .reference-pagination__link,
     .page-header__badge-link,
-    .component-index__card
+    .component-index__card,
+    .role-paths__step
   ) {
   color: var(--colorBrandForegroundLink);
   text-decoration: underline;
@@ -1655,4 +1656,105 @@
   .reference-shell .reference-anatomy__layout {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+
+.reference-shell .role-paths {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: var(--spacingVerticalL) var(--spacingHorizontalL);
+}
+
+.reference-shell .role-paths__role {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalS);
+  padding: var(--spacingVerticalXL) var(--spacingHorizontalXL);
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke2);
+  border-radius: var(--borderRadiusLarge);
+  background: var(--colorNeutralBackground1);
+}
+
+.reference-shell .role-paths__role > h2 {
+  margin: 0;
+}
+
+.reference-shell .role-paths__role > p {
+  margin: 0 0 var(--spacingVerticalS);
+}
+
+.reference-shell .role-paths__icon {
+  display: grid;
+  place-items: center;
+  inline-size: 40px;
+  block-size: 40px;
+  border-radius: var(--borderRadiusMedium);
+  background: var(--colorBrandBackground2);
+  color: var(--colorBrandForeground2);
+}
+
+.reference-shell .role-paths__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacingVerticalXXS);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: role-step;
+}
+
+.reference-shell .role-paths__steps > li {
+  margin: 0;
+  counter-increment: role-step;
+}
+
+.reference-shell .role-paths__step {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  column-gap: var(--spacingHorizontalM);
+  row-gap: var(--spacingVerticalXXS);
+  padding: var(--spacingVerticalS) var(--spacingHorizontalS);
+  border-radius: var(--borderRadiusMedium);
+  color: var(--colorNeutralForeground3);
+  font-size: var(--fontSizeBase200);
+  line-height: var(--lineHeightBase200);
+  text-decoration: none;
+}
+
+.reference-shell .role-paths__step::before {
+  content: counter(role-step);
+  display: grid;
+  grid-row: span 2;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border: var(--strokeWidthThin) solid var(--colorNeutralStroke1);
+  border-radius: var(--borderRadiusCircular);
+  color: var(--colorNeutralForeground2);
+  font-weight: var(--fontWeightSemibold);
+}
+
+.reference-shell .role-paths__step:hover {
+  background: var(--colorNeutralBackground1Hover);
+}
+
+.reference-shell .role-paths__step:hover .role-paths__step-title {
+  text-decoration: underline;
+}
+
+.reference-shell .role-paths__step:focus-visible {
+  outline: var(--strokeWidthThick) solid var(--colorStrokeFocus2);
+  outline-offset: 0;
+}
+
+.reference-shell .role-paths__step-title {
+  color: var(--colorBrandForegroundLink);
+  font-size: var(--fontSizeBase300);
+  font-weight: var(--fontWeightSemibold);
+  line-height: var(--lineHeightBase300);
+}
+
+.reference-shell .role-paths__step-title svg {
+  inline-size: 12px;
+  block-size: 12px;
+  vertical-align: baseline;
 }
