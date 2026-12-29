@@ -944,12 +944,12 @@ code:not(pre code) {
 
 .app-sidenav .app-sidenav__nav .fui-AccordionHeader__button {
   padding: 0 6px 0 8px;
-  font-family: var(--mf-font-code);
-  font-size: var(--fontSizeBase100);
+  font-family: var(--fontFamilyBase);
+  font-size: var(--fontSizeBase200);
   font-weight: var(--fontWeightSemibold, 600);
-  line-height: var(--lineHeightBase100);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
+  line-height: var(--lineHeightBase200);
+  /* Matches the provider's tracking for 12px so the static nav fallback lines up. */
+  letter-spacing: 0.052em;
 }
 
 .app-sidenav__nav .fui-Tab {
@@ -3758,7 +3758,6 @@ a.theme-crossfade:hover {
   font-size: var(--fontSizeBase400);
   line-height: var(--lineHeightBase400);
   font-weight: var(--fontWeightSemibold);
-  text-transform: uppercase;
 }
 
 .do-dont-card ul {

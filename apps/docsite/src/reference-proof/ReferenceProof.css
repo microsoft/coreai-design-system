@@ -706,13 +706,12 @@
   min-height: 32px;
   cursor: pointer;
   padding: 6px 6px 6px 8px;
-  font-family: var(--mf-font-code);
-  font-size: var(--fontSizeBase100);
+  font-family: var(--fontFamilyBase);
+  font-size: var(--fontSizeBase200);
   font-weight: var(--fontWeightSemibold, 600);
-  line-height: var(--lineHeightBase100);
-  letter-spacing: 0.1em;
+  line-height: var(--lineHeightBase200);
+  letter-spacing: 0.052em;
   list-style: none;
-  text-transform: uppercase;
 }
 
 .reference-nav-group summary::-webkit-details-marker {
