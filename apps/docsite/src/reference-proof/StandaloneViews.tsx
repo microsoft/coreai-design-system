@@ -1292,6 +1292,25 @@ function ComponentIndexView({ sourceHtml }: PageWidgetProps) {
       (!origin || item.origin === origin) &&
       (!normalizedQuery || `${item.title} ${item.summary}`.toLowerCase().includes(normalizedQuery)),
   );
+  const grid = React.useRef<HTMLUListElement>(null);
+  const hasItems = items.length > 0;
+  // A wrapped badge keeps the row's leftover width; hug its longest word so padding matches one-line badges.
+  React.useLayoutEffect(() => {
+    const list = grid.current;
+    if (!list) return;
+    const update = () => {
+      const badges = [...list.querySelectorAll<HTMLElement>('.component-index__badge')];
+      for (const badge of badges) delete badge.dataset.wrapped;
+      const wrapped = badges.filter(
+        (badge) => badge.getClientRects().length > 0 && badge.offsetHeight > 24,
+      );
+      for (const badge of wrapped) badge.dataset.wrapped = '';
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, [hasItems, origin, normalizedQuery]);
   return (
     <div className="component-index">
       <div dangerouslySetInnerHTML={{ __html: model.introductionHtml }} />
@@ -1321,7 +1340,7 @@ function ComponentIndexView({ sourceHtml }: PageWidgetProps) {
         {items.length === 1 ? '1 component' : `${items.length} components`}
       </Text>
       {items.length ? (
-        <ul className="component-index__grid">
+        <ul className="component-index__grid" ref={grid}>
           {items.map((item) => (
             <li key={item.href}>
               <a className="component-index__card" href={item.href}>

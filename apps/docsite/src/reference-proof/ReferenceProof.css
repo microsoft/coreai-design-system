@@ -1546,7 +1546,12 @@
   min-block-size: 20px;
   padding-block: var(--spacingVerticalXXS);
   line-height: var(--lineHeightBase100);
-  text-align: center;
+  text-align: start;
+}
+
+.reference-shell .component-index__badge[data-wrapped] {
+  inline-size: min-content;
+  justify-content: flex-start;
 }
 
 .reference-shell #guidance-related-components + ul {
