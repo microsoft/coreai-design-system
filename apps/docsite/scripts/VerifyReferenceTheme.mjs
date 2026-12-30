@@ -107,7 +107,8 @@ try {
       colorScheme: mode === 'dark' ? 'light' : 'dark',
     });
     await seed(context, brand, mode, color);
-    await context.route('**/*.js', (request) => request.abort());
+    // Only the app bundle is blocked; the custom-theme asset is part of the pre-paint path.
+    await context.route(/\/assets\/(?!custom-theme-)[^/]+\.js$/, (request) => request.abort());
     const page = await context.newPage();
     await page.goto(root.href);
     assert.equal(await page.locator('html').getAttribute('data-brand'), expectedBrand);

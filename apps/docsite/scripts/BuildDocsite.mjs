@@ -1141,21 +1141,32 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
   const entry = Object.values(manifest).find((entry) => entry.isEntry);
   if (!entry) throw new Error('Reference proof bundle has no entry point.');
   const assets = { entry: entry.file, css: entry.css ?? [] };
-  const initialThemeBundle = await build({
-    configFile: false,
-    root: appRoot,
-    logLevel: 'error',
-    build: {
-      write: false,
-      rollupOptions: {
-        input: path.join(appRoot, 'src/theme/initial-theme.mjs'),
-        output: { format: 'iife', inlineDynamicImports: true },
+  const bundleScript = async (input, define = {}) => {
+    const bundle = await build({
+      configFile: false,
+      root: appRoot,
+      logLevel: 'error',
+      define,
+      build: {
+        write: false,
+        rollupOptions: {
+          input: path.join(appRoot, input),
+          output: { format: 'iife', inlineDynamicImports: true },
+        },
       },
-    },
-  });
-  const initialThemeChunk = initialThemeBundle.output.find((output) => output.type === 'chunk');
-  if (!initialThemeChunk) throw new Error('Initial theme bundle has no script.');
-  assets.initialThemeScript = initialThemeChunk.code.replace(/<\/script/gi, '<\\/script');
+    });
+    const chunk = bundle.output.find((output) => output.type === 'chunk');
+    if (!chunk) throw new Error(`${input} bundle has no script.`);
+    return chunk.code;
+  };
+  const customThemeScript = await bundleScript('src/theme/initial-custom-theme.mjs');
+  const customThemeFile = `assets/custom-theme-${createHash('sha256').update(customThemeScript).digest('hex').slice(0, 12)}.js`;
+  await fs.writeFile(path.join(outDir, customThemeFile), customThemeScript);
+  assets.initialThemeScript = (
+    await bundleScript('src/theme/initial-theme.mjs', {
+      __CUSTOM_THEME_URL__: JSON.stringify(`${metadata.basePath}${customThemeFile}`),
+    })
+  ).replace(/<\/script/gi, '<\\/script');
   const { coreaiLightTheme, coreaiDarkTheme, azureLightTheme, azureDarkTheme } =
     await import('@coreai-ds/react-components');
   const stylesheets = await Promise.all(
