@@ -71,7 +71,8 @@ async function verifyConsumerPackage() {
       ],
       { cwd: packageRoot, encoding: 'utf8' },
     );
-    const [{ filename }] = JSON.parse(result);
+    // npm ≤11 returns an array; npm 12 returns an object keyed by package name.
+    const [{ filename }] = Object.values(JSON.parse(result));
     execFileSync('tar', ['-xzf', path.join(directory, filename), '-C', directory]);
     const consumerPackage = path.join(directory, 'node_modules/@coreai-ds/react-components');
     await fs.mkdir(path.dirname(consumerPackage), { recursive: true });
@@ -420,8 +421,10 @@ try {
   await assertDiscovery(page, 'components/Accordion/');
   assert.equal(await page.evaluate(() => globalThis.performance.timeOrigin), timeOrigin);
   assert.equal(await accordionLink.getAttribute('aria-current'), 'page');
-  await page.getByRole('searchbox', { name: 'Search navigation' }).fill('Button');
-  const result = navigation.locator('a.app-search-result').first();
+  await page.getByRole('button', { name: 'Search documentation' }).click();
+  const searchDialog = page.getByRole('dialog', { name: 'Search documentation' });
+  await searchDialog.getByRole('combobox', { name: 'Search documentation' }).fill('Button');
+  const result = searchDialog.locator('a.docs-search__option').first();
   assert.ok(navigationPathSet.has(new URL(await result.getAttribute('href'), root).pathname));
   await result.click();
   await page.locator('[data-reference-ready="true"]').waitFor();
@@ -430,7 +433,7 @@ try {
 
   await page.goto(componentPage('Combobox'));
   await page.locator('[data-reference-ready="true"]').waitFor();
-  await page.getByRole('tab', { name: 'Samples', exact: true }).click();
+  await page.getByRole('tab', { name: 'Code', exact: true }).click();
   const preview = page.locator('[data-example-id="components-combobox--multiselect-with-tags"]');
   const input = preview.getByRole('combobox');
   await input.click();

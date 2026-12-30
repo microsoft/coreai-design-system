@@ -6,8 +6,8 @@ navigation:
   showInSidebar: true
 figmaPageId: '212891:4'
 summary: >-
-  Search bars are one of the most used components in the system. It allows the
-  users to access the right component with ease.
+  A search box lets people enter a query to find information quickly, with the
+  option to clear it.
 resources:
   - label: Figma component
     url: >-
@@ -16,15 +16,30 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/searchbox/usage'
 storybookTitles:
   - Components/SearchBox
+related:
+  - Input
+  - Combobox
+  - FilterableList
 reference:
   component: components-searchbox
 ---
 
+## Best practices
+
+### Do
+
+- Show the most relevant results first when you pair a search box with suggestions.
+- Show recent topics when the search box receives focus, then replace them with suggested results as people type.
+- Switch to the outline or underline appearance when the default `filled-darker` appearance lacks 3:1 contrast with the surface behind it.
+- At small viewport sizes, consider collapsing the search box to a magnifying glass button that opens a full-width search box.
+
+### Don't
+
+- Use a search box for general text entry; use an input.
+- Remove the Close button; people expect to clear their query quickly.
+
 ## Behavior and states
 
-- The focus animation appears once the searchbox receives focus.
-- The Close button is only present when there’s content in the searchbox.
-- Recent topics appear on focus, then suggested results replace them as a query is entered.
-- At smaller viewport sizes, the searchbox can be redrawn as a magnifying glass icon that activates a full-width searchbox.
-- The search bar must be flexible, allow for dismissal and filtering to provide the best experience.
-- Search results are populated in a combo box dropdown that changes and repopulates as the user types.
+- The focus animation appears once the search box receives focus.
+- The Close button is only present when there’s content in the search box.
+- SearchBox doesn’t include a results list; compose it with a list or popup for typeahead suggestions.

@@ -152,6 +152,8 @@ test('metadata validation rejects unknown fields and alias cycles', async () => 
   try {
     await fs.writeFile(new URL('first.md', url), source('first', 'unexpected: true'));
     await assert.rejects(readGuidance(url), /unsupported metadata/);
+    await fs.writeFile(new URL('first.md', url), source('first', 'related: [Button, Button]'));
+    await assert.rejects(readGuidance(url), /invalid related/);
     await fs.writeFile(
       new URL('first.md', url),
       source('first', 'navigation:\n  showInSidebar: false\n  canonicalId: second'),

@@ -13,7 +13,6 @@ reference:
   label: Home
   legacyIds: [introduction--docs]
   migratedFrom:
-    - apps/docsite/src/pages/Introduction.tsx
     - apps/storybook/src/stories/docs/Introduction.mdx
 ---
 
@@ -24,12 +23,13 @@ copy-and-adapt templates, and UX guidance.
 
 ## Get started
 
+- [Find your path by role](./overview/GetStarted.md): designers, product managers, and engineers.
 - [Set up the package](./guides/Package.md).
 - [Working with agents](./overview/Introduction.md#working-with-agents): use a starter prompt to install or update the repository skill.
 
 ## Give your agent CoreAI guidance
 
-Share the [starter prompt](/agent-prompt.txt) with your coding agent. It checks
+Share the [starter prompt](/agent-prompt.txt) with your coding agent. It checks the
 [current build timestamp](/version.json) and installs or updates the
 [repository skill](/source/package/SKILL.md) before UI work. Agents then read
 relevant guidance, APIs, and examples through [llms.txt](/llms.txt) over ordinary

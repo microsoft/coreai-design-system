@@ -16,6 +16,11 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/menu/usage'
 storybookTitles:
   - Components/Menu/Menu
+related:
+  - MenuButton
+  - MenuList
+  - Popover
+  - SplitButton
 reference:
   component: components-menu-menu
   aliases: [/menu-item/, /menu-section/, /menu-split-item/]
@@ -28,18 +33,22 @@ reference:
 - Use menus for immediate actions or navigation.
 - Order options logically, such as frequent actions first and dangerous actions last.
 - Use brief, verb-led labels for actions.
+- Use `MenuItemLink` for items that navigate to a new page.
+- Use `MenuGroup` to separate checkbox items from radio items in the same menu.
+- Use `positioning={{ autoSize: true }}` when a menu could be clipped at high zoom or on small screens.
 
 ### Don't
 
 - Use a menu to collect information.
-- Use long menu-item labels.
-- Create deeply nested menu structures.
+- Use long menu item labels or verbose secondary content.
+- Nest menus more than two levels deep.
+- Put buttons, links, or other interactive elements inside menu items.
 
 ## Behavior and states
 
 - The default menu treats each item as a button that initiates an action.
 - Checkbox menus let people select multiple items.
-- Radio menus let people select one item that turns a setting on or off.
+- Radio menus let people select one option from a group.
 - Menus have a maximum width of 300 pixels.
 - Menu items with long labels wrap onto the next line.
 - An option can open related options in a submenu.

@@ -18,6 +18,9 @@ resources:
       https://fluent2.microsoft.design/components/web/react/core/messagebar/usage
 storybookTitles:
   - Components/MessageBar
+related:
+  - Toast
+  - Dialog
 reference:
   component: components-messagebar
 ---
@@ -26,21 +29,23 @@ reference:
 
 ### Do
 
-- Match intent to the situation: informational, success, warning, or error.
+- Match the intent to the situation: info, success, warning, or error.
+- Use the CoreAI `brand` intent only for branded informational callouts, not to communicate status.
 - Include an action or link in warning and error messages.
-- Stack messages from most critical to least critical.
+- Keep the number of actions to a minimum.
+- Include a dismiss button as the container action.
+- Group multiple message bars in a `MessageBarGroup`, ordered from most to least critical.
 
 ### Don't
 
 - Use a message bar to prevent a destructive action; use a dialog.
-- Use it for time-sensitive status originating elsewhere; use a toast.
-- Overload the body with long explanations.
+- Use it for time-sensitive status that relates to activity elsewhere; use a toast.
+- Write long messages; keep content under 100 characters.
+- Animate message bars in on page load.
 
 ## Behavior and states
 
 - Message bar content never truncates.
 - After the second line, reflow pushes actions below the body.
-- Message bars are dismissible with a Close button.
+- Message bars can be dismissed with a Close button.
 - A dismissed warning or error reappears in the next session until the problem is resolved.
-- If the message is intended to prevent a destructive action, try a dialog instead.
-- If the message is time-sensitive, but relates to an activity or status from a different location, try a toast notification instead.

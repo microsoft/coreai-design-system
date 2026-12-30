@@ -3,7 +3,7 @@ id: styling-with-css-modules
 title: Styling with CSS Modules
 summary: >-
   Use RendererProvider to scope Griffel/Fluent styles into a CSS cascade
-  `@layer`s so plain CSS/CSS Modules can override CoreAI component styles.
+  layer (`@layer`) so plain CSS/CSS Modules can override CoreAI component styles.
 resources: []
 reference:
   renderer: guide-accordions

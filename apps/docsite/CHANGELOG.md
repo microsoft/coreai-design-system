@@ -7,6 +7,59 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Faster pages - 2026-12-30
+
+- Load full-text search content once, when search first opens, instead of
+  embedding it in every page. Title and summary search work immediately.
+- Load the custom-brand theme generator only for visitors who chose a custom
+  brand. Together these cut published HTML from about 38 MB to 14 MB.
+- Point Fluent accessibility links at the pinned Fluent source on GitHub.
+- Remove unused styles and the retired single-page preview app.
+- Disable the library select on CoreAI-only components and explain that
+  Fluent UI React v9 has no equivalent.
+- Show Skeleton, ProgressBar and horizontal Divider examples at full width;
+  they previously collapsed to nothing or a sliver in the centered preview.
+- Keep Overflow demo items on one line; they now move into the overflow menu
+  instead of shrinking and wrapping as the resizable area narrows.
+- Select the first tab in the TabList demo, and stop the animated tab
+  indicator from leaving a stale underline under the previous tab.
+
+## Make the docs easier to navigate - 2026-12-29
+
+- Add a Get started page with suggested reading paths for designers, product
+  managers and engineers.
+- Add a Components overview page that lists every component with a name filter
+  and an origin filter (CoreAI, Customized Fluent or Fluent).
+- Show an origin label on each component page header, linked to Variations from
+  Fluent, plus Preview or Deprecated labels when a page declares a status.
+- Add Related components cards to each component's Guidelines tab.
+- Outline each component's parts in a numbered Anatomy figure on the
+  Specifications tab, generated from the live example.
+- Add previous and next page links and a Back to top button.
+
+## Improve component guidance - 2026-12-29
+
+- Add Do and Don't best practices to every component page that lacked them,
+  adapted from Fluent UI React v9 (MIT) where available and tailored to CoreAI
+  defaults.
+- Reconcile existing best practices with Fluent, remove duplicated guidance and
+  correct inaccurate behavior descriptions.
+- Fix grammar, sentence case and outdated source paths across the docs.
+- Correct the Variations from Fluent guide and add FileUpload, Illicon, theme
+  exports and the fonts stylesheet to its inventory.
+
+## Redesign component pages and search - 2026-12-28
+
+- Open search from the side navigation as a modal, with keyboard shortcuts.
+- Lay out every component page with a full-width title row, a library card
+  with GitHub and Storybook links, and Guidelines, Specifications, Code and
+  Accessibility tabs with per-tab contents. Specifications and Accessibility are
+  generated from CoreAI sources and adapted from Fluent UI React v9 (MIT).
+- Add example actions on the Code tab: show code, open in a new tab, open in
+  StackBlitz and an in-site playground.
+- Keep the contents navigation on narrow screens as an "On this page" disclosure.
+- Keep the static search shortcut and Home starter action stable through hydration.
+
 ## Improve docsite typography - 2026-12-10
 
 - Fix Aptos loading in the published docs and clarify the font fallbacks on the

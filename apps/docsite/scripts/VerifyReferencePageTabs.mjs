@@ -4,9 +4,8 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { assertReferenceTextTokens, assertReferenceTypography } from './VerifyReferenceTokens.mjs';
-
-const root = new URL(process.argv[2] ?? 'http://127.0.0.1:8080/');
-const metadata = await (await fetch(new URL('llms/index.json', root))).json();
+import { readSiteMetadata, verifyRoot as root } from './VerifyTarget.mjs';
+const metadata = await readSiteMetadata();
 const isShowcaseResource = (resource) => {
   const hostname = new URL(resource.href ?? resource.url, root).hostname;
   return hostname.endsWith('figma.com') || hostname.includes('fluent');
@@ -23,6 +22,8 @@ try {
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   for (const record of metadata.pages) {
+    // Merged pages redirect to a section of their combined page, which is checked instead.
+    if (record.mergedInto) continue;
     const url = new URL(record.htmlPath, root);
     const html = await (await fetch(url)).text();
     await page.goto(url.href);
@@ -33,6 +34,20 @@ try {
       continue;
     }
     tabbedPages++;
+    // Detailed component pages use Carbon-style labels and add generated Specifications/Accessibility tabs.
+    const detailed = Boolean(record.details);
+    const usageName = detailed ? 'Guidelines' : 'Guidance';
+    const samplesName = detailed ? 'Code' : 'Samples';
+    const generatedTabs = [...html.matchAll(/data-component-tab="([a-z]+)"/g)].map(
+      (match) => match[1],
+    );
+    const agentMarkdown = await (await fetch(new URL(record.markdownPath, root))).text();
+    const expectedTabs = detailed
+      ? ['specifications', 'accessibility'].filter((name) =>
+          new RegExp(`^## ${name}$`, 'im').test(agentMarkdown),
+        )
+      : [];
+    assert.deepEqual(generatedTabs, expectedTabs, `${record.id}: non-empty details are tabs`);
     assert.equal(
       await page
         .locator('main')
@@ -78,13 +93,32 @@ try {
       0,
       `${record.id}: Usage has no headings orphaned by Samples`,
     );
-    assert.equal(await tabs.getByRole('tab').count(), 2);
-    for (const name of ['Guidance', 'Samples'])
-      assert.equal(await tabs.getByRole('tab', { name, exact: true }).count(), 1);
+    assert.equal(await tabs.getByRole('tab').count(), 2 + generatedTabs.length);
+    for (const name of [usageName, samplesName])
+      assert.equal(
+        await tabs.getByRole('tab', { name, exact: true }).count(),
+        1,
+        `${record.id}: has the ${name} tab (${await tabs.getByRole('tab').allTextContents()})`,
+      );
     assert.equal(
-      await tabs.getByRole('tab', { name: 'Guidance' }).getAttribute('aria-selected'),
+      await tabs.getByRole('tab', { name: usageName }).getAttribute('aria-selected'),
       'true',
     );
+    for (const name of generatedTabs) {
+      const panel = page.locator(`[data-page-panel="${name}"]`);
+      assert.ok(!(await panel.isVisible()), `${record.id}: ${name} starts hidden`);
+      assert.equal(
+        await panel.locator('.reference-page-code-block').count(),
+        await page.evaluate(
+          ({ sourceHtml, name }) =>
+            new globalThis.DOMParser()
+              .parseFromString(sourceHtml, 'text/html')
+              .querySelectorAll(`[data-component-tab="${name}"] pre`).length,
+          { sourceHtml: html, name },
+        ),
+        `${record.id}: ${name} code uses the shared CodeBlock`,
+      );
+    }
     assert.ok(await usage.isVisible());
     assert.ok(!(await samples.isVisible()));
     assert.equal(
@@ -173,7 +207,12 @@ try {
       const original = new globalThis.DOMParser().parseFromString(sourceHtml, 'text/html');
       const sources = (document) =>
         [...document.querySelectorAll('pre')]
-          .filter((element) => !element.closest('[data-example-id]'))
+          .filter(
+            (element) =>
+              !element.closest(
+                '[data-example-id], [data-component-tab], [data-page-panel="specifications"], [data-page-panel="accessibility"]',
+              ),
+          )
           .map((element) => element.textContent)
           .sort();
       const downloads = [
@@ -203,7 +242,7 @@ try {
     assert.equal(await page.locator('[data-example-id]').count(), record.examples.length);
     checks += await assertReferenceTextTokens(page, record.id);
     checks += await assertReferenceTypography(page, record.id);
-    await tabs.getByRole('tab', { name: 'Samples' }).click();
+    await tabs.getByRole('tab', { name: samplesName }).click();
     assert.ok(await samples.isVisible());
     assert.ok(!(await usage.isVisible()));
     assert.equal(page.url(), url.href, 'Tab selection does not create another page');
@@ -322,7 +361,7 @@ try {
       `${record.id}: every Samples section starts with an h3-or-lower label`,
     );
     for (const value of ['usage', 'samples']) {
-      const tab = tabs.getByRole('tab', { name: value === 'usage' ? 'Guidance' : 'Samples' });
+      const tab = tabs.getByRole('tab', { name: value === 'usage' ? usageName : samplesName });
       assert.equal(
         await tab.getAttribute('aria-controls'),
         await page.locator(`[data-page-panel="${value}"]`).getAttribute('id'),
@@ -337,7 +376,7 @@ try {
       originalMarkdown,
       new RegExp(`# ${record.title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`),
     );
-    await tabs.getByRole('tab', { name: 'Guidance' }).click();
+    await tabs.getByRole('tab', { name: usageName }).click();
     assert.equal(await page.locator('[data-preview-error]').count(), 0);
   }
   assert.ok(tabbedPages > 80, 'Cover the component, template, foundation and code-guide catalog');
@@ -355,16 +394,14 @@ try {
         await page.goto(new URL(route, root).href);
         await page.locator('[data-reference-ready="true"]').waitFor();
         const tabs = page.locator('.reference-page-tabs');
-        await tabs.getByRole('tab', { name: 'Guidance' }).focus();
+        await tabs.getByRole('tab').first().focus();
         await page.keyboard.press('ArrowRight');
         await page.keyboard.press('Enter');
-        await page.waitForFunction(
-          () => globalThis.document.querySelector('[data-page-panel="samples"]')?.hidden === false,
-        );
-        assert.equal(
-          await tabs.getByRole('tab', { name: 'Samples' }).getAttribute('aria-selected'),
-          'true',
-        );
+        const second = tabs.getByRole('tab').nth(1);
+        assert.equal(await second.getAttribute('aria-selected'), 'true');
+        await page
+          .locator(`#${await second.getAttribute('aria-controls')}`)
+          .waitFor({ state: 'visible' });
         checks += await assertReferenceTextTokens(page, `${mode}/${width}/${route}`);
         checks += await assertReferenceTypography(page, `${mode}/${width}/${route}`);
         assert.ok(
@@ -399,12 +436,14 @@ try {
     .getByRole('button', { name: 'Copy code', exact: true })
     .click();
   await page.waitForFunction(async () =>
-    (await navigator.clipboard.readText()).includes(
+    (await navigator.clipboard.readText().then((text) => text.replace(/\r\n/g, '\n'))).includes(
       "import { Button } from '@coreai-ds/react-components'",
     ),
   );
   assert.equal(
-    await page.evaluate(() => navigator.clipboard.readText()),
+    await page.evaluate(() =>
+      navigator.clipboard.readText().then((text) => text.replace(/\r\n/g, '\n')),
+    ),
     await (
       await fetch(new URL('source/examples/components-button-button--default.tsx', root))
     ).text(),
@@ -423,14 +462,18 @@ try {
   await page.getByRole('menuitem', { name: 'Copy .md', exact: true }).click();
   await page.getByRole('button', { name: 'Copied', exact: true }).waitFor();
   assert.equal(
-    (await page.evaluate(() => navigator.clipboard.readText())).trim(),
+    (
+      await page.evaluate(() =>
+        navigator.clipboard.readText().then((text) => text.replace(/\r\n/g, '\n')),
+      )
+    ).trim(),
     (await (await fetch(new URL('components/Button.md', root))).text()).trim(),
     'Copy .md includes both guidance and samples',
   );
 
   await page
     .locator('.reference-page-tabs')
-    .getByRole('tab', { name: 'Samples', exact: true })
+    .getByRole('tab', { name: 'Code', exact: true })
     .click();
   await page.reload();
   await page.locator('[data-reference-ready="true"]').waitFor();
@@ -440,7 +483,7 @@ try {
   );
 
   const accordion = metadata.pages.find((record) => record.id === 'accordion');
-  assert.ok(accordion && accordion.examples.length > 1);
+  assert.ok(accordion?.examples.length > 1);
   const alternateAccordion = accordion.examples[1];
   await page.goto(new URL(accordion.htmlPath, root).href);
   await page.locator('[data-reference-ready="true"]').waitFor();
@@ -457,13 +500,13 @@ try {
     alternateAccordion.id,
   );
   assert.equal(await page.locator('[data-basic-example] [data-preview-error]').count(), 0);
-  await page.locator('.reference-page-tabs').getByRole('tab', { name: 'Samples' }).click();
+  await page.locator('.reference-page-tabs').getByRole('tab', { name: 'Code' }).click();
   assert.equal(
     await page
       .locator(`[data-page-panel="samples"] [data-example-id="${accordion.defaultExampleId}"]`)
       .getAttribute('data-showcase-example'),
     accordion.defaultExampleId,
-    'Samples shows Default even after choosing another Guidance example',
+    'Code shows Default even after choosing another Guidelines example',
   );
   assert.ok(
     await page
@@ -472,11 +515,11 @@ try {
       .isVisible(),
     'API reference blocks stay expanded alongside all examples',
   );
-  await page.locator('.reference-page-tabs').getByRole('tab', { name: 'Guidance' }).click();
+  await page.locator('.reference-page-tabs').getByRole('tab', { name: 'Guidelines' }).click();
   assert.equal(
     (await accordionMenu.innerText()).trim(),
     `Example: ${alternateAccordion.name}`,
-    'Returning to Guidance keeps its example selection',
+    'Returning to Guidelines keeps its example selection',
   );
   const accordionFigma = accordion.resources.find((resource) =>
     new URL(resource.href ?? resource.url, root).hostname.endsWith('figma.com'),
@@ -487,16 +530,48 @@ try {
 
   await page.goto(new URL('components/Dropdown/', root).href);
   await page.locator('[data-reference-ready="true"]').waitFor();
-  await page.locator('.reference-page-tabs').getByRole('tab', { name: 'Samples' }).click();
+  await page.locator('.reference-page-tabs').getByRole('tab', { name: 'Code' }).click();
   const dropdown = page
     .locator('[data-example-id="components-dropdown--inline-label"]')
     .getByRole('combobox')
     .first();
   await dropdown.click();
   await page.getByRole('option', { name: 'In progress', exact: true }).click();
-  await page.locator('.reference-page-tabs').getByRole('tab', { name: 'Guidance' }).click();
-  await page.locator('.reference-page-tabs').getByRole('tab', { name: 'Samples' }).click();
+  await page.locator('.reference-page-tabs').getByRole('tab', { name: 'Guidelines' }).click();
+  await page.locator('.reference-page-tabs').getByRole('tab', { name: 'Code' }).click();
   assert.match(await dropdown.innerText(), /In progress/, 'Switching tabs preserves example state');
+  await page.goto(new URL('components/CodeBlock/', root).href);
+  await page.locator('[data-reference-ready="true"]').waitFor();
+  const coreAIOnlyLibrary = page.locator('.page-libraries__trigger');
+  assert.equal(await coreAIOnlyLibrary.getAttribute('aria-disabled'), 'true');
+  assert.match(
+    await page
+      .locator(`[id="${await coreAIOnlyLibrary.getAttribute('aria-describedby')}"]`)
+      .innerText(),
+    /no Fluent UI React\sv9 equivalent/,
+    'CoreAI-only components explain the disabled library select',
+  );
+  await page.goto(new URL('components/Skeleton/', root).href);
+  await page.locator('[data-reference-ready="true"]').waitFor();
+  assert.ok(
+    (await page.locator('.preview .fui-SkeletonItem').first().boundingBox())?.width > 100,
+    'Fill-width examples stretch instead of collapsing in the centered preview',
+  );
+  await page.goto(new URL('components/Overflow/', root).href);
+  await page.locator('[data-reference-ready="true"]').waitFor();
+  const overflowArea = page.locator('.preview .overflow-default-example').first();
+  const overflowItemHeight = async () =>
+    (await overflowArea.locator('button').first().boundingBox())?.height;
+  const singleLineHeight = await overflowItemHeight();
+  await overflowArea.evaluate((area) => {
+    area.style.width = '300px';
+  });
+  await overflowArea.getByRole('button', { name: /^\+\d+ items$/ }).waitFor();
+  assert.equal(
+    await overflowItemHeight(),
+    singleLineHeight,
+    'Overflow items move into the menu instead of wrapping',
+  );
   await page.goto(new URL('tab-elevated/', root).href);
   await page.waitForURL(new URL('components/TabElevated/', root).href);
   await page.locator('[data-reference-ready="true"]').waitFor();

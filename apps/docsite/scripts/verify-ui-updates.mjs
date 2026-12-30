@@ -4,8 +4,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { chromium, expect } from 'playwright/test';
-
-const root = new URL(process.argv[2] ?? 'http://127.0.0.1:8081/');
+import { verifyRoot as root } from './VerifyTarget.mjs';
 const screenshots = process.argv[3];
 const browser = await chromium.launch();
 try {
@@ -41,13 +40,13 @@ try {
   await screenshot('docsite-after-nav.png');
 
   const routerSections = [
-    'Breadcrumb Link',
-    'Card Link',
+    'BreadcrumbLink',
+    'CardLink',
     'Link',
-    'Link Button',
-    'Menu Item Link',
-    'Tab Link',
-    'Tab Link List',
+    'LinkButton',
+    'MenuItemLink',
+    'TabLink',
+    'TabLinkList',
   ];
   await visit('templates/ReactRouter/');
   for (const name of [...routerSections, 'Shared helper'])
@@ -75,9 +74,9 @@ try {
   await expect(previews).toHaveCount(routerSections.length);
   for (const preview of await previews.all()) await expect(preview).toBeVisible();
   await page.goto(new URL('templates/ReactRouterCardLink/', root).href);
-  await page.waitForURL(/\/templates\/ReactRouter\/#guidance-card-link$/);
+  await page.waitForURL(/\/templates\/ReactRouter\/#guidance-cardlink$/);
   await page.locator('[data-reference-ready="true"]').waitFor();
-  await expect(page.locator('#guidance-card-link')).toBeInViewport();
+  await expect(page.locator('#guidance-cardlink')).toBeInViewport();
   await screenshot('docsite-after-react-router.png');
 
   for (const route of ['foundations/Spacing/', 'foundations/Layout/', 'foundations/Surfaces/']) {

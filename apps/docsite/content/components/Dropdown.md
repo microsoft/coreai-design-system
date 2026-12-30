@@ -1,6 +1,11 @@
 ---
 id: dropdown
 title: Dropdown
+related:
+  - Combobox
+  - Select
+  - DropdownButton
+  - Menu
 reference:
   component: components-dropdown
 navigation:
@@ -8,9 +13,9 @@ navigation:
   showInSidebar: true
 figmaPageId: '2070:49483'
 summary: >-
-  A dropdown lets people choose one or more options from a list. It can be used
-  in forms where the options require custom styling [or as a component to filter
-  or sort information].
+  A dropdown lets people choose one or more options from a list. Use it in
+  forms where the options require custom styling, or to filter or sort
+  information.
 resources:
   - label: Figma component
     url: >-
@@ -25,9 +30,11 @@ storybookTitles:
 
 ### Do
 
+- Give every dropdown a label: use Field for an external label in forms, or the inline label prop for compact filter and sort controls.
 - Use placeholder text as an extra hint about the available options.
-- Use the text prop to define a string value for complex options, especially options containing JSX.
+- Set the Option text prop to a string value for complex options, especially options containing JSX.
 - Set inlinePopup when possible for better VoiceOver support.
+- Use the default filled-darker appearance only on surfaces with enough contrast; switch to outline or underline when the surrounding color has less than 3:1 contrast.
 
 ### Don't
 
@@ -36,8 +43,8 @@ storybookTitles:
 
 ## Behavior and states
 
-- If placeholder text is not set, dropdowns show as empty until a selection is made.
-- Selecting a closed single-select field opens the list of options. Choosing an option closes the field.
+- If placeholder text isn’t set, dropdowns show as empty until a selection is made.
+- Selecting a closed single-select dropdown opens the list of options. Choosing an option closes the list.
 - For multi-select interactions, each list item is accompanied by a checkbox.
 - A multi-select list stays open until someone dismisses it by clicking off the list or pressing Esc.
 - Put Dropdown in a Field if you need a label, info button, and validation.

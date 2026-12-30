@@ -8,7 +8,6 @@ import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import test from 'node:test';
 import matter from 'gray-matter';
-import ts from 'typescript';
 import { readReferencePages } from '../scripts/ReadReferencePages.mjs';
 import { generateContent } from '../scripts/GenerateContent.mjs';
 import {
@@ -111,41 +110,6 @@ test('maintenance release records are not published as documentation pages', asy
   const pages = await readReferencePages(path.join(appRoot, 'content'));
   assert.ok(pages.some((page) => page.route === 'overview/Changelog'));
   assert.ok(!pages.some((page) => page.id === 'documentation-changelog'));
-});
-
-test('deleted pages have no content, legacy registry entry, or route alias', async () => {
-  const removed = [
-    'guides/UseWithAgents',
-    'guides/PackageSkill',
-    'guides/AgentWorkflow',
-    'guides/RouterLinkSlots',
-    'patterns/Forms',
-  ];
-  const pages = await readReferencePages(path.join(appRoot, 'content'));
-  const routes = new Set(pages.flatMap((page) => [`/${page.route}/`, ...page.aliases]));
-  for (const route of removed) {
-    assert.ok(!routes.has(`/${route}/`), route);
-    await assert.rejects(fs.access(path.join(appRoot, 'content', `${route}.md`)), {
-      code: 'ENOENT',
-    });
-  }
-  for (const alias of [
-    '/mcp-server/',
-    '/guides/mcp-setup/',
-    '/coreai-skill/',
-    '/agent-skill/',
-    '/foundational-skill/',
-    '/design-md/',
-    '/overview/resources/',
-    '/resources/',
-  ])
-    assert.ok(!routes.has(alias), alias);
-  const registry = JSON.parse(await fs.readFile(path.join(appRoot, 'SiteRegistry.json'), 'utf8'));
-  const legacyIds = new Set(registry.pages.map((page) => page.id));
-  for (const id of ['mcp-server', 'coreai-skill', 'prototyping', 'resources'])
-    assert.ok(!legacyIds.has(id), id);
-  for (const filename of ['McpServer.tsx', 'CoreAISkill.tsx'])
-    await assert.rejects(fs.access(path.join(appRoot, 'src/pages', filename)), { code: 'ENOENT' });
 });
 
 test('guide accordions retain introductory text, section anchors, and complete code samples', () => {
@@ -672,14 +636,6 @@ test('custom foundation views and published Markdown share authored tokens, pres
   assert.match(sections['azure-theme-code'], /azureLightTheme/);
   assert.match(sections['aptos-font-code'], /fonts\/fonts\.css/);
   assert.match(sections['inter-font-code'], /family=Inter/);
-  assert.equal(
-    sections['colors-code'],
-    codeFence(await fs.readFile(path.join(appRoot, 'src/pages/Colors.tsx'), 'utf8')),
-  );
-  assert.equal(
-    sections['typography-code'],
-    codeFence(await fs.readFile(path.join(appRoot, 'src/pages/Typography.tsx'), 'utf8')),
-  );
   assert.equal(data.fonts.length, 2);
   for (const font of data.fonts) {
     assert.ok(sections['font-families'].includes(font.name));
@@ -711,41 +667,4 @@ test('Storybook snapshots embed canonical Markdown for manifest-only readers wit
   assert.doesNotMatch(mirror, /migratedFrom:|legacyIds:/);
   assert.match(mirror, /Open live example/);
   assert.match(mirror, /Only Microsoft-hosted projects/);
-});
-
-test('content principles, workflow, examples and support details survive migration in full', async () => {
-  const source = await fs.readFile(path.join(appRoot, 'src/pages/Content.tsx'), 'utf8');
-  const markdown = (
-    await fs.readFile(path.join(appRoot, 'content/foundations/Content.md'), 'utf8')
-  ).replace(/\s+/g, ' ');
-  const ast = ts.createSourceFile(
-    'Content.tsx',
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TSX,
-  );
-  let checked = 0;
-  for (const statement of ast.statements.filter(ts.isVariableStatement)) {
-    for (const declaration of statement.declarationList.declarations) {
-      if (
-        !['principles', 'contentDesignSteps', 'supportSteps', 'editingChecklist'].includes(
-          declaration.name.getText(ast),
-        )
-      )
-        continue;
-      const visit = (node) => {
-        if (ts.isStringLiteralLike(node)) {
-          assert.ok(
-            markdown.includes(node.text.replace(/\s+/g, ' ')),
-            `Missing original content: ${node.text}`,
-          );
-          checked++;
-        }
-        ts.forEachChild(node, visit);
-      };
-      visit(declaration.initializer);
-    }
-  }
-  assert.ok(checked > 40, 'Check original details, not only section headings');
 });

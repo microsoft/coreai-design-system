@@ -4,18 +4,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import ts from 'typescript';
+import { unwrap } from './TypeScriptAst.mjs';
 import { publicMarkdown } from './PublicMarkdown.mjs';
-
-function unwrap(node) {
-  while (
-    node &&
-    (ts.isAsExpression(node) ||
-      ts.isSatisfiesExpression(node) ||
-      ts.isParenthesizedExpression(node))
-  )
-    node = node.expression;
-  return node;
-}
 
 function jsDoc(node) {
   const docs = node ? ts.getJSDocCommentsAndTags(node).filter(ts.isJSDoc) : [];

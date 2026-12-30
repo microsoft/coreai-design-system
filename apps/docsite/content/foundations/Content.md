@@ -8,15 +8,13 @@ reference:
   route: foundations/Content
   aliases:
     - /content/
-  migratedFrom:
-    - apps/docsite/src/pages/Content.tsx
 ---
 
 ## Write clear, useful content
 
 Use these guidelines when writing or reviewing UI content for Microsoft Foundry experiences. They help teams create content that is clear, useful, consistent, and trustworthy.
 
-These guidelines support everyday design work. They do not replace review from content design, legal, privacy, security, accessibility, or responsible AI specialists when that expertise is required.
+These guidelines support everyday design work. They do not replace review from content design, legal, privacy, security, accessibility, or Responsible AI specialists when that expertise is required.
 
 Identify where people may struggle. Use the relevant guidance to help them understand, make informed decisions, take action, anticipate what will happen, and know what to do if something goes wrong.
 
@@ -152,7 +150,7 @@ Use an info bubble when some users may benefit from extra context, but everyone 
 
 - Keep the content brief and directly related to the label or control.
 - Put in an info bubble: A brief definition of an unfamiliar term; optional context that helps some users understand a field or setting; an example that clarifies the expected input; or a link to detailed documentation when the summary is enough for the current task.
-- Keep in the main experience: Information needed to complete the current task; requirements, warnings, costs, or consequences; instructions or recovery steps users must find to continue; and content that repeats the label or nearby helper text.
+- Keep in the main experience: Information needed to complete the current task; requirements, warnings, costs, or consequences; and instructions or recovery steps users must find to continue.
 - Do not put content that repeats the label or nearby helper text in an info bubble.
 - The preferred example defines the term. The other example gives an instruction the user needs to act on, so it should remain visible in the main experience.
 - Check: Can the user complete the task without opening the info bubble?

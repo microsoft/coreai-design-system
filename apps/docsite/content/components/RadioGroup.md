@@ -18,6 +18,10 @@ resources:
       https://fluent2.microsoft.design/components/web/react/core/radiogroup/usage
 storybookTitles:
   - Components/RadioGroup
+related:
+  - Checkbox
+  - Select
+  - Dropdown
 reference:
   component: components-radiogroup
   aliases: [/radio/]
@@ -27,23 +31,20 @@ reference:
 
 ### Do
 
-- Use a radio group for one selection from a short list of up to five options.
-- Provide a logical default selection and place it first.
-- Prefer vertical alignment for scanability and localization.
+- Use a radio group for one selection from a short list of two to five options.
+- Select a default: the safest, most private option, or the most likely one if safety isn't a factor.
+- List options in a logical order, such as most likely to least likely, rather than alphabetically.
+- Include a "None" option when an answer isn't required.
+- Keep option labels short and use sentence case.
+- Prefer vertical alignment for scannability and localization.
 
 ### Don't
 
-- Use a radio group when space cannot show the options; use a dropdown.
+- Use a radio group for more than five options or when space is limited; use a dropdown.
 - Use a radio group for multiple selections; use checkboxes.
 - Use a radio group as an immediate on/off control; use a switch.
 
 ## Behavior and states
 
-- Present a selected option by default.
-- Place the default selection first and use the most logical response.
 - When tabbing, focus falls on the selected option first, or the first option when none is selected.
 - Radio groups can be aligned vertically or horizontally.
-- Vertical alignment is preferred for scannability and localization.
-- If there isn't enough space, try a dropdown instead.
-- If you need to let people select more than one option, use checkboxes.
-- To let them immediately turn a setting on or off, try a switch.

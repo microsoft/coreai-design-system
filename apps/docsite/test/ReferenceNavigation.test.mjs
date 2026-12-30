@@ -26,6 +26,7 @@ const options = {
 test('site sections use the requested order with alphabetized component and template catalogs', () => {
   const entries = [
     { path: '/components/Button/', title: 'Button' },
+    { path: '/components/Overview/', title: 'Overview' },
     { path: '/templates/EmptyState/', title: 'Empty State' },
     { path: '/guides/Migration/', title: 'Migration' },
     { path: '/foundations/Content/', title: 'Content' },
@@ -34,6 +35,7 @@ test('site sections use the requested order with alphabetized component and temp
     { path: '/overview/Changelog/', title: 'Changelog' },
     { path: '/guides/Package/', title: 'NPM package' },
     { path: '/overview/Introduction/', title: 'Introduction' },
+    { path: '/overview/GetStarted/', title: 'Get started' },
     { path: '/', title: 'Home' },
     { path: '/foundations/Layout/', title: 'Layout' },
     { path: '/foundations/Spacing/', title: 'Spacing' },
@@ -49,9 +51,9 @@ test('site sections use the requested order with alphabetized component and temp
   assert.deepEqual(
     groups.map((group) => group.items.map((entry) => entry.title)),
     [
-      ['Home', 'Introduction', 'Changelog', 'NPM package', 'FAQ'],
+      ['Home', 'Introduction', 'Get started', 'Changelog', 'NPM package', 'FAQ'],
       ['Typography', 'Colors', 'Content', 'Surfaces', 'Spacing', 'Layout'],
-      ['Button'],
+      ['Overview', 'Button'],
       ['Empty State'],
       ['Migration', 'Theming'],
     ],

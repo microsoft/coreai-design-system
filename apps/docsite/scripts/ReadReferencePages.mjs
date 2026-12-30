@@ -18,6 +18,8 @@ export const standaloneRendererNames = [
   'changelog',
   'content',
   'guide-accordions',
+  'component-index',
+  'role-paths',
 ];
 
 export const wholePageRendererNames = [
@@ -27,6 +29,8 @@ export const wholePageRendererNames = [
   'changelog',
   'content',
   'guide-accordions',
+  'component-index',
+  'role-paths',
 ];
 
 export async function readReferencePages(contentDirectory) {

@@ -1,6 +1,10 @@
 ---
 id: dialog
 title: Dialog
+related:
+  - Drawer
+  - Popover
+  - MessageBar
 reference:
   component: components-dialog
 navigation:
@@ -22,16 +26,19 @@ storybookTitles:
 
 ### Do
 
+- Structure the dialog with a DialogTitle, DialogContent, and DialogActions inside a DialogBody.
 - Use an action button to act on the entire contents of a dialog.
-- Use a toast notification to confirm the result of the dialog’s action.
 - Keep the text short and interactions to a minimum.
-- Try to avoid scrolling content.
-- Always have the dialog hug content vertically.
+- Have the dialog hug its content vertically, and avoid scrolling content when possible.
+- Validate entries before closing the dialog, and show inline validation errors next to the fields people need to correct.
+- Reserve alert dialogs for critical decisions, such as irreversible or destructive actions.
+- Use a toast notification to confirm the result of the dialog’s action.
 
 ### Don't
 
-- Use tabs or expanded sections in a dialog that overload the interface.
-- Launch another dialog from within a dialog.
+- Overload the dialog with tabs or expanded sections.
+- Open another dialog from within a dialog; use a multi-step flow in a single dialog instead.
+- Use more than three buttons in DialogActions.
 
 ## Behavior and states
 
@@ -40,9 +47,9 @@ storybookTitles:
 - Alert dialogs can only be dismissed by selecting one of the available buttons in the footer.
 - Headers and footers remain persistent while overflow body content scrolls behind.
 - A checkbox can be included in a modal dialog, but this is a cumbersome interaction, so use it sparingly.
-- A required checkbox is used to request more explicit confirmation or consent to something, for example, when there is a legal or privacy obligation to do so.
+- A required checkbox requests more explicit confirmation or consent, for example, when there is a legal or privacy obligation to do so.
 - In such cases, the primary action button is disabled until the checkbox is selected.
-- An optional checkbox can be used to give people a way to prevent the dialog from reappearing every time they perform the same action.
+- An optional checkbox can give people a way to prevent the dialog from reappearing every time they perform the same action.
 - For this purpose, use “Don’t show this message again” as the checkbox label, and don’t disable the action buttons.
 
 ## Forms in dialogs

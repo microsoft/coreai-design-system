@@ -17,6 +17,8 @@ resources:
       https://github.com/microsoft/fluentui/blob/dfab5d732f028b0475663f5a945ede85e6ffc5c3/packages/react-components/react-swatch-picker/stories/src/SwatchPicker/SwatchPickerBestPractices.md
 storybookTitles:
   - Components/SwatchPicker
+related:
+  - ColorPicker
 reference:
   component: components-swatchpicker
   aliases: [/swatch/]
@@ -27,16 +29,18 @@ reference:
 ### Do
 
 - Use no more than eight swatches in a row.
-- Use a grid for more than four swatches, capped at an 8×8 grid.
+- Use a grid layout for more than four swatches, with no more than 64 swatches in an 8×8 grid.
 - Show a tooltip for each color.
 - Provide labels through aria-label or a tooltip.
+- Keep at least 3:1 contrast between an icon and the swatch it sits on.
 
 ### Don't
 
-- Use rounded corners in grid layouts.
-- Space extra-small or smaller swatches less than 4px apart.
+- Use rounded corners in grid layouts; CoreAI swatches are rounded by default, so set `shape="square"`.
+- Space extra-small swatches less than 4px apart.
 - Display more than four disabled swatches.
 
 ## Behavior and states
 
-- The SwatchPicker can be integrated within a popover or used as a standalone feature.
+- Swatches can be laid out in a single row or in a grid.
+- A swatch picker can be used on its own or inside a popover.

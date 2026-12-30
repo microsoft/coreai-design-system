@@ -20,6 +20,20 @@ reference:
   aliases: [/components/page-header/]
 ---
 
+## Best practices
+
+### Do
+
+- Use one page header at the top of the page, with the page title as its main heading.
+- Keep the title short and specific to the page content.
+- Show an item count only on pages that list a collection.
+- Place page-level primary and secondary actions in the header.
+
+### Don't
+
+- Add more than one primary action.
+- Use the description for long explanations; link to documentation instead.
+
 ## Implementation
 
 This page provides a Figma design reference, not copy-and-adapt React source.

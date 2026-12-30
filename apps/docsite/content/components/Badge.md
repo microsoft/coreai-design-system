@@ -17,6 +17,11 @@ resources:
       https://www.figma.com/design/eXfSQrRg3poHRgmr0ivN5V/CoreAI-Figma-Library?node-id=151708-5234
   - label: Fluent guidance
     url: 'https://fluent2.microsoft.design/components/web/react/core/badge/usage'
+related:
+  - CounterBadge
+  - PresenceBadge
+  - StatusIndicator
+  - Tag
 reference:
   component: components-badge-badge
   omitDecorators: >-
@@ -29,9 +34,9 @@ reference:
 ### Do
 
 - Use badges to highlight status, notifications, or key information.
-- Choose the appropriate badge appearance, such as status or severity, to match its meaning.
+- Choose a badge color that matches its meaning, such as `success`, `warning`, or `danger`.
 - Use clear, concise text within the badge.
-- Place the badge in proximity to the item that it relates to.
+- Place the badge close to the item it relates to.
 - Use badge color coding consistently.
 
 ### Don't
@@ -46,4 +51,4 @@ reference:
 - Badges don’t have a built-in maximum width and will keep growing.
 - By default, badges don’t receive focus.
 - If you build interaction into a badge, like including a tooltip for more context, make sure to include focus.
-- They use short text, color, and icons for quick recognition and are placed near the relevant content.
+- Badges use short text, color, and icons for quick recognition.

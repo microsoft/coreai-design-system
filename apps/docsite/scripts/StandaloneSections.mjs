@@ -125,15 +125,10 @@ export async function standaloneSections({
       ]),
     ),
   ].join('\n\n');
-  const [colorsSource, typographySource] = await Promise.all([
-    fs.readFile(path.join(appRoot, 'src/pages/Colors.tsx'), 'utf8'),
-    fs.readFile(path.join(appRoot, 'src/pages/Typography.tsx'), 'utf8'),
-  ]);
   return {
     colors,
     'coreai-theme-code': fence(coreaiThemeCode.value, coreaiThemeCode.lang),
     'azure-theme-code': fence(azureThemeCode.value, azureThemeCode.lang),
-    'colors-code': fence(colorsSource),
     typography: markdownTable(
       [
         'Strong preset',
@@ -154,7 +149,6 @@ export async function standaloneSections({
     ),
     'aptos-font-code': fence(aptosFontImport, 'tsx'),
     'inter-font-code': fence(interFontCode.value, interFontCode.lang),
-    'typography-code': fence(typographySource),
     'font-families': markdownTable(
       ['Font', 'Token', 'Usage', 'Download'],
       data.fonts.map((font) => [

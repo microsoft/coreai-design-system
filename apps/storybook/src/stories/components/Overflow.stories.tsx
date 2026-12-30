@@ -70,6 +70,11 @@ export const Default: StoryObj = {
         resize: horizontal;
       }
 
+      /* Items keep their size so they overflow into the menu instead of wrapping. */
+      .overflow-default-example > * {
+        flex-shrink: 0;
+      }
+
       .overflow-default-example::after {
         content: 'Resizable Area';
         position: absolute;

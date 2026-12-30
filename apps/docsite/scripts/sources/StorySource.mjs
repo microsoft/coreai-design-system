@@ -4,19 +4,10 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import ts from 'typescript';
+import { unwrap } from './TypeScriptAst.mjs';
 import { publicMarkdown } from './PublicMarkdown.mjs';
 
 const printer = ts.createPrinter({ newLine: ts.NewLineKind.LineFeed });
-
-function unwrap(node) {
-  while (
-    ts.isAsExpression(node) ||
-    ts.isSatisfiesExpression(node) ||
-    ts.isParenthesizedExpression(node)
-  )
-    node = node.expression;
-  return node;
-}
 
 function declaredNames(node) {
   if (ts.isVariableStatement(node)) {

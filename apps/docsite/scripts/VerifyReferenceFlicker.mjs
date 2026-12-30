@@ -3,8 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-
-const root = new URL(process.argv[2] ?? 'http://127.0.0.1:8080/');
+import { verifyRoot as root } from './VerifyTarget.mjs';
 const buttonUrl = new URL('components/Button/', root);
 const dropdownUrl = new URL('components/Dropdown/', root);
 const browser = await chromium.launch();
@@ -52,9 +51,9 @@ const readNavigationGeometry = (page) =>
 const readSearchPresentation = (page, fallback) =>
   page.evaluate((staticFallback) => {
     const element = globalThis.document.querySelector(
-      staticFallback ? '.reference-search-fallback' : '.fui-SearchBox',
+      staticFallback ? '.reference-search-fallback' : '[data-search-trigger]',
     );
-    const text = staticFallback ? element?.firstElementChild : element?.querySelector('input');
+    const text = element?.firstElementChild;
     const shortcut = element?.querySelector('.app-sidenav__search-shortcut');
     if (!element || !text || !shortcut) return null;
     const rect = (target) => {
@@ -64,17 +63,12 @@ const readSearchPresentation = (page, fallback) =>
       );
     };
     const style = globalThis.getComputedStyle(element);
-    const textStyle = globalThis.getComputedStyle(text);
     return {
       rect: rect(element),
       background: style.backgroundColor,
       border: style.border,
       borderRadius: style.borderRadius,
-      textX: staticFallback
-        ? rect(text)[0]
-        : Number(
-            (text.getBoundingClientRect().x + Number.parseFloat(textStyle.paddingLeft)).toFixed(3),
-          ),
+      textX: rect(text)[0],
       shortcut: rect(shortcut),
     };
   }, fallback);
@@ -122,10 +116,14 @@ try {
   });
 
   const reloadPage = await context.newPage();
-  await reloadPage.route(/\/assets\/main-[^/]+\.js$/, (route) => delayRoute(route, 800));
+  await reloadPage.route(/\/assets\/main-[^/]+\.js$/i, (route) => delayRoute(route, 2000));
   await reloadPage.goto(buttonUrl.href, { waitUntil: 'commit' });
   await reloadPage.locator('.reference-shell').waitFor();
   await reloadPage.getByRole('heading', { name: 'Button', exact: true }).waitFor();
+  // Layout can be read before the render-blocking stylesheet arrives; measure what is painted.
+  await reloadPage.evaluate(
+    () => new Promise((resolve) => globalThis.requestAnimationFrame(resolve)),
+  );
   const before = await reloadPage.locator('.app-content').boundingBox();
   const navigationBefore = await readNavigationGeometry(reloadPage);
   const searchBefore = await readSearchPresentation(reloadPage, true);
@@ -183,8 +181,8 @@ try {
     'The page header remains visible while its example bundle loads',
   );
   assert.ok(
-    await hydrationPage.getByRole('tab', { name: 'Usage', exact: true }).isVisible(),
-    'Usage and Samples tabs render before the example bundle',
+    await hydrationPage.getByRole('tab', { name: 'Guidelines', exact: true }).isVisible(),
+    'Page tabs render before the example bundle',
   );
   assert.ok(
     await hydrationPage.locator('[data-page-panel="usage"]').isVisible(),
@@ -222,7 +220,10 @@ try {
     await route.continue();
   });
   await readFrames(hydrationPage);
-  await hydrationPage.getByRole('tab', { name: 'Dropdown', exact: true }).click();
+  await hydrationPage
+    .locator('#app-navigation')
+    .getByRole('link', { name: 'Dropdown', exact: true })
+    .click();
   await navigationRequest;
   assert.ok(
     await hydrationPage.getByRole('heading', { name: 'Button', exact: true }).isVisible(),
@@ -244,7 +245,7 @@ try {
   );
 
   const homePage = await context.newPage();
-  await homePage.route(/\/assets\/main-[^/]+\.js$/, (route) => delayRoute(route, 800));
+  await homePage.route(/\/assets\/main-[^/]+\.js$/i, (route) => delayRoute(route, 2000));
   let graphicRequested;
   const graphicRequest = new Promise((resolve) => {
     graphicRequested = resolve;
@@ -275,6 +276,9 @@ try {
         },
       ),
     );
+  await homePage.evaluate(
+    () => new Promise((resolve) => globalThis.requestAnimationFrame(resolve)),
+  );
   const homeActionsBefore = await readHomeActions();
   const homeBackgroundBefore = await homePage.evaluate(() => {
     const content = globalThis.document.querySelector('.app-content');

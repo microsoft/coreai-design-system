@@ -16,6 +16,9 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/persona/usage'
 storybookTitles:
   - Components/Persona
+related:
+  - Avatar
+  - PresenceBadge
 reference:
   component: components-persona
 ---
@@ -31,12 +34,12 @@ reference:
 ### Don't
 
 - Overload text slots with detailed information.
-- Assume a persona has interaction states by default.
 - Add periods to persona text slots.
+- Use a persona when only an image of the person is needed; use an avatar.
 
 ## Behavior and states
 
 - Text slots wrap to the next line when the container becomes too small.
-- Use presenceOnly in confined layouts to remove the avatar and show the presence badge near the person’s name.
+- With presenceOnly, the avatar is removed and the presence badge appears next to the person’s name.
 - Personas are static by default and don’t have states built in.
 - Personas usually include an avatar, a presence badge, and up to four lines of text content that provide additional data about that person.

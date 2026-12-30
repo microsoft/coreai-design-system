@@ -13,13 +13,12 @@ import {
 } from '@coreai-ds/react-components';
 import { createCustomBrand, DEFAULT_CUSTOM_COLOR } from '../src/theme/custom-brand.mjs';
 import { normalizeHex } from '../src/utils/BrandRamp.mjs';
-
-const root = new URL(process.argv[2] ?? 'http://127.0.0.1:8080/');
+import { readSiteMetadata, verifyRoot as root } from './VerifyTarget.mjs';
 const brands = {
   coreai: { light: coreaiLightTheme, dark: coreaiDarkTheme, variants: coreaiBrandVariants },
   azure: { light: azureLightTheme, dark: azureDarkTheme, variants: azureBrandVariants },
 };
-const metadata = await (await fetch(new URL('llms/index.json', root))).json();
+const metadata = await readSiteMetadata();
 const route = (id) => new URL(metadata.pages.find((page) => page.id === id).htmlPath, root);
 
 async function seed(context, brand, mode, color) {
@@ -108,7 +107,8 @@ try {
       colorScheme: mode === 'dark' ? 'light' : 'dark',
     });
     await seed(context, brand, mode, color);
-    await context.route('**/*.js', (request) => request.abort());
+    // Only the app bundle is blocked; the custom-theme asset is part of the pre-paint path.
+    await context.route(/\/assets\/(?!custom-theme-)[^/]+\.js$/, (request) => request.abort());
     const page = await context.newPage();
     await page.goto(root.href);
     assert.equal(await page.locator('html').getAttribute('data-brand'), expectedBrand);

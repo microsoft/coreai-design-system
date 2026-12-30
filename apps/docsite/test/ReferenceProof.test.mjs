@@ -9,6 +9,7 @@ import path from 'node:path';
 import { readReferencePages } from '../scripts/ReadReferencePages.mjs';
 import { readSourceCatalog, storyRoot, referencePageName } from '../scripts/sources/Catalog.mjs';
 import { serveReferenceProof } from '../scripts/ServeDocsite.mjs';
+import { layoutAnatomy } from '../src/reference-proof/AnatomyLayout.mjs';
 import {
   normalizeBase,
   escapeHtml,
@@ -19,11 +20,26 @@ import {
   pageMarkdown,
   exampleHeadingHtml,
   componentPageGuidanceHtml,
+  anatomyHtml,
   scopeExampleIds,
   initialThemeStyles,
   searchableGuidance,
   shell,
+  paginationHtml,
+  addRelatedSections,
 } from '../scripts/BuildDocsite.mjs';
+
+test('page pagination links neighbors under the base path and keeps next on the right', () => {
+  const first = paginationHtml(
+    undefined,
+    { path: '/overview/Faq/', title: 'FAQ & help' },
+    '/docs/',
+  );
+  assert.match(first, /reference-pagination__spacer.*rel="next" href="\/docs\/overview\/Faq\/"/);
+  assert.ok(first.includes('FAQ &amp; help'));
+  assert.doesNotMatch(first, /rel="prev"/);
+  assert.equal(paginationHtml(undefined, undefined, '/'), '');
+});
 
 test('page shells use the real favicon at the deployment root on home and nested routes', () => {
   for (const basePath of ['/', '/coreai-design-system/']) {
@@ -529,4 +545,86 @@ test('Markdown puts authored guidance before examples and APIs without losing so
   assert.match(markdown, /\(\/repo\/source\/examples\/default\.tsx\)/);
   assert.equal(markdown.split(codeFence(source)).length - 1, 2);
   assert.doesNotMatch(markdown, /<Example|<ApiTable/);
+});
+
+test('related components render before resources and must name another page', () => {
+  const page = (route, related = []) => ({
+    id: route.toLowerCase(),
+    kind: 'components',
+    route: `components/${route}`,
+    label: route,
+    summary: `${route} summary.`,
+    related,
+    guidance: `# ${route}\n\n${route} summary.\n\n## Usage\n\nText.\n\n## Resources\n\n- [Figma](https://figma.com)\n`,
+  });
+  const pages = [page('Menu', ['Popover']), page('Popover')];
+  const generated = {};
+  addRelatedSections(pages, generated);
+  assert.equal(
+    generated['related-menu'],
+    '- [Popover](/components/Popover.md)\n  Popover summary.',
+  );
+  assert.match(
+    pages[0].guidance,
+    /## Usage\n\nText\.\n\n## Related components\n\n<!-- generated:related-menu -->\n\n## Resources/,
+  );
+  assert.equal(pages[1].guidance.includes('Related components'), false);
+  assert.throws(() => addRelatedSections([page('Menu', ['Missing'])], {}), /related page Missing/);
+  assert.throws(() => addRelatedSections([page('Menu', ['Menu'])], {}), /related page Menu/);
+});
+
+test('anatomy target starts hidden so pages without Fluent slots stay unchanged', () => {
+  assert.equal(anatomyHtml(undefined, 'Button'), '');
+  assert.equal(anatomyHtml('card-default', undefined), '');
+  const html = anatomyHtml('card-default', 'Card');
+  assert.match(html, /<h2 id="specifications-anatomy" hidden>Anatomy<\/h2>/);
+  assert.match(html, /data-anatomy-example="card-default" data-anatomy-component="Card" hidden/);
+});
+
+test('anatomy leaders end on an edge point that belongs to one part', () => {
+  const boxes = [
+    { key: 'root', top: 20, left: 100, width: 200, height: 40 },
+    { key: 'header', top: 20, left: 100, width: 200, height: 40 },
+    { key: 'button', top: 20, left: 100, width: 200, height: 40 },
+    { key: 'icon', top: 30, left: 101, width: 20, height: 20 },
+    { key: 'action', top: 30, left: 260, width: 30, height: 20 },
+  ];
+  const annotations = layoutAnatomy(boxes, { width: 400, height: 100 });
+  assert.equal(annotations.length, boxes.length);
+  annotations.forEach((item, index) => {
+    const box = boxes.find((candidate) => candidate.key === item.key);
+    const onVertical =
+      [box.left, box.left + box.width].includes(item.anchorX) &&
+      item.anchorY >= box.top &&
+      item.anchorY <= box.top + box.height;
+    const onHorizontal =
+      [box.top, box.top + box.height].includes(item.anchorY) &&
+      item.anchorX >= box.left &&
+      item.anchorX <= box.left + box.width;
+    assert.ok(onVertical || onHorizontal, `${item.key} anchor is on its own edge`);
+    assert.ok(item.markerX < 100 || item.markerX > 300, `${item.key} marker sits in a gutter`);
+    assert.deepEqual(item.points.at(-1), { x: item.anchorX, y: item.anchorY });
+    for (const other of annotations.slice(index + 1)) {
+      const apart = Math.hypot(other.anchorX - item.anchorX, other.anchorY - item.anchorY);
+      assert.ok(apart >= 8, `${item.key} and ${other.key} anchors are distinct`);
+      if (other.side === item.side)
+        assert.ok(Math.abs(other.markerY - item.markerY) >= 20, 'markers do not overlap');
+    }
+  });
+  const icon = annotations.find((item) => item.key === 'icon');
+  assert.notEqual(icon.edge, 'left', 'icon avoids the left edge it shares with its parents');
+  assert.notEqual(icon.edge, 'right', 'icon leader does not cross the content');
+  assert.equal(annotations.find((item) => item.key === 'action').side, 'right');
+});
+
+test('anatomy markers clear example text that is not a part', () => {
+  const boxes = [
+    { key: 'root', top: 20, left: 200, width: 120, height: 30 },
+    { key: 'thumb', top: 25, left: 205, width: 20, height: 20 },
+  ];
+  const content = { top: 20, left: 100, width: 220, height: 30 };
+  for (const item of layoutAnatomy(boxes, { width: 400, height: 80 }, { content })) {
+    assert.equal(item.side, 'right', `${item.key} leader avoids the inline label`);
+    assert.ok(item.markerX > 320);
+  }
 });

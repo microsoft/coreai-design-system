@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 import * as React from 'react';
+import { observeResize } from '../utils/ObserveResize';
 import {
   Accordion,
   AccordionHeader,
@@ -18,12 +19,17 @@ import {
   MessageBarActions,
   MessageBarBody,
   MessageBarTitle,
+  SearchBox,
   Text,
+  ToggleButton,
 } from '@coreai-ds/react-components';
 import {
   ArrowDownload20Regular,
+  ClipboardTaskListLtr20Regular,
+  Code20Regular,
   Copy20Regular,
   DocumentSearch20Regular,
+  PaintBrush20Regular,
 } from '@fluentui/react-icons';
 import { ChevronRight, ExternalIcon } from '../components/Icons';
 import type { PageWidgetProps } from './FoundationViews';
@@ -32,6 +38,7 @@ import { ContentHelpCards } from '../components/ContentHelpCards';
 import { ContentPrincipleConnector } from '../components/ContentPrincipleConnector';
 import { WorkInProgress } from '../components/WorkInProgress';
 import { fragmentId } from '../BrowserState.mjs';
+import { badgeColors } from './PagePresentation';
 
 interface ResourceItem {
   title: string;
@@ -832,12 +839,10 @@ function ChangelogView({ sourceHtml }: PageWidgetProps) {
     const list = listRef.current;
     if (!list) return;
     const update = () => setRails(measureChangelogRails(list));
-    const observer = new ResizeObserver(update);
-    observer.observe(list);
+    const stopObserving = observeResize([list], update);
     list.addEventListener('toggle', update, true);
-    update();
     return () => {
-      observer.disconnect();
+      stopObserving();
       list.removeEventListener('toggle', update, true);
     };
   }, [model]);
@@ -1240,6 +1245,232 @@ function ContentView({ sourceHtml }: PageWidgetProps) {
   );
 }
 
+interface ComponentIndexItem {
+  title: string;
+  href: string;
+  origin: string;
+  summary: string;
+}
+
+const componentIndexOrigins = ['CoreAI', 'Customized Fluent', 'Fluent'];
+const componentIndexOriginValues: Record<string, string> = {
+  CoreAI: 'coreai',
+  'Customized Fluent': 'customized',
+  Fluent: 'fluent',
+};
+
+function ComponentIndexView({ sourceHtml }: PageWidgetProps) {
+  const model = React.useMemo(() => {
+    const document = documentFrom(sourceHtml);
+    const list = document.querySelector('ul');
+    const introductionHtml = [...document.body.children]
+      .filter((element) => element !== list)
+      .map((element) => element.outerHTML)
+      .join('');
+    const items = [...(list?.querySelectorAll<HTMLLIElement>(':scope > li') ?? [])].map(
+      (item): ComponentIndexItem => {
+        const link = item.querySelector<HTMLAnchorElement>('a[href]');
+        if (!link) throw new Error('Missing component index link.');
+        const rest = item.textContent?.slice(link.textContent?.length ?? 0) ?? '';
+        const match = /^\s*(?:\(([^)]+)\))?:\s*([\s\S]*)$/.exec(rest);
+        return {
+          title: link.textContent?.trim() ?? '',
+          href: link.getAttribute('href') ?? '',
+          origin: match?.[1] ?? '',
+          summary: match?.[2]?.trim() ?? '',
+        };
+      },
+    );
+    return { introductionHtml, items };
+  }, [sourceHtml]);
+  const [query, setQuery] = React.useState('');
+  const [origin, setOrigin] = React.useState<string>();
+  const normalizedQuery = query.trim().toLowerCase();
+  const items = model.items.filter(
+    (item) =>
+      (!origin || item.origin === origin) &&
+      (!normalizedQuery || `${item.title} ${item.summary}`.toLowerCase().includes(normalizedQuery)),
+  );
+  const grid = React.useRef<HTMLUListElement>(null);
+  const hasItems = items.length > 0;
+  // A wrapped badge keeps the row's leftover width; hug its longest word so padding matches one-line badges.
+  React.useLayoutEffect(() => {
+    const list = grid.current;
+    if (!list) return;
+    const update = () => {
+      const badges = [...list.querySelectorAll<HTMLElement>('.component-index__badge')];
+      for (const badge of badges) delete badge.dataset.wrapped;
+      const wrapped = badges.filter(
+        (badge) => badge.getClientRects().length > 0 && badge.offsetHeight > 24,
+      );
+      for (const badge of wrapped) badge.dataset.wrapped = '';
+    };
+    return observeResize([list], update);
+  }, [hasItems, origin, normalizedQuery]);
+  return (
+    <div className="component-index">
+      <div dangerouslySetInnerHTML={{ __html: model.introductionHtml }} />
+      <div className="component-index__filters">
+        <SearchBox
+          className="component-index__search"
+          aria-label="Filter components"
+          placeholder="Filter components"
+          value={query}
+          onChange={(_, data) => setQuery(data.value)}
+        />
+        <div className="component-index__origins" role="group" aria-label="Origin">
+          {[undefined, ...componentIndexOrigins].map((value) => (
+            <ToggleButton
+              key={value ?? 'all'}
+              size="small"
+              shape="circular"
+              checked={origin === value}
+              onClick={() => setOrigin(value)}
+            >
+              {value ?? 'All'}
+            </ToggleButton>
+          ))}
+        </div>
+      </div>
+      <Text as="p" className="component-index__count" size={200} foreground={3} aria-live="polite">
+        {items.length === 1 ? '1 component' : `${items.length} components`}
+      </Text>
+      {items.length ? (
+        <ul className="component-index__grid" ref={grid}>
+          {items.map((item) => (
+            <li key={item.href}>
+              <a className="component-index__card" href={item.href}>
+                <span className="component-index__card-header">
+                  <Text size={400} weight="semibold" foreground={1}>
+                    {item.title}
+                  </Text>
+                  {item.origin ? (
+                    <Badge
+                      className="component-index__badge"
+                      appearance="tint"
+                      color={badgeColors[componentIndexOriginValues[item.origin]] ?? 'subtle'}
+                      shape="rounded"
+                    >
+                      {item.origin}
+                    </Badge>
+                  ) : null}
+                </span>
+                <Text size={300} foreground={3}>
+                  {item.summary}
+                </Text>
+              </a>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Text as="p" foreground={2}>
+          No components match. Clear the filter or choose another origin.
+        </Text>
+      )}
+    </div>
+  );
+}
+
+interface RolePathStep {
+  title: string;
+  href: string;
+  external: boolean;
+  descriptionHtml: string;
+}
+
+interface RolePath {
+  id: string;
+  title: string;
+  description: string;
+  steps: RolePathStep[];
+}
+
+const rolePathIcons = [PaintBrush20Regular, ClipboardTaskListLtr20Regular, Code20Regular];
+
+function RolePathsView({ sourceHtml }: PageWidgetProps) {
+  const roles = React.useMemo(() => {
+    const document = documentFrom(sourceHtml);
+    return [...document.querySelectorAll('h2')].map((heading): RolePath => {
+      const section = followingUntil(heading, (candidate) => candidate.tagName === 'H2');
+      const list = section.find((element) => element.tagName === 'OL');
+      if (!list) throw new Error(`Missing steps for role: ${heading.textContent}`);
+      return {
+        id: heading.id,
+        title: heading.textContent?.trim() ?? '',
+        description: section
+          .filter((element) => element.tagName === 'P')
+          .map((element) => element.textContent?.trim())
+          .join(' '),
+        steps: [...list.querySelectorAll<HTMLLIElement>(':scope > li')].map((item) => {
+          const link = item.querySelector<HTMLAnchorElement>('a[href]');
+          if (!link) throw new Error(`Missing step link for role: ${heading.textContent}`);
+          const description = item.cloneNode(true) as HTMLLIElement;
+          description.querySelector('a[href]')?.remove();
+          return {
+            title: link.textContent?.trim() ?? '',
+            href: link.getAttribute('href') ?? '',
+            external: /^https?:/.test(link.getAttribute('href') ?? ''),
+            descriptionHtml: description.innerHTML.replace(/^\s*:\s*/, ''),
+          };
+        }),
+      };
+    });
+  }, [sourceHtml]);
+  return (
+    <div className="role-paths">
+      {roles.map((role, index) => {
+        const Icon = rolePathIcons[index] ?? Code20Regular;
+        return (
+          <section
+            className="role-paths__role"
+            id={role.id}
+            key={role.id}
+            aria-labelledby={`${role.id}-title`}
+          >
+            <span className="role-paths__icon" aria-hidden="true">
+              <Icon />
+            </span>
+            <Text as="h2" id={`${role.id}-title`} preset="heading3" foreground={1}>
+              {role.title}
+            </Text>
+            <Text as="p" size={300} foreground={3}>
+              {role.description}
+            </Text>
+            <ol className="role-paths__steps">
+              {role.steps.map((step) => (
+                <li key={step.href + step.title}>
+                  <a
+                    className="role-paths__step"
+                    href={step.href}
+                    {...(step.external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                  >
+                    <span className="role-paths__step-title">
+                      {step.title}
+                      {step.external ? (
+                        <>
+                          {' '}
+                          <span aria-hidden="true">
+                            <ExternalIcon />
+                          </span>
+                          <span className="sr-only"> (opens in a new tab)</span>
+                        </>
+                      ) : null}
+                    </span>
+                    <span
+                      className="role-paths__step-description"
+                      dangerouslySetInnerHTML={{ __html: step.descriptionHtml }}
+                    />
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 export const standaloneViews: Record<string, React.ComponentType<PageWidgetProps>> = {
   'work-in-progress': () => <WorkInProgress standalone />,
   'guide-accordions': GuideAccordionsView,
@@ -1250,4 +1481,6 @@ export const standaloneViews: Record<string, React.ComponentType<PageWidgetProps
   package: PackageView,
   changelog: ChangelogView,
   content: ContentView,
+  'component-index': ComponentIndexView,
+  'role-paths': RolePathsView,
 };

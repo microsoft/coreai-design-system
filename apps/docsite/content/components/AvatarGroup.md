@@ -11,10 +11,27 @@ resources:
   - label: Fluent guidance
     url: >-
       https://fluent2.microsoft.design/components/web/react/core/avatargroup/usage
+related:
+  - Avatar
+  - Persona
 reference:
   component: components-avatargroup
   aliases: [/avatar-pie/]
 ---
+
+## Best practices
+
+### Do
+
+- Use the spread layout by default, and the stack layout when you need a more condensed group.
+- Use the pie layout only when space is extremely limited, like in a group chat list.
+- Use `partitionAvatarGroupItems` to split people into inline avatars and overflow items.
+- In the pie layout, show every person, including those shown inline, in the overflow popover.
+
+### Don't
+
+- Show more than three avatars in the pie layout.
+- Show a long row of avatars when space is limited. Move extra people into the overflow instead.
 
 ## Behavior and states
 
@@ -26,5 +43,5 @@ reference:
 ### Avatar pie
 
 - The avatar pie shows two to three avatars in a single circular container.
-- Use the avatar pie in cases where space is extremely limited, like Teams group chats.
+- The avatar pie is designed for places where space is extremely limited, like Teams group chats.
 - The avatar pie can’t display activity or presence.

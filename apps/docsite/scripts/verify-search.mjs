@@ -3,9 +3,8 @@
 
 import assert from 'node:assert/strict';
 import { chromium, expect } from 'playwright/test';
-
-const root = new URL(process.argv[2] ?? 'http://127.0.0.1:8081/');
-const metadata = await (await fetch(new URL('llms/index.json', root))).json();
+import { readSiteMetadata, verifyRoot as root } from './VerifyTarget.mjs';
+const metadata = await readSiteMetadata();
 const pages = metadata.pages.filter((record) => !record.mergedInto);
 const browser = await chromium.launch();
 let routeChecks = 0;
@@ -14,10 +13,16 @@ try {
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  const search = page.getByRole('searchbox', { name: 'Search navigation' });
-  const results = page.locator('.app-search-result');
+  const trigger = page.getByRole('button', { name: 'Search documentation' });
+  const dialog = page.getByRole('dialog', { name: 'Search documentation' });
+  const search = dialog.getByRole('combobox', { name: 'Search documentation' });
+  const results = dialog.locator('.docs-search__option');
+  const selected = dialog.locator('.docs-search__option[aria-selected="true"]');
+  const navigationLinks = page.locator(
+    'nav[aria-label="Documentation"] .reference-navigation-link',
+  );
   const resultFor = (path) =>
-    page.locator(`.app-search-result[href="${new URL(path, root).pathname}"]`);
+    dialog.locator(`.docs-search__option[href="${new URL(path, root).pathname}"]`);
   const html = await (await fetch(root)).text();
   await page.goto(root.href);
   const { index, indexedPaths, navigationPaths } = await page.evaluate((source) => {
@@ -53,25 +58,37 @@ try {
     await expect(page).toHaveTitle(`${record.title} | CoreAI design system`);
     await page.locator('[data-reference-ready="true"]').waitFor();
   };
+  const closeSearch = async () => {
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  };
+  // Searching happens in a modal; the sidebar tree must stay in place underneath it.
   const assertSearch = async () => {
-    await search.fill('attention-grabbing');
+    const linksBefore = await navigationLinks.count();
+    await search.fill('most recommended');
     await expect(resultFor('components/Button/')).toBeVisible();
     await expect(resultFor('components/Button/').locator('mark').last()).toHaveText(
-      'attention-grabbing',
+      'most recommended',
     );
     await search.fill('Forms');
     await expect(resultFor('components/Field/')).toBeVisible();
     await expect(resultFor('patterns/Forms/')).toHaveCount(0);
     await search.fill('tex');
-    await expect(results.first().locator('.app-search-result__title')).toHaveText('Text');
+    await expect(results.first().locator('.docs-search__option-label')).toHaveText('Text');
+    await expect(selected).toHaveCount(1);
     for (const href of await results.evaluateAll((links) => links.map((link) => link.pathname)))
       assert.ok(navPaths.has(href), `Search result is in navigation: ${href}`);
+    assert.equal(await navigationLinks.count(), linksBefore, 'Search never replaces the sidebar.');
   };
 
   for (const record of pages) {
     await page.goto(new URL(record.htmlPath, root).href);
     await ready();
+    await trigger.click();
+    await expect(search).toBeFocused();
     await assertSearch();
+    await closeSearch();
+    await expect(trigger).toBeFocused();
     routeChecks++;
   }
 
@@ -91,100 +108,94 @@ try {
     await ready();
     await page.evaluate(() => (globalThis.searchNavigationProbe = true));
     for (const route of routes) {
+      await page.keyboard.press('ControlOrMeta+k');
+      await expect(search).toBeFocused();
       await search.fill(route ? route.split('/').at(-2) : 'Home');
       await resultFor(route).click();
       await expect(page).toHaveURL(new URL(route, root).href);
       await ready();
+      await expect(dialog).toHaveCount(0);
       assert.equal(await page.evaluate(() => globalThis.searchNavigationProbe), true);
+      await page.keyboard.press('ControlOrMeta+k');
       await expect(search).toHaveValue('');
       await assertSearch();
+      await expect(results.first()).toHaveAttribute('aria-selected', 'true');
+      await expect(search).toHaveAttribute('aria-activedescendant', /.+/);
       await search.press('ArrowDown');
-      await expect(results.first()).toBeFocused();
-      await page.keyboard.press('ArrowDown');
-      await expect(results.nth(1)).toBeFocused();
-      await page.keyboard.press('Home');
-      await expect(results.first()).toBeFocused();
-      await page.keyboard.press('End');
-      await expect(results.last()).toBeFocused();
-      await page.keyboard.press('Escape');
+      await expect(results.nth(1)).toHaveAttribute('aria-selected', 'true');
+      await search.press('ArrowUp');
+      await search.press('ArrowUp');
+      await expect(results.last()).toHaveAttribute('aria-selected', 'true');
+      await search.press('ArrowDown');
+      await expect(results.first()).toHaveAttribute('aria-selected', 'true');
       await expect(search).toBeFocused();
-      await expect(search).toHaveValue('');
-      await search.fill('tex');
-      await search.press('Tab');
-      await expect(page.getByRole('button', { name: 'Settings' })).toBeFocused();
-      await page.keyboard.press('Tab');
-      await expect(results.first()).toBeFocused();
-      await page.keyboard.press('ControlOrMeta+k');
-      await expect(search).toBeFocused();
-      await search.fill('tex');
       const style = await results.first().evaluate((element) => {
         const computed = globalThis.getComputedStyle(element);
-        const title = globalThis.getComputedStyle(element.firstElementChild);
-        const excerpt = globalThis.getComputedStyle(element.lastElementChild);
+        const label = globalThis.getComputedStyle(
+          element.querySelector('.docs-search__option-label'),
+        );
         return {
           display: computed.display,
-          align: computed.alignItems,
-          radius: parseFloat(computed.borderRadius),
           decoration: computed.textDecorationLine,
-          title: title.whiteSpace,
-          clamp: excerpt.webkitLineClamp,
+          label: label.whiteSpace,
           overflow: element.scrollWidth > element.clientWidth,
         };
       });
-      assert.equal(style.display, 'flex');
-      assert.equal(style.align, 'stretch');
-      assert.ok(style.radius <= 8);
-      assert.equal(style.decoration, 'none');
-      assert.equal(style.title, 'nowrap');
-      assert.equal(style.clamp, '3');
-      assert.equal(style.overflow, false);
-      await search.fill('');
-      await page.locator('nav[aria-label="Documentation"]').evaluate((element) => {
-        element.scrollTop = element.scrollHeight;
+      assert.deepEqual(style, {
+        display: 'flex',
+        decoration: 'none',
+        label: 'nowrap',
+        overflow: false,
       });
-      await search.fill('tex');
-      await expect(page.locator('.app-search-results__header')).toBeInViewport();
-      await expect(results.first()).toBeInViewport();
-      await search.hover();
-      const idle = await results.first().evaluate(async (element) => {
-        await Promise.all(element.getAnimations().map((animation) => animation.finished));
-        return globalThis.getComputedStyle(element).backgroundColor;
-      });
-      await results.first().hover();
+      const idle = await results
+        .nth(1)
+        .evaluate(
+          (element) => element.ownerDocument.defaultView.getComputedStyle(element).backgroundColor,
+        );
+      await results.nth(1).hover();
+      await expect(results.nth(1)).toHaveAttribute('aria-selected', 'true');
       await expect
         .poll(() =>
           results
-            .first()
-            .evaluate((element) => globalThis.getComputedStyle(element).backgroundColor),
+            .nth(1)
+            .evaluate(
+              (element) =>
+                element.ownerDocument.defaultView.getComputedStyle(element).backgroundColor,
+            ),
         )
         .not.toBe(idle);
-      await search.hover();
-      await expect(results.first()).toHaveCSS('background-color', idle);
+      await closeSearch();
       routeChecks++;
     }
     await page.goBack();
     await ready();
+    await page.keyboard.press('ControlOrMeta+k');
     await assertSearch();
+    await closeSearch();
     await page.goForward();
     await ready();
-    await assertSearch();
+    await page.keyboard.press('ControlOrMeta+k');
     await search.fill('zzzz-no-match');
-    await expect(page.locator('.app-search-results__header')).toContainText('0 results');
-    await expect(page.getByText('Try a different word or phrase.')).toBeVisible();
-    await search.press('Escape');
-    await expect(search).toHaveValue('');
+    await expect(results).toHaveCount(0);
+    await expect(dialog.getByText('No results for “zzzz-no-match”')).toBeVisible();
+    await expect(dialog.getByRole('status')).toHaveText('0 results');
+    await search.fill('');
+    await expect(dialog.getByRole('group', { name: 'Recently viewed' })).toBeVisible();
+    await expect(dialog.getByRole('group', { name: 'Getting started' })).toBeVisible();
+    await closeSearch();
   }
 
   await page.goto(new URL('components/Button/index.html#guidance-best-practices', root).href);
   await ready();
+  await trigger.click();
   await assertSearch();
-  await search.press('ArrowDown');
-  await page.keyboard.press('Enter');
+  await search.press('Enter');
   await expect(page).toHaveURL(new URL('components/Text/', root).href);
   await ready();
-  await search.fill('Text');
-  await resultFor('components/Text/').click();
-  await expect(search).toHaveValue('');
+  await expect(dialog).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+k');
+  await expect(dialog.getByRole('group', { name: 'Recently viewed' })).toContainText('Button');
+  await closeSearch();
 
   for (const route of [
     'guides/UseWithAgents',
@@ -221,28 +232,28 @@ try {
   }
 
   await page.setViewportSize({ width: 390, height: 844 });
+  const navigationDialog = page.getByRole('dialog', { name: 'Site navigation dialog' });
   for (const route of ['', 'templates/EmptyState/']) {
     await page.goto(new URL(route, root).href);
     await ready();
     await page.getByRole('button', { name: 'Open navigation' }).click();
+    await expect(trigger).toBeFocused();
+    await trigger.click();
+    await expect(navigationDialog).toHaveCount(0);
     await expect(search).toBeFocused();
     await search.fill('Button');
     await resultFor('components/Button/').click();
     await ready();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await page.keyboard.press('ControlOrMeta+k');
-    await expect(page.getByRole('dialog')).toBeVisible();
+    await expect(dialog).toBeVisible();
     await expect(search).toBeFocused();
     await assertSearch();
-    await search.press('Escape');
-    await expect(search).toHaveValue('');
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await search.press('Escape');
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await closeSearch();
   }
   assert.deepEqual(errors, []);
   console.log(
-    `Search passed on ${routeChecks} direct/client route and theme checks, plus history, deep links, keyboard, and mobile navigation.`,
+    `Search passed on ${routeChecks} direct/client route and theme checks, plus history, deep links, keyboard, recents, and mobile navigation.`,
   );
 } finally {
   await browser.close();

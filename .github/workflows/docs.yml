@@ -31,6 +31,8 @@ jobs:
       - name: Check public source and license headers
         run: npm run check:public-source && npm run license:check
       - run: npm ci --prefer-offline
+      - name: Build Storybook for the docsite's /storybook/ links
+        run: npm run build:storybook
       - name: Build static documentation
         run: npm --workspace apps/docsite run build -- --base=/coreai-design-system/
       - name: Test documentation contracts

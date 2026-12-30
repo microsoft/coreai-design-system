@@ -17,6 +17,10 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/accordion/usage'
 storybookTitles:
   - Components/Accordion
+related:
+  - Tree
+  - TabList
+  - Card
 reference:
   component: components-accordion
 ---
@@ -32,10 +36,10 @@ reference:
 
 - Use vague or ambiguous section titles.
 - Nest collapsible sections too deeply, which can create a confusing user experience.
+- Place information in one panel that people need to reference while using another panel.
 
 ## Behavior and states
 
 - By default, accordion items are closed.
 - Open a specific item by default only when that information needs immediate prominence.
-- Use single-item expansion by default. Allow multiple open items only when the result will not feel overwhelming.
-- Do not place information in one panel that must be referenced while using another panel.
+- Use single-item expansion by default. Allow multiple open items only when the result won’t feel overwhelming.

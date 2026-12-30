@@ -2,10 +2,12 @@
 // Licensed under the MIT license.
 
 import * as React from 'react';
+import { reducedMotionQuery } from '../hooks/UseMediaQuery';
 import { createRoot } from 'react-dom/client';
 import { createPortal } from 'react-dom';
 import { BrowserRouter, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
-import { Button, SearchBox } from '@coreai-ds/react-components';
+import { Button, Tooltip } from '@coreai-ds/react-components';
+import { ArrowUp20Regular } from '@fluentui/react-icons';
 import { ThemeProvider } from '../theme/ThemeProvider';
 import { CoreAILogo } from '../components/Icons';
 import { Header } from '../components/Header';
@@ -13,6 +15,7 @@ import { ThemeSwitcher } from '../components/ThemeSwitcher';
 import { useDocsiteInteractions } from '../hooks/UseDocsiteInteractions';
 import { NavigationTree, type NavigationEntry, type NavigationTreeHandle } from './NavigationTree';
 import { PageContent, type ReferencePage } from './PageContent';
+import { SearchDialog } from './SearchDialog';
 import { clientNavigationTarget, normalizeReferencePath } from './Navigation.mjs';
 import { readStoredValue, writeStoredValue, revealFragment } from '../BrowserState.mjs';
 import '../styles/Fonts.css';
@@ -39,6 +42,35 @@ const searchIndex = document.getElementById('reference-search-index');
 if (!searchIndex?.textContent) throw new Error('Missing documentation search index.');
 const entries: NavigationEntry[] = JSON.parse(searchIndex.textContent);
 const paths = new Set(entries.map((entry) => entry.path));
+const searchTextUrl = searchIndex.dataset.searchText;
+let searchEntries: Promise<NavigationEntry[]> | undefined;
+
+// Full page text is fetched once, the first time search opens; titles and summaries work meanwhile.
+function loadSearchEntries(): Promise<NavigationEntry[]> {
+  if (!searchTextUrl) return Promise.resolve(entries);
+  searchEntries ??= fetch(searchTextUrl)
+    .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
+    .then((text: Record<string, string>) =>
+      entries.map((entry) => ({ ...entry, searchText: text[entry.path] })),
+    )
+    .catch(() => {
+      searchEntries = undefined;
+      return entries;
+    });
+  return searchEntries;
+}
+const recentPagesKey = 'coreai-docsite-recent-pages';
+
+function readRecentPaths(): string[] {
+  try {
+    const stored: unknown = JSON.parse(readStoredValue('localStorage', recentPagesKey) ?? '[]');
+    return Array.isArray(stored)
+      ? stored.filter((path): path is string => typeof path === 'string' && paths.has(path))
+      : [];
+  } catch {
+    return [];
+  }
+}
 const logoEffectFrames = [
   'single-logo-effect1-white.png',
   'single-logo-effect2-white.png',
@@ -72,6 +104,32 @@ function ShellSlot({
   return createPortal(<div className={className}>{children}</div>, target);
 }
 
+function BackToTop({ region, hidden }: { region: HTMLElement | null; hidden: boolean }) {
+  const [visible, setVisible] = React.useState(false);
+  React.useEffect(() => {
+    if (!region) return;
+    const update = () => setVisible(region.scrollTop > region.clientHeight);
+    update();
+    region.addEventListener('scroll', update, { passive: true });
+    return () => region.removeEventListener('scroll', update);
+  }, [region]);
+  if (!region || !visible || hidden) return null;
+  return (
+    <Tooltip content="Back to top" relationship="label">
+      <Button
+        className="reference-back-to-top"
+        appearance="secondary"
+        icon={<ArrowUp20Regular />}
+        onClick={() => {
+          const reduced = matchMedia(reducedMotionQuery).matches;
+          region.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
+          region.querySelector<HTMLElement>('#main')?.focus({ preventScroll: true });
+        }}
+      />
+    </Tooltip>
+  );
+}
+
 function DocumentationShell({
   page,
   renderedPage,
@@ -89,13 +147,19 @@ function DocumentationShell({
   const pathname = normalizeReferencePath(location.pathname);
   const contentRef = React.useRef<HTMLDivElement>(null);
   const menuButtonRef = React.useRef<HTMLButtonElement>(null);
-  const searchRef = React.useRef<HTMLInputElement>(null);
   const treeRef = React.useRef<NavigationTreeHandle>(null);
   const lastPage = React.useRef(initialPage);
   const scrollPositions = React.useRef(new Map<string, number>());
   const initialLocation = React.useRef(location.key);
   const [slots, setSlots] = React.useState<Record<string, HTMLElement>>({});
-  const [query, setQuery] = React.useState('');
+  const [scrollRegion, setScrollRegion] = React.useState<HTMLElement | null>(null);
+  const [searchOpen, setSearchOpen] = React.useState(false);
+  const [searchableEntries, setSearchableEntries] = React.useState(entries);
+  React.useEffect(() => {
+    if (searchOpen) void loadSearchEntries().then(setSearchableEntries);
+  }, [searchOpen]);
+  const searchReturnFocus = React.useRef<HTMLElement | null>(null);
+  const [recentPaths, setRecentPaths] = React.useState(readRecentPaths);
   const [navigationOpen, setNavigationOpen] = React.useState(false);
   const [retry, setRetry] = React.useState(0);
   const [collapsed, setCollapsed] = React.useState(
@@ -107,24 +171,31 @@ function DocumentationShell({
     if (window.innerWidth <= 1100) setNavigationOpen((open) => !open);
     else setCollapsed((value) => !value);
   }, []);
-  const focusSearch = React.useCallback(() => {
-    setCollapsed(false);
-    if (window.innerWidth <= 1100) setNavigationOpen(true);
+  const openSearch = React.useCallback(() => {
+    if (!searchReturnFocus.current) {
+      const active = document.activeElement;
+      searchReturnFocus.current =
+        active instanceof HTMLElement && active !== document.body ? active : null;
+    }
+    setNavigationOpen(false);
+    setSearchOpen(true);
+  }, []);
+  const changeSearchOpen = React.useCallback((open: boolean, navigated = false) => {
+    setSearchOpen(open);
+    if (open) return;
+    const target = searchReturnFocus.current;
+    searchReturnFocus.current = null;
+    // After navigation the route change moves focus to the new page instead.
+    if (navigated) return;
     requestAnimationFrame(() => {
-      searchRef.current?.focus();
-      searchRef.current?.select();
+      if (target?.isConnected && !target.closest('[inert]')) target.focus();
+      else if (window.innerWidth <= 1100) menuButtonRef.current?.focus();
     });
   }, []);
-  const clearSearch = React.useCallback(() => {
-    setQuery('');
-    searchRef.current?.focus();
-  }, []);
   const collapseGroups = React.useCallback(() => {
-    setQuery('');
     treeRef.current?.collapseAll();
   }, []);
   const expandGroups = React.useCallback(() => {
-    setQuery('');
     treeRef.current?.expandAll();
   }, []);
   const navigatePage = React.useCallback(
@@ -140,7 +211,7 @@ function DocumentationShell({
     onCollapseNavigation: collapseGroups,
     onExpandNavigation: expandGroups,
     onNavigatePage: navigatePage,
-    onFocusSearch: focusSearch,
+    onFocusSearch: openSearch,
     isApplePlatform,
   });
 
@@ -156,6 +227,7 @@ function DocumentationShell({
       next[name] = element;
     }
     setSlots(next);
+    setScrollRegion(root.querySelector<HTMLElement>('.app-page'));
     onMainTarget(target);
   }, [onMainTarget]);
 
@@ -166,17 +238,21 @@ function DocumentationShell({
   }, [collapsed, slots]);
 
   React.useLayoutEffect(() => {
-    if (query.trim() && slots.navigation) slots.navigation.scrollTop = 0;
-  }, [query, slots.navigation]);
-
-  React.useLayoutEffect(() => {
     const home = page.path === '/' && page.status === 'ready';
     contentRef.current?.querySelector('.app-content')?.classList.toggle('app-content--home', home);
     contentRef.current?.querySelector('.app-page')?.classList.toggle('app-page--home', home);
   }, [page.path, page.status]);
 
   React.useEffect(() => {
-    setQuery('');
+    if (!paths.has(pathname)) return;
+    setRecentPaths((current) => {
+      const next = [pathname, ...current.filter((path) => path !== pathname)].slice(0, 8);
+      writeStoredValue('localStorage', recentPagesKey, JSON.stringify(next));
+      return next;
+    });
+  }, [pathname]);
+
+  React.useEffect(() => {
     setNavigationOpen(false);
     if (lastPage.current.path === pathname) {
       onPageChange(lastPage.current);
@@ -304,7 +380,7 @@ function DocumentationShell({
     if (navigationOpen) {
       sidebar.setAttribute('role', 'dialog');
       sidebar.setAttribute('aria-modal', 'true');
-      sidebar.querySelector<HTMLInputElement>('input')?.focus();
+      sidebar.querySelector<HTMLElement>('[data-search-trigger]')?.focus();
     } else {
       sidebar.removeAttribute('role');
       sidebar.removeAttribute('aria-modal');
@@ -364,16 +440,7 @@ function DocumentationShell({
       ) : null}
       {slots.navigation ? (
         <ShellSlot target={slots.navigation} className="reference-live-navigation">
-          <NavigationTree
-            ref={treeRef}
-            entries={entries}
-            query={query}
-            onSelectResult={() => {
-              setQuery('');
-              setNavigationOpen(false);
-            }}
-            onExitSearch={clearSearch}
-          />
+          <NavigationTree ref={treeRef} entries={entries} />
         </ShellSlot>
       ) : null}
       {slots.theme ? (
@@ -386,42 +453,48 @@ function DocumentationShell({
       ) : null}
       {slots.search ? (
         <ShellSlot target={slots.search}>
-          <SearchBox
-            ref={searchRef}
-            aria-label="Search navigation"
-            placeholder="Search"
-            title="Search documentation"
-            contentBefore={null}
-            contentAfter={
-              <span className="app-sidenav__search-shortcut" aria-hidden="true">
-                <span
-                  className={
-                    isApplePlatform
-                      ? 'app-sidenav__search-shortcut-command'
-                      : 'app-sidenav__search-shortcut-control'
-                  }
-                >
-                  {isApplePlatform ? '⌘' : 'Ctrl'}
-                </span>
-                <span className="app-sidenav__search-shortcut-key">K</span>
+          <button
+            type="button"
+            className="reference-search-fallback reference-search-trigger"
+            data-search-trigger
+            aria-label="Search documentation"
+            aria-haspopup="dialog"
+            aria-keyshortcuts={isApplePlatform ? 'Meta+K' : 'Control+K'}
+            onClick={openSearch}
+          >
+            <span>Search</span>
+            <span className="app-sidenav__search-shortcut" aria-hidden="true">
+              <span
+                className={
+                  isApplePlatform
+                    ? 'app-sidenav__search-shortcut-command'
+                    : 'app-sidenav__search-shortcut-control'
+                }
+              >
+                {isApplePlatform ? '⌘' : 'Ctrl'}
               </span>
-            }
-            value={query}
-            onChange={(_event, data) => setQuery(data.value)}
-            onKeyDown={(event) => {
-              if (!query.trim()) return;
-              if (event.key === 'ArrowDown') {
-                event.preventDefault();
-                treeRef.current?.focusFirstResult();
-              } else if (event.key === 'Escape') {
-                event.preventDefault();
-                event.stopPropagation();
-                clearSearch();
-              }
-            }}
-          />
+              <span className="app-sidenav__search-shortcut-key">K</span>
+            </span>
+          </button>
         </ShellSlot>
       ) : null}
+      <BackToTop region={scrollRegion} hidden={navigationOpen || pathname === '/'} />
+      <SearchDialog
+        open={searchOpen}
+        onOpenChange={changeSearchOpen}
+        entries={searchableEntries}
+        activePath={pathname}
+        recentPaths={recentPaths}
+        onNavigate={(path) => {
+          if (path === pathname) {
+            changeSearchOpen(false);
+            return;
+          }
+          changeSearchOpen(false, true);
+          navigate(path);
+        }}
+        isApplePlatform={isApplePlatform}
+      />
       {slots.header
         ? createPortal(
             <>

@@ -12,6 +12,7 @@ import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 import matter from 'gray-matter';
 import ts from 'typescript';
+import { unwrap } from './sources/TypeScriptAst.mjs';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
@@ -28,6 +29,12 @@ import {
 import { readSourceCatalog } from './sources/Catalog.mjs';
 import { createComponentApiReader, componentApiMarkdown } from './sources/ComponentApi.mjs';
 import {
+  componentOrigins,
+  demoteHeadings,
+  libraryLinksHtml,
+  readComponentDetails,
+} from './ComponentDetails.mjs';
+import {
   expandStandaloneMarkdown,
   rewriteDocumentationLinks,
   tokenSwatches,
@@ -41,9 +48,11 @@ import {
   pageTemplateHeader,
   pageTemplateResources,
   homeHeroFallback,
+  slug,
 } from './PageTemplate.mjs';
 import { stripPresentationMarkers } from './StandaloneMarkdown.mjs';
 import { groupNavigationEntries } from '../src/reference-proof/Navigation.mjs';
+import { buildPlayground } from './BuildPlayground.mjs';
 export { escapeHtml, codeFence } from './PageTemplate.mjs';
 
 export const appRoot = fileURLToPath(new URL('../', import.meta.url));
@@ -51,6 +60,54 @@ export const outputDirectory = path.join(appRoot, 'dist');
 const storyRoot = path.resolve(appRoot, '../storybook');
 const repositoryRoot = path.resolve(appRoot, '../..');
 const require = createRequire(import.meta.url);
+
+export const componentStatuses = {
+  preview: { label: 'Preview', description: 'Available to try. The API or design may change.' },
+  deprecated: {
+    label: 'Deprecated',
+    description: 'Avoid in new work. See the page for alternatives.',
+  },
+};
+
+export function addRelatedSections(pages, generated) {
+  const byName = new Map(
+    pages
+      .filter((page) => ['components', 'templates'].includes(page.kind))
+      .map((page) => [page.route.split('/').at(-1), page]),
+  );
+  for (const page of pages) {
+    if (!page.related?.length) continue;
+    const related = page.related.map((name) => {
+      const target = byName.get(name);
+      if (!target || target === page)
+        throw new Error(
+          `${page.route}: related page ${name} is not another component or template.`,
+        );
+      return target;
+    });
+    const key = `related-${page.id}`;
+    generated[key] = related
+      .map((target) => `- [${target.label}](/${target.route}.md)\n  ${target.summary}`)
+      .join('\n');
+    const section = `## Related components\n\n<!-- generated:${key} -->\n\n`;
+    const resources = page.guidance.lastIndexOf('\n## Resources\n');
+    page.guidance =
+      resources >= 0
+        ? `${page.guidance.slice(0, resources + 1)}${section}${page.guidance.slice(resources + 1)}`
+        : `${page.guidance.trimEnd()}\n\n${section}`;
+  }
+}
+
+export function componentStatusMarkdown(page) {
+  const origin = componentOrigins[page.details?.origin];
+  const status = componentStatuses[page.status];
+  return [
+    origin ? `Origin: ${origin.label}. ${origin.description}` : '',
+    status ? `Status: ${status.label}. ${status.description}` : '',
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
 
 export const providerSource = `import * as React from 'react';
 import { CoreAIFluentProvider, coreaiLightTheme } from '@coreai-ds/react-components';
@@ -221,18 +278,6 @@ export function scopeExampleIds(source, exampleId) {
   }
 }
 
-function unwrap(node) {
-  while (
-    node &&
-    (ts.isAsExpression(node) ||
-      ts.isSatisfiesExpression(node) ||
-      ts.isParenthesizedExpression(node))
-  ) {
-    node = node.expression;
-  }
-  return node;
-}
-
 export function assertSimpleStory(source, exportName, metadata = {}, label = exportName) {
   const unsupported = new Set([
     'args',
@@ -373,6 +418,26 @@ function packageManifest(name) {
   return JSON.parse(require('node:fs').readFileSync(filename, 'utf8'));
 }
 
+/** Installed version of a package whose exports may hide package.json. */
+function installedVersion(name) {
+  try {
+    return packageManifest(name).version;
+  } catch (error) {
+    if (error?.code !== 'ERR_PACKAGE_PATH_NOT_EXPORTED') throw error;
+  }
+  let directory = path.dirname(fileURLToPath(import.meta.resolve(name)));
+  for (;;) {
+    const filename = path.join(directory, 'package.json');
+    const manifest = require('node:fs').existsSync(filename)
+      ? JSON.parse(require('node:fs').readFileSync(filename, 'utf8'))
+      : undefined;
+    if (manifest?.name === name) return manifest.version;
+    const parent = path.dirname(directory);
+    if (parent === directory) throw new Error(`Cannot find the installed version of ${name}.`);
+    directory = parent;
+  }
+}
+
 function packageName(specifier) {
   return specifier
     .split('/')
@@ -398,6 +463,35 @@ export function exampleHeadingHtml(example) {
     .replaceAll('href="#guidance-', `href="#${example.id}-`);
 }
 
+function exampleHeadingId(example) {
+  const id = exampleHeadingHtml(example).match(/id="([^"]+)"/)?.[1];
+  if (!id) throw new Error(`${example.id}: example heading has no id.`);
+  return id;
+}
+
+function libraryLinksMarkdown(libraries) {
+  return libraries
+    .map(
+      (library) =>
+        `${library.label}: ${library.links.map((link) => `[${link.label}](${link.href})`).join(', ')}.`,
+    )
+    .join('\n');
+}
+
+function componentTabHtml(name, markdown, leadingHtml = '') {
+  if (!markdown) return '';
+  const html = renderGuidance(markdown)
+    .html.replaceAll('id="guidance-', `id="${name}-`)
+    .replaceAll('href="#guidance-', `href="#${name}-`);
+  return `<section class="reference-component-tab" data-component-tab="${name}">${leadingHtml}${html}</section>`;
+}
+
+// Hidden until the client finds at least two named Fluent slots in the rendered example.
+export function anatomyHtml(exampleId, componentName) {
+  if (!exampleId || !componentName) return '';
+  return `<h2 id="specifications-anatomy" hidden>Anatomy</h2><div class="reference-anatomy" data-anatomy-example="${escapeHtml(exampleId)}" data-anatomy-component="${escapeHtml(componentName)}" hidden></div>`;
+}
+
 function implementationMarkdown(page, metadata, extension = '.md') {
   return [
     `## Implementation\n\nCoreAI ${metadata.versions['@coreai-ds/react-components']}; Fluent ${metadata.versions['@fluentui/react-components']}.\n\n[Setup and dependencies](${metadata.basePath}guides/Package${extension}).`,
@@ -420,7 +514,15 @@ export function pageMarkdown(page, metadata) {
     ].join('\n\n');
   return [
     parts.introduction,
+    componentStatusMarkdown(page),
+    ...(page.details ? [libraryLinksMarkdown(page.details.libraries)] : []),
     parts.body,
+    ...(page.details?.specificationsMarkdown
+      ? [`## Specifications\n\n${demoteHeadings(page.details.specificationsMarkdown)}`]
+      : []),
+    ...(page.details?.accessibilityMarkdown
+      ? [`## Accessibility\n\n${demoteHeadings(page.details.accessibilityMarkdown)}`]
+      : []),
     ...(basic ? [exampleMarkdown(basic)] : []),
     componentApiMarkdown(page.api),
     implementationMarkdown(page, metadata),
@@ -511,7 +613,20 @@ export function componentPageGuidanceHtml(page, metadata) {
   const basic = page.examples?.find((example) => example.id === page.defaultExampleId);
   const api = componentApiMarkdown(page.api);
   const guidanceHtml = lowerBestPracticesHeading(renderGuidance(parts.body).html);
-  return `<div class="reference-page-introduction${page.layout ? ` reference-page--${page.layout}` : ''}">${pageTemplateHeader(page, metadata, parts)}${basic ? exampleHtml(basic, metadata.basePath, true) : ''}${pageTemplateResources(page, metadata)}<div class="component-markdown">${guidanceHtml}</div>${api ? `<section class="reference-api"><details><summary><strong>API reference</strong><span>Generated CoreAI prop and type summaries</span></summary><div class="reference-api__content">${renderGuidance(api).html}</div></details></section>` : ''}</div>`;
+  const details = page.details;
+  const header = pageTemplateHeader(page, metadata, parts);
+  const origin = componentOrigins[details?.origin];
+  const pageStatus = componentStatuses[page.status];
+  const status = [
+    origin
+      ? ` data-page-origin="${details.origin}" data-page-origin-label="${escapeHtml(origin.label)}" data-page-origin-description="${escapeHtml(origin.description)}"`
+      : '',
+    pageStatus
+      ? ` data-page-status="${page.status}" data-page-status-label="${escapeHtml(pageStatus.label)}" data-page-status-description="${escapeHtml(pageStatus.description)}"`
+      : '',
+  ].join('');
+  const statusHeader = header.replace('data-page-header', `data-page-header${status}`);
+  return `<div class="reference-page-introduction${page.layout ? ` reference-page--${page.layout}` : ''}${details ? ' reference-page--detailed' : ''}">${details ? statusHeader.replace(/<\/header>$/, `${libraryLinksHtml(details.libraries)}</header>`) : statusHeader}${details && basic ? '<h2 id="guidance-live-demo">Live demo</h2>' : ''}${basic ? exampleHtml(basic, metadata.basePath, true) : ''}${pageTemplateResources(page, metadata)}<div class="component-markdown">${guidanceHtml}</div>${api ? `<section class="reference-api"><details><summary><strong>API reference</strong><span>Generated CoreAI prop and type summaries</span></summary><div class="reference-api__content">${renderGuidance(api).html}</div></details></section>` : ''}${details ? componentTabHtml('specifications', details.specificationsMarkdown, anatomyHtml(basic?.id, details.name)) + componentTabHtml('accessibility', details.accessibilityMarkdown) : ''}</div>`;
 }
 
 export function initialThemeStyles(themes, stylesheets) {
@@ -562,7 +677,10 @@ export function shell(
   const markdownUrl = `${metadata.basePath}${markdownPath}`;
   const logo = `<span class="app-sidenav__search-logo-static" data-shell-fallback><svg viewBox="-0.74 -0.59 44 44" aria-hidden="true" focusable="false"><path d="M27.43 2.896H39.77V15.236H27.43V2.896Z" fill="currentColor"></path><path d="M2.749 2.896H15.089V15.236H2.749V2.896Z" fill="currentColor"></path><path d="M15.09 15.236H27.431V27.576H15.09V15.236Z" fill="currentColor"></path><path d="M2.749 27.576H15.089V39.916H2.749V27.576Z" fill="currentColor"></path><path d="M27.43 27.576H39.77V39.916H27.43V27.576Z" fill="currentColor"></path></svg></span>`;
   const settings = `<span class="reference-theme-fallback" data-shell-fallback aria-hidden="true"><svg fill="currentColor" width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M14.95 5a2.5 2.5 0 0 0-4.9 0H2.5a.5.5 0 0 0 0 1h7.55a2.5 2.5 0 0 0 4.9 0h2.55a.5.5 0 0 0 0-1zM12.5 7a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m-2.55 7a2.5 2.5 0 0 0-4.9 0H2.5a.5.5 0 0 0 0 1h2.55a2.5 2.5 0 0 0 4.9 0h7.55a.5.5 0 0 0 0-1zM7.5 16a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3" fill="currentColor"></path></svg></span>`;
-  const search = `<div class="reference-search-fallback" data-shell-fallback aria-hidden="true"><span>Search</span><span class="app-sidenav__search-shortcut"><span class="app-sidenav__search-shortcut-command">⌘</span><span class="app-sidenav__search-shortcut-key">K</span></span></div>`;
+  const search = `<div class="reference-search-fallback" data-shell-fallback aria-hidden="true"><span>Search</span><span class="app-sidenav__search-shortcut"><span class="app-sidenav__search-shortcut-command">⌘</span><span class="app-sidenav__search-shortcut-control">Ctrl</span><span class="app-sidenav__search-shortcut-key">K</span></span></div>`;
+  const searchText = assets.searchText
+    ? ` data-search-text="${metadata.basePath}${assets.searchText}"`
+    : '';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)} | CoreAI design system</title>
@@ -571,7 +689,7 @@ export function shell(
 <style>${assets.initialThemeStyles}</style>
 <script>${assets.initialThemeScript}</script>
 ${assets.css.map((file) => `<link rel="stylesheet" href="${metadata.basePath}${file}">`).join('\n')}
-</head><body><script type="application/json" id="reference-search-index">${searchIndex}</script><div id="reference-root"><div id="reference-content"><div class="app-shell reference-shell"><a class="skip-link" href="#main">Skip to content</a>
+</head><body><script type="application/json" id="reference-search-index"${searchText}>${searchIndex}</script><div id="reference-root"><div id="reference-content"><div class="app-shell reference-shell"><a class="skip-link" href="#main">Skip to content</a>
 <div class="app-body"><aside class="app-sidenav" id="app-navigation" aria-label="Site navigation">
 <div class="app-sidenav__header"><div class="app-sidenav__search-row"><a class="app-sidenav__search-logo" data-shell-logo href="${metadata.basePath}" aria-label="CoreAI home">${logo}</a>
 <div data-shell-search>${search}</div><div data-shell-theme>${settings}</div><button type="button" class="app-sidenav__dismiss" data-close-navigation aria-label="Close navigation"><span></span><span></span><span></span></button></div></div>
@@ -583,15 +701,18 @@ ${assets.css.map((file) => `<link rel="stylesheet" href="${metadata.basePath}${f
 </main></div></div></div></div><div class="copy-toast" role="status"></div></div></div><script type="module" src="${metadata.basePath}${assets.entry}"></script></body></html>\n`;
 }
 
+export function paginationHtml(previous, next, basePath) {
+  if (!previous && !next) return '';
+  const link = (entry, direction) =>
+    entry
+      ? `<a class="reference-pagination__link reference-pagination__link--${direction}" rel="${direction === 'previous' ? 'prev' : 'next'}" href="${basePath}${entry.path.slice(1)}"><span class="reference-pagination__direction">${direction === 'previous' ? 'Previous' : 'Next'}</span><span class="reference-pagination__title">${escapeHtml(entry.title)}</span></a>`
+      : '<span class="reference-pagination__spacer"></span>';
+  return `<nav class="reference-pagination" aria-label="Previous and next pages">${link(previous, 'previous')}${link(next, 'next')}</nav>`;
+}
+
 function redirectHtml(destination, title, basePath) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${destination}"><link rel="canonical" href="${destination}"><link rel="icon" href="${basePath}assets/favicon.svg" type="image/svg+xml"><title>${escapeHtml(title)}</title></head><body><a href="${destination}">Continue to ${escapeHtml(title)}</a></body></html>`;
 }
-
-const slug = (value) =>
-  value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
 
 function mergedSectionId(page) {
   return `guidance-${slug(page.label)}`;
@@ -685,6 +806,11 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
   const pageScope = await readReferencePages(path.join(appRoot, 'content'));
   const checkout = path.join(storyRoot, 'fluent-stories');
   const fluentRef = git(['rev-parse', 'HEAD'], checkout);
+  // CI builds Storybook first; other builds omit /storybook/ links rather than ship broken ones.
+  const storybookBuild = path.join(storyRoot, 'storybook-static');
+  const storybookPublished = Boolean(
+    await fs.stat(path.join(storybookBuild, 'index.html')).catch(() => null),
+  );
   const sourceVersion = JSON.parse(
     git(['show', 'HEAD:packages/react-components/react-components/package.json'], checkout),
   ).version;
@@ -717,6 +843,10 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
     if (component) coverage.push(...accountForStories(component, scope.examples, scope.exclude));
     const guidancePath = path.join(appRoot, 'content', scope.guidance);
     const { data, content } = matter(await fs.readFile(guidancePath, 'utf8'));
+    if (data.status !== undefined && !Object.hasOwn(componentStatuses, data.status))
+      throw new Error(
+        `${scope.guidance}: status must be one of ${Object.keys(componentStatuses)}.`,
+      );
     const page = {
       id: scope.id,
       title: data.title,
@@ -730,6 +860,8 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
       hideSummary: scope.hideSummary,
       mergedInto: scope.mergedInto,
       resources: data.resources ?? [],
+      status: data.status,
+      related: data.related ?? [],
       aliases: scope.aliases ?? [],
       legacyIds: [
         ...(scope.legacyIds ?? []),
@@ -808,6 +940,16 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
         );
       page.defaultExampleId = defaults[0].id;
       page.examples = [defaults[0], ...page.examples.filter((example) => example !== defaults[0])];
+      if (page.kind === 'components')
+        page.details = await readComponentDetails({
+          page,
+          component,
+          storyRoot,
+          repositoryRoot,
+          fluentRef,
+          storybookBase: storybookPublished ? `${basePath}storybook/` : undefined,
+          exampleHeadingId,
+        });
     }
     const pageModuleDirectory = path.join(cacheDirectory, 'pages');
     await fs.mkdir(pageModuleDirectory, { recursive: true });
@@ -862,6 +1004,26 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
     foundationDataFile,
     `import type { FoundationData } from '../../src/reference-proof/FoundationTypes';\nexport const foundationData = ${JSON.stringify(foundationData, null, 2)} satisfies FoundationData;\n`,
   );
+  const runtimeConfigFile = path.join(cacheDirectory, 'runtime-config.ts');
+  const exportTooling = [
+    '@types/react',
+    '@types/react-dom',
+    '@vitejs/plugin-react',
+    'typescript',
+    'vite',
+  ];
+  await fs.writeFile(
+    runtimeConfigFile,
+    [
+      `export const storybookBase = ${JSON.stringify(storybookPublished ? `${basePath}storybook/` : '')};`,
+      `export const packageVersions: Record<string, string> = ${JSON.stringify({
+        ...metadata.versions,
+        ...Object.fromEntries(exportTooling.map((name) => [name, installedVersion(name)])),
+      })};`,
+      `export const providerSource = ${JSON.stringify(providerSource)};`,
+      '',
+    ].join('\n'),
+  );
   const generated = await standaloneSections({
     appRoot,
     pages,
@@ -882,8 +1044,17 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
         `### ${markdownLabel(icon.title)}\n\n![${markdownLabel(icon.title)}](${basePath}assets/illicons/${icon.file})\n\n[Download original SVG](${basePath}assets/illicons/${icon.file})\n\nTags: ${icon.tags.map(markdownLabel).join(', ') || 'none'}.`,
     )
     .join('\n\n');
+  generated['component-index'] = pages
+    .filter((page) => page.kind === 'components' && page.renderer !== 'component-index')
+    .sort((first, second) => first.label.localeCompare(second.label))
+    .map((page) => {
+      const origin = componentOrigins[page.details?.origin];
+      return `- [${markdownLabel(page.label)}](/${page.route}.md)${origin ? ` (${origin.label})` : ''}: ${page.summary}`;
+    })
+    .join('\n');
   const mergedSections = mergedTemplateSections(pages);
   Object.assign(generated, mergedSections.generated);
+  addRelatedSections(pages, generated);
   for (const page of pages) {
     if (page.standalone) {
       Object.assign(
@@ -917,6 +1088,7 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
         resolveId(id) {
           if (id === 'virtual:reference-proof-examples') return registryFile;
           if (id === 'virtual:reference-foundation-data') return foundationDataFile;
+          if (id === 'virtual:docsite-runtime-config') return runtimeConfigFile;
         },
       },
       {
@@ -969,21 +1141,32 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
   const entry = Object.values(manifest).find((entry) => entry.isEntry);
   if (!entry) throw new Error('Reference proof bundle has no entry point.');
   const assets = { entry: entry.file, css: entry.css ?? [] };
-  const initialThemeBundle = await build({
-    configFile: false,
-    root: appRoot,
-    logLevel: 'error',
-    build: {
-      write: false,
-      rollupOptions: {
-        input: path.join(appRoot, 'src/theme/initial-theme.mjs'),
-        output: { format: 'iife', inlineDynamicImports: true },
+  const bundleScript = async (input, define = {}) => {
+    const bundle = await build({
+      configFile: false,
+      root: appRoot,
+      logLevel: 'error',
+      define,
+      build: {
+        write: false,
+        rollupOptions: {
+          input: path.join(appRoot, input),
+          output: { format: 'iife', inlineDynamicImports: true },
+        },
       },
-    },
-  });
-  const initialThemeChunk = initialThemeBundle.output.find((output) => output.type === 'chunk');
-  if (!initialThemeChunk) throw new Error('Initial theme bundle has no script.');
-  assets.initialThemeScript = initialThemeChunk.code.replace(/<\/script/gi, '<\\/script');
+    });
+    const chunk = bundle.output.find((output) => output.type === 'chunk');
+    if (!chunk) throw new Error(`${input} bundle has no script.`);
+    return chunk.code;
+  };
+  const customThemeScript = await bundleScript('src/theme/initial-custom-theme.mjs');
+  const customThemeFile = `assets/custom-theme-${createHash('sha256').update(customThemeScript).digest('hex').slice(0, 12)}.js`;
+  await fs.writeFile(path.join(outDir, customThemeFile), customThemeScript);
+  assets.initialThemeScript = (
+    await bundleScript('src/theme/initial-theme.mjs', {
+      __CUSTOM_THEME_URL__: JSON.stringify(`${metadata.basePath}${customThemeFile}`),
+    })
+  ).replace(/<\/script/gi, '<\\/script');
   const { coreaiLightTheme, coreaiDarkTheme, azureLightTheme, azureDarkTheme } =
     await import('@coreai-ds/react-components');
   const stylesheets = await Promise.all(
@@ -1001,6 +1184,24 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
     await fs.mkdir(path.dirname(target), { recursive: true });
     await fs.writeFile(target, content);
   };
+  await write(
+    'playground/index.html',
+    await buildPlayground({
+      appRoot,
+      basePath,
+      outDir,
+      runtimeConfigFile,
+      initialThemeScript: assets.initialThemeScript,
+      themeStyles: (css) =>
+        initialThemeStyles(
+          {
+            coreai: { light: coreaiLightTheme, dark: coreaiDarkTheme },
+            azure: { light: azureLightTheme, dark: azureDarkTheme },
+          },
+          css,
+        ),
+    }),
+  );
   for (const icon of illiconEntries) {
     await write(
       `assets/illicons/${icon.file}`,
@@ -1018,15 +1219,25 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
     .map((group) => ({ ...group, items: group.items.filter(({ page }) => !page.mergedInto) }))
     .filter((group) => group.items.length);
   const orderedPages = catalogGroups.flatMap((group) => group.items.map((entry) => entry.page));
+  const paginationSequence = navigationGroups
+    .flatMap((group) => group.items)
+    .filter(({ page }) => page.renderer !== 'home');
+  const searchEntries = navigationGroups.flatMap((group) =>
+    group.items.map(({ path, title, page }) => ({
+      path,
+      title,
+      summary: searchableGuidance(page.summary),
+      searchText: searchableGuidance(page.guidance),
+    })),
+  );
+  // Pages inline only titles and summaries; full text is one cacheable file the search dialog fetches.
+  const searchTextJson = JSON.stringify(
+    Object.fromEntries(searchEntries.map((entry) => [entry.path, entry.searchText])),
+  );
+  assets.searchText = `assets/search-text-${createHash('sha256').update(searchTextJson).digest('hex').slice(0, 12)}.json`;
+  await write(assets.searchText, searchTextJson);
   const searchIndex = JSON.stringify(
-    navigationGroups.flatMap((group) =>
-      group.items.map(({ path, title, page }) => ({
-        path,
-        title,
-        summary: searchableGuidance(page.summary),
-        searchText: searchableGuidance(page.guidance),
-      })),
-    ),
+    searchEntries.map(({ path, title, summary }) => ({ path, title, summary })),
   ).replaceAll('<', '\\u003c');
   const navigation = (currentPath) =>
     navigationGroups
@@ -1066,6 +1277,13 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
 ${sourceHtml(source.source, `template-${page.id}-${index}`, source.path, basePath)}</section>`;
       await write(source.path, source.source);
     }
+    const sequenceIndex = paginationSequence.findIndex((entry) => entry.page === page);
+    if (sequenceIndex >= 0)
+      body += paginationHtml(
+        paginationSequence[sequenceIndex - 1],
+        paginationSequence[sequenceIndex + 1],
+        basePath,
+      );
     await write(markdownPath, markdown);
     const mergedDestination = page.mergedInto
       ? `${basePath}${page.mergedInto}/#${mergedSectionId(page)}`
@@ -1094,6 +1312,9 @@ ${sourceHtml(source.source, `template-${page.id}-${index}`, source.path, basePat
     indexPages.push({
       ...page,
       guidance: undefined,
+      details: page.details
+        ? { origin: page.details.origin, libraries: page.details.libraries }
+        : undefined,
       htmlPath,
       markdownPath,
       examples: page.examples.map((example) => ({ ...example, source: undefined })),
@@ -1155,6 +1376,8 @@ ${sourceHtml(source.source, `template-${page.id}-${index}`, source.path, basePat
     `${JSON.stringify({ ...metadata, pages: indexPages }, null, 2)}\n`,
   );
   await write('.nojekyll', '');
+  if (storybookPublished)
+    await fs.cp(storybookBuild, path.join(outDir, 'storybook'), { recursive: true });
   for (const filename of ['paper-shaders-license.txt', 'paper-shaders-notice.txt']) {
     await write(
       `third-party/${filename}`,
@@ -1163,7 +1386,7 @@ ${sourceHtml(source.source, `template-${page.id}-${index}`, source.path, basePat
   }
   await write(
     'THIRD-PARTY-NOTICES.txt',
-    `Examples include Microsoft Fluent UI source from ${metadata.fluentSource.repository}/tree/${fluentRef}.\nCoreAI and Fluent UI examples are licensed under the MIT license.\n\nPaper Shaders is used by the documentation site's visual effects, not by the component package.\nLicense: ${basePath}third-party/paper-shaders-license.txt\nNotice: ${basePath}third-party/paper-shaders-notice.txt\n\n${await fs.readFile(path.join(path.dirname(require.resolve('@fluentui/react-components/package.json')), 'LICENSE'), 'utf8')}`,
+    `Examples and component accessibility specs include Microsoft Fluent UI source from ${metadata.fluentSource.repository}/tree/${fluentRef}.\nCoreAI and Fluent UI examples are licensed under the MIT license.\n\nPaper Shaders is used by the documentation site's visual effects, not by the component package.\nLicense: ${basePath}third-party/paper-shaders-license.txt\nNotice: ${basePath}third-party/paper-shaders-notice.txt\n\n${await fs.readFile(path.join(path.dirname(require.resolve('@fluentui/react-components/package.json')), 'LICENSE'), 'utf8')}`,
   );
   console.log(
     `Reference proof: ${pages.length} pages, ${imports.length} executable examples, base ${basePath}\n${outDir}`,

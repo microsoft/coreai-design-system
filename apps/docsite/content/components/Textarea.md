@@ -17,6 +17,9 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/textarea/usage'
 storybookTitles:
   - Components/Textarea
+related:
+  - Input
+  - Field
 reference:
   component: components-textarea
 ---
@@ -30,13 +33,13 @@ reference:
 
 ### Don't
 
-- Use placeholder text for essential information.
-- Put too much information in the placeholder.
+- Put essential or lengthy information in placeholder text.
 - Rely on placeholder text instead of a persistent label or helper text.
+- Place the default filled textarea on a surface with less than 3:1 contrast; use the outline appearance instead.
 
 ## Behavior and states
 
 - Textareas aren’t resizable by default.
 - Overflow content scrolls within the textarea.
-- The resize property can let people control how much information they see.
-- Size the textarea for the approximate volume of expected content.
+- Set the `resize` prop to let people control how much content they see.
+- CoreAI textareas use the filled-darker appearance by default.

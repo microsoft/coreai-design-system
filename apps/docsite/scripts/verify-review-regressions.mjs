@@ -118,7 +118,10 @@ export async function verifyReviewRegressions(rootUrl, browser) {
         },
         { mode, color },
       );
-      await themeContext.route('**/*.js', (request) => request.abort());
+      // Block the app bundle but keep the custom-theme asset, which runs before first paint.
+      await themeContext.route(/\/assets\/(?!custom-theme-)[^/]+\.js$/, (request) =>
+        request.abort(),
+      );
       const themePage = await themeContext.newPage();
       await themePage.goto(root.href);
       assert.equal(await themePage.locator('html').getAttribute('data-brand'), 'custom');

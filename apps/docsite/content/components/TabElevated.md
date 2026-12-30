@@ -17,6 +17,8 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/tablist/usage'
 storybookTitles:
   - Components/TabList
+related:
+  - TabList
 reference:
   standalone: true
   route: components/TabElevated
@@ -31,18 +33,17 @@ reference:
 
 ### Do
 
-- Always have one tab active on initial render.
-- Use a consistent label format across every tab.
+- Use the elevated appearance to visually group tabs as a single control.
+- Make sure one tab, usually the first, is active on initial render.
+- Use one label format (text only, text with an icon, or icon only) for every tab.
 - Keep labels brief and parallel.
 
 ### Don't
 
-- Use a tablist when constrained space makes the options hard to find; consider an accordion or dropdown.
-- Use tabs for unrelated navigation or actions.
+- Use a tablist when limited space pushes several tabs into an overflow menu; consider an accordion or dropdown.
+- Use tabs to navigate to unrelated pages or to initiate actions.
 
 ## Behavior and states
 
-- One tab, usually the first, should always be active on first render.
-- Use one consistent label format for every tab in the tablist.
-- Keep tab labels brief and parallel.
-- When space is limited, consider an accordion or dropdown instead.
+- The elevated appearance places all tabs on a shared, rounded background so they read as one group.
+- The selected tab is highlighted with its own background.

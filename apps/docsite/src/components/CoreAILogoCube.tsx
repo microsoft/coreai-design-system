@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 import * as React from 'react';
+import { reducedMotionQuery, useMediaQuery } from '../hooks/UseMediaQuery';
 import { EffectComposer } from '@react-three/postprocessing';
 import { OrbitControls, RoundedBox } from '@react-three/drei';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
@@ -157,10 +158,7 @@ export function CoreAILogoCube({ monochrome = false }: { monochrome?: boolean })
   const { containerRef, shouldRender } = useCanvasRuntime();
   const [isReady, setIsReady] = React.useState(false);
   const handleReady = React.useCallback(() => setIsReady(true), []);
-  const reduceMotion = React.useMemo(
-    () => matchMedia('(prefers-reduced-motion: reduce)').matches,
-    [],
-  );
+  const reduceMotion = useMediaQuery(reducedMotionQuery);
   const style = {
     '--logo-scale': logoSettings.scale,
     '--logo-offset-x': `${logoSettings.offsetX}px`,

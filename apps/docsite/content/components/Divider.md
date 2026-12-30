@@ -17,9 +17,26 @@ resources:
     url: 'https://fluent2.microsoft.design/components/web/react/core/divider/usage'
 storybookTitles:
   - Components/Divider
+related:
+  - Toolbar
+  - List
 reference:
   component: components-divider
 ---
+
+## Best practices
+
+### Do
+
+- Use dividers along with spacing and text hierarchy, not as the only way to organize content.
+- Place dividers above section headings to group content in long text.
+- Use DividerLabeled when a divider needs text, and keep the text to a short, sentence-case description of the next section.
+
+### Don't
+
+- Underline headings with dividers.
+- Pass text or other content to Divider; it renders a plain line.
+- Add dividers where spacing alone already separates content.
 
 ## Behavior and states
 

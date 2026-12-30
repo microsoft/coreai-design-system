@@ -29,18 +29,23 @@ reference:
 
 ### Do
 
-- Keep navigation labels brief, plain, and easy to scan.
-- Limit each nav node to one secondary action, using an overflow menu for additional actions.
-- Use icons with nav category labels when possible.
+- Keep navigation labels brief, plain, and easy to scan, and use sentence case.
+- Put the most important destinations first, and keep the order consistent.
+- Group related links into labeled sections.
+- Pair each nav item with a simple, recognizable icon, and use the filled icon for the active item.
+- Show tooltips to the right of nav items when the sidebar is collapsed, not above them.
+- Limit each nav item to one secondary action, using an overflow menu for additional actions.
 
 ### Don't
 
-- Move the nav category chevron to another location.
-- Use the footer slot when it could obscure other navigation content.
-- Use Nav for an icon-only layout.
+- Nest navigation more than one level deep; use a tree for deeper hierarchy.
+- Treat search or pinning as a substitute for clear navigation.
+- Put navigation links in the sidebar footer, where they can obscure other navigation content.
 
 ## Behavior and states
 
-- Nav can contain links, category groups, and nested subitems.
-- Expanded categories reveal their subitems and use a chevron to communicate state.
-- Secondary actions can appear on nav nodes.
+- When the shell is at least 1,024 pixels wide, people can expand and collapse the sidebar with the toggle button.
+- Between 768 and 1,023 pixels, the sidebar collapses to icons automatically, and people can expand it again.
+- Below 768 pixels, the sidebar becomes an overlay drawer that opens from the navigation button in the header.
+- The active item shows a selected style and a filled icon.
+- When the sidebar is collapsed, section labels are hidden and each item shows its name in a tooltip.

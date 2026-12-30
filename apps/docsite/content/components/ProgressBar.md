@@ -18,6 +18,9 @@ resources:
       https://fluent2.microsoft.design/components/web/react/core/progressbar/usage
 storybookTitles:
   - Components/ProgressBar
+related:
+  - Spinner
+  - Skeleton
 reference:
   component: components-progressbar
   aliases: [/static-progress-bar/]
@@ -28,19 +31,24 @@ reference:
 ### Do
 
 - Use determinate progress bars whenever progress can be measured.
-- Combine related steps into one continuously advancing progress bar.
-- Use brief, descriptive -ing verbs followed by an ellipsis in status text.
+- Use an indeterminate progress bar when the total amount of work is unknown.
+- Combine related steps of one operation into one continuously advancing progress bar.
+- Describe the operation clearly with a brief -ing verb phrase followed by an ellipsis, such as “Uploading 3 files…”.
+- Show status text above or below the bar.
 
 ### Don't
 
 - Interrupt an indeterminate progress bar in the middle of an animation.
 - Include time estimates unless they are reliable.
 - Add a period to the progress label.
+- Use a single word as the only description of the operation.
+- Place text to the left or right of the bar.
+- Move progress backward to show new steps.
 
 ## Behavior and states
 
 - Progress bars can be either determinate or indeterminate, depending on the needs of your app and the capabilities of the technology you’re building on.
-- Use determinate progress bars whenever possible. They communicate status and assure people things are still working.
+- Determinate progress bars communicate status and assure people that things are still working.
 - Only use indeterminate progress bars for short tasks.
 - If enough data is gathered after a task starts and it becomes possible to communicate how much time is left, switch to a determinate progress bar.
 - Progress bars should only be used for tasks that take longer than a second.

@@ -7,8 +7,6 @@ summary: >-
 resources: []
 reference:
   layout: compact-guidance
-  migratedFrom:
-    - apps/docsite/src/data/Resources.ts
 ---
 
 ## What CoreAI includes
