@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 import * as React from 'react';
+import { observeResize } from '../utils/ObserveResize';
 import { Text } from '@coreai-ds/react-components';
 import { layoutAnatomy, type AnatomyRect } from './AnatomyLayout.mjs';
 
@@ -143,12 +144,7 @@ export function ComponentAnatomy({
         }),
       );
     };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(frame);
-    observer.observe(element);
-    for (const part of parts) observer.observe(part.element);
-    return () => observer.disconnect();
+    return observeResize([frame, element, ...parts.map((part) => part.element)], measure);
   }, [parts, visible, fill, wide]);
   const shown = parts.filter((part) => boxes.some((box) => box.key === part.key));
   const legend = shown.length >= 2 ? shown : parts;

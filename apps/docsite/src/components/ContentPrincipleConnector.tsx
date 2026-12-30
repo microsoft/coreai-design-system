@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 import * as React from 'react';
+import { observeResize } from '../utils/ObserveResize';
 
 interface ConnectorGraph {
   x: number;
@@ -42,10 +43,7 @@ export function ContentPrincipleConnector() {
           : null,
       );
     };
-    const observer = new ResizeObserver(update);
-    observer.observe(root);
-    update();
-    return () => observer.disconnect();
+    return observeResize([root], update);
   }, []);
 
   const stemEnd = graph ? graph.branches[graph.branches.length - 1].y - 12 : 0;

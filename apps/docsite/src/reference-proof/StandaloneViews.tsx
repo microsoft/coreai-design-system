@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 import * as React from 'react';
+import { observeResize } from '../utils/ObserveResize';
 import {
   Accordion,
   AccordionHeader,
@@ -838,12 +839,10 @@ function ChangelogView({ sourceHtml }: PageWidgetProps) {
     const list = listRef.current;
     if (!list) return;
     const update = () => setRails(measureChangelogRails(list));
-    const observer = new ResizeObserver(update);
-    observer.observe(list);
+    const stopObserving = observeResize([list], update);
     list.addEventListener('toggle', update, true);
-    update();
     return () => {
-      observer.disconnect();
+      stopObserving();
       list.removeEventListener('toggle', update, true);
     };
   }, [model]);
@@ -1306,10 +1305,7 @@ function ComponentIndexView({ sourceHtml }: PageWidgetProps) {
       );
       for (const badge of wrapped) badge.dataset.wrapped = '';
     };
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(list);
-    return () => observer.disconnect();
+    return observeResize([list], update);
   }, [hasItems, origin, normalizedQuery]);
   return (
     <div className="component-index">
