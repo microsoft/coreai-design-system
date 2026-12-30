@@ -106,7 +106,7 @@ test('description comments escape comment terminators and stay empty without con
 test('public Markdown removes private Azure DevOps links and makes Fluent story links absolute', () => {
   assert.equal(
     publicMarkdown(
-      'See [the bug](https://dev.azure.com/org/project/_workitems/1) and [Card](?path=/docs/card).',
+      'See [the bug](https://contoso.visualstudio.com/project/_workitems/1) and [Card](?path=/docs/card).',
       '/repo/fluent-stories/Card.md',
     ).trim(),
     'See the bug and [Card](https://react.fluentui.dev/?path=/docs/card).',
