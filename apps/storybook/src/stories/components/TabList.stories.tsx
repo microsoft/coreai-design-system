@@ -19,7 +19,7 @@ import {
 export const Default: StoryObj = {
   render: () => {
     return (
-      <TabList>
+      <TabList defaultSelectedValue="tab1">
         <Tab value="tab1">First Tab</Tab>
         <Tab value="tab2">Second Tab</Tab>
         <Tab value="tab3">Third Tab</Tab>
