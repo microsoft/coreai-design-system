@@ -557,6 +557,21 @@ try {
     (await page.locator('.preview .fui-SkeletonItem').first().boundingBox())?.width > 100,
     'Fill-width examples stretch instead of collapsing in the centered preview',
   );
+  await page.goto(new URL('components/Overflow/', root).href);
+  await page.locator('[data-reference-ready="true"]').waitFor();
+  const overflowArea = page.locator('.preview .overflow-default-example').first();
+  const overflowItemHeight = async () =>
+    (await overflowArea.locator('button').first().boundingBox())?.height;
+  const singleLineHeight = await overflowItemHeight();
+  await overflowArea.evaluate((area) => {
+    area.style.width = '300px';
+  });
+  await overflowArea.getByRole('button', { name: /^\+\d+ items$/ }).waitFor();
+  assert.equal(
+    await overflowItemHeight(),
+    singleLineHeight,
+    'Overflow items move into the menu instead of wrapping',
+  );
   await page.goto(new URL('tab-elevated/', root).href);
   await page.waitForURL(new URL('components/TabElevated/', root).href);
   await page.locator('[data-reference-ready="true"]').waitFor();
