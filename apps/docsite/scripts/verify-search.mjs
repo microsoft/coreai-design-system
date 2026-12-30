@@ -3,9 +3,8 @@
 
 import assert from 'node:assert/strict';
 import { chromium, expect } from 'playwright/test';
-
-const root = new URL(process.argv[2] ?? 'http://127.0.0.1:8081/');
-const metadata = await (await fetch(new URL('llms/index.json', root))).json();
+import { readSiteMetadata, verifyRoot as root } from './VerifyTarget.mjs';
+const metadata = await readSiteMetadata();
 const pages = metadata.pages.filter((record) => !record.mergedInto);
 const browser = await chromium.launch();
 let routeChecks = 0;

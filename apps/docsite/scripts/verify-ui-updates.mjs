@@ -4,8 +4,7 @@
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { chromium, expect } from 'playwright/test';
-
-const root = new URL(process.argv[2] ?? 'http://127.0.0.1:8081/');
+import { verifyRoot as root } from './VerifyTarget.mjs';
 const screenshots = process.argv[3];
 const browser = await chromium.launch();
 try {

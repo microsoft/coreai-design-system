@@ -3,8 +3,7 @@
 
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-
-const root = new URL(process.argv[2] ?? 'http://127.0.0.1:8080/');
+import { verifyRoot as root } from './VerifyTarget.mjs';
 const buttonUrl = new URL('components/Button/', root);
 const dropdownUrl = new URL('components/Dropdown/', root);
 const browser = await chromium.launch();

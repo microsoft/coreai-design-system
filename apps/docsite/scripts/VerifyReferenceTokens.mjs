@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { coreaiDarkTheme, coreaiLightTheme } from '@coreai-ds/react-components';
+import { readSiteMetadata, verifyRoot as root } from './VerifyTarget.mjs';
 
 export async function assertReferenceTextTokens(page, label) {
   const result = await page.evaluate(() => {
@@ -204,10 +205,7 @@ export async function assertReferenceTypography(page, label) {
 }
 
 async function main() {
-  const root = new URL(process.argv[2] ?? 'http://127.0.0.1:8080/');
-  const response = await fetch(new URL('llms/index.json', root));
-  assert.ok(response.ok, 'Built reference metadata must be available');
-  const metadata = await response.json();
+  const metadata = await readSiteMetadata();
   const samples = new Map();
   for (const record of metadata.pages) {
     const key = record.standalone
