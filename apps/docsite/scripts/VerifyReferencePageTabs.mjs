@@ -548,7 +548,7 @@ try {
     await page
       .locator(`[id="${await coreAIOnlyLibrary.getAttribute('aria-describedby')}"]`)
       .innerText(),
-    /no Fluent UI React v9 equivalent/,
+    /no Fluent UI React\sv9 equivalent/,
     'CoreAI-only components explain the disabled library select',
   );
   await page.goto(new URL('tab-elevated/', root).href);

@@ -263,6 +263,8 @@
 
 .reference-shell .page-libraries .page-libraries__note {
   margin: 0;
+  text-wrap: balance;
+  text-wrap: pretty;
 }
 
 .page-libraries__links {

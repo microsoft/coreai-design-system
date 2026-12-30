@@ -158,8 +158,8 @@ function LibrarySelector({ title, libraries }: { title: string; libraries: PageL
       </Menu>
       {coreAIOnly ? (
         <Text as="p" id={noteId} preset="bodyS" foreground={3} className="page-libraries__note">
-          There&apos;s no Fluent UI React v9 equivalent, so this component is only available in
-          CoreAI DS React.
+          There&apos;s no Fluent UI React&nbsp;v9 equivalent, so this component is only available in
+          CoreAI&nbsp;DS&nbsp;React.
         </Text>
       ) : null}
       <ul className="page-libraries__links">
