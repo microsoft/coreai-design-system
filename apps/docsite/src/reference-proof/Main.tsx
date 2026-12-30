@@ -42,6 +42,23 @@ const searchIndex = document.getElementById('reference-search-index');
 if (!searchIndex?.textContent) throw new Error('Missing documentation search index.');
 const entries: NavigationEntry[] = JSON.parse(searchIndex.textContent);
 const paths = new Set(entries.map((entry) => entry.path));
+const searchTextUrl = searchIndex.dataset.searchText;
+let searchEntries: Promise<NavigationEntry[]> | undefined;
+
+// Full page text is fetched once, the first time search opens; titles and summaries work meanwhile.
+function loadSearchEntries(): Promise<NavigationEntry[]> {
+  if (!searchTextUrl) return Promise.resolve(entries);
+  searchEntries ??= fetch(searchTextUrl)
+    .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
+    .then((text: Record<string, string>) =>
+      entries.map((entry) => ({ ...entry, searchText: text[entry.path] })),
+    )
+    .catch(() => {
+      searchEntries = undefined;
+      return entries;
+    });
+  return searchEntries;
+}
 const recentPagesKey = 'coreai-docsite-recent-pages';
 
 function readRecentPaths(): string[] {
@@ -137,6 +154,10 @@ function DocumentationShell({
   const [slots, setSlots] = React.useState<Record<string, HTMLElement>>({});
   const [scrollRegion, setScrollRegion] = React.useState<HTMLElement | null>(null);
   const [searchOpen, setSearchOpen] = React.useState(false);
+  const [searchableEntries, setSearchableEntries] = React.useState(entries);
+  React.useEffect(() => {
+    if (searchOpen) void loadSearchEntries().then(setSearchableEntries);
+  }, [searchOpen]);
   const searchReturnFocus = React.useRef<HTMLElement | null>(null);
   const [recentPaths, setRecentPaths] = React.useState(readRecentPaths);
   const [navigationOpen, setNavigationOpen] = React.useState(false);
@@ -461,7 +482,7 @@ function DocumentationShell({
       <SearchDialog
         open={searchOpen}
         onOpenChange={changeSearchOpen}
-        entries={entries}
+        entries={searchableEntries}
         activePath={pathname}
         recentPaths={recentPaths}
         onNavigate={(path) => {

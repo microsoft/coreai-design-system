@@ -16,7 +16,7 @@ export interface NavigationEntry {
   path: string;
   title: string;
   summary: string;
-  searchText: string;
+  searchText?: string;
 }
 
 export interface NavigationTreeHandle {

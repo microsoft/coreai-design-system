@@ -678,6 +678,9 @@ export function shell(
   const logo = `<span class="app-sidenav__search-logo-static" data-shell-fallback><svg viewBox="-0.74 -0.59 44 44" aria-hidden="true" focusable="false"><path d="M27.43 2.896H39.77V15.236H27.43V2.896Z" fill="currentColor"></path><path d="M2.749 2.896H15.089V15.236H2.749V2.896Z" fill="currentColor"></path><path d="M15.09 15.236H27.431V27.576H15.09V15.236Z" fill="currentColor"></path><path d="M2.749 27.576H15.089V39.916H2.749V27.576Z" fill="currentColor"></path><path d="M27.43 27.576H39.77V39.916H27.43V27.576Z" fill="currentColor"></path></svg></span>`;
   const settings = `<span class="reference-theme-fallback" data-shell-fallback aria-hidden="true"><svg fill="currentColor" width="20" height="20" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path d="M14.95 5a2.5 2.5 0 0 0-4.9 0H2.5a.5.5 0 0 0 0 1h7.55a2.5 2.5 0 0 0 4.9 0h2.55a.5.5 0 0 0 0-1zM12.5 7a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3m-2.55 7a2.5 2.5 0 0 0-4.9 0H2.5a.5.5 0 0 0 0 1h2.55a2.5 2.5 0 0 0 4.9 0h7.55a.5.5 0 0 0 0-1zM7.5 16a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3" fill="currentColor"></path></svg></span>`;
   const search = `<div class="reference-search-fallback" data-shell-fallback aria-hidden="true"><span>Search</span><span class="app-sidenav__search-shortcut"><span class="app-sidenav__search-shortcut-command">⌘</span><span class="app-sidenav__search-shortcut-control">Ctrl</span><span class="app-sidenav__search-shortcut-key">K</span></span></div>`;
+  const searchText = assets.searchText
+    ? ` data-search-text="${metadata.basePath}${assets.searchText}"`
+    : '';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)} | CoreAI design system</title>
@@ -686,7 +689,7 @@ export function shell(
 <style>${assets.initialThemeStyles}</style>
 <script>${assets.initialThemeScript}</script>
 ${assets.css.map((file) => `<link rel="stylesheet" href="${metadata.basePath}${file}">`).join('\n')}
-</head><body><script type="application/json" id="reference-search-index">${searchIndex}</script><div id="reference-root"><div id="reference-content"><div class="app-shell reference-shell"><a class="skip-link" href="#main">Skip to content</a>
+</head><body><script type="application/json" id="reference-search-index"${searchText}>${searchIndex}</script><div id="reference-root"><div id="reference-content"><div class="app-shell reference-shell"><a class="skip-link" href="#main">Skip to content</a>
 <div class="app-body"><aside class="app-sidenav" id="app-navigation" aria-label="Site navigation">
 <div class="app-sidenav__header"><div class="app-sidenav__search-row"><a class="app-sidenav__search-logo" data-shell-logo href="${metadata.basePath}" aria-label="CoreAI home">${logo}</a>
 <div data-shell-search>${search}</div><div data-shell-theme>${settings}</div><button type="button" class="app-sidenav__dismiss" data-close-navigation aria-label="Close navigation"><span></span><span></span><span></span></button></div></div>
@@ -1208,15 +1211,22 @@ export async function buildReferenceProof({ basePath = '/', outDir = outputDirec
   const paginationSequence = navigationGroups
     .flatMap((group) => group.items)
     .filter(({ page }) => page.renderer !== 'home');
+  const searchEntries = navigationGroups.flatMap((group) =>
+    group.items.map(({ path, title, page }) => ({
+      path,
+      title,
+      summary: searchableGuidance(page.summary),
+      searchText: searchableGuidance(page.guidance),
+    })),
+  );
+  // Pages inline only titles and summaries; full text is one cacheable file the search dialog fetches.
+  const searchTextJson = JSON.stringify(
+    Object.fromEntries(searchEntries.map((entry) => [entry.path, entry.searchText])),
+  );
+  assets.searchText = `assets/search-text-${createHash('sha256').update(searchTextJson).digest('hex').slice(0, 12)}.json`;
+  await write(assets.searchText, searchTextJson);
   const searchIndex = JSON.stringify(
-    navigationGroups.flatMap((group) =>
-      group.items.map(({ path, title, page }) => ({
-        path,
-        title,
-        summary: searchableGuidance(page.summary),
-        searchText: searchableGuidance(page.guidance),
-      })),
-    ),
+    searchEntries.map(({ path, title, summary }) => ({ path, title, summary })),
   ).replaceAll('<', '\\u003c');
   const navigation = (currentPath) =>
     navigationGroups
