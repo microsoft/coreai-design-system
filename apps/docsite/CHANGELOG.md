@@ -21,6 +21,8 @@ meaningful changes, not documentation snapshots or npm package releases.
   they previously collapsed to nothing or a sliver in the centered preview.
 - Keep Overflow demo items on one line; they now move into the overflow menu
   instead of shrinking and wrapping as the resizable area narrows.
+- Select the first tab in the TabList demo, and stop the animated tab
+  indicator from leaving a stale underline under the previous tab.
 
 ## Make the docs easier to navigate - 2026-12-29
 

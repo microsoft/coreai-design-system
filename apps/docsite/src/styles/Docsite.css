@@ -422,6 +422,12 @@ code:not(pre code) {
   transition-timing-function: var(--mf-ease);
 }
 
+/* Fluent's selection indicator slides beyond its tab. Inside the .app-page scroller, Chromium
+   can leave a stale copy under the previous tab, so give the indicator its own layer. */
+.app-body .fui-Tab::after {
+  will-change: transform;
+}
+
 .app-sidenav,
 .package-step,
 .content-step {
