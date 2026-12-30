@@ -15,6 +15,8 @@ meaningful changes, not documentation snapshots or npm package releases.
   brand. Together these cut published HTML from about 38 MB to 14 MB.
 - Point Fluent accessibility links at the pinned Fluent source on GitHub.
 - Remove unused styles and the retired single-page preview app.
+- Disable the library select on CoreAI-only components and explain that
+  Fluent UI React v9 has no equivalent.
 
 ## Make the docs easier to navigate - 2026-12-29
 

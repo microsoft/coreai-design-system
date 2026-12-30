@@ -540,6 +540,17 @@ try {
   await page.locator('.reference-page-tabs').getByRole('tab', { name: 'Guidelines' }).click();
   await page.locator('.reference-page-tabs').getByRole('tab', { name: 'Code' }).click();
   assert.match(await dropdown.innerText(), /In progress/, 'Switching tabs preserves example state');
+  await page.goto(new URL('components/CodeBlock/', root).href);
+  await page.locator('[data-reference-ready="true"]').waitFor();
+  const coreAIOnlyLibrary = page.locator('.page-libraries__trigger');
+  assert.equal(await coreAIOnlyLibrary.getAttribute('aria-disabled'), 'true');
+  assert.match(
+    await page
+      .locator(`[id="${await coreAIOnlyLibrary.getAttribute('aria-describedby')}"]`)
+      .innerText(),
+    /no Fluent UI React v9 equivalent/,
+    'CoreAI-only components explain the disabled library select',
+  );
   await page.goto(new URL('tab-elevated/', root).href);
   await page.waitForURL(new URL('components/TabElevated/', root).href);
   await page.locator('[data-reference-ready="true"]').waitFor();

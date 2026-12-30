@@ -116,6 +116,9 @@ function LibrarySelector({ title, libraries }: { title: string; libraries: PageL
     return libraries.some((library) => library.id === stored) ? stored : libraries[0].id;
   });
   const selected = libraries.find((library) => library.id === selectedId) ?? libraries[0];
+  // Without a Fluent counterpart there is nothing to switch to, so the select explains why instead.
+  const coreAIOnly = !libraries.some((library) => library.id === 'fluent');
+  const noteId = React.useId();
   return (
     <div className="page-libraries" role="group" aria-label={`${title} library`}>
       <Text as="p" className="page-libraries__title" weight="semibold" foreground={1}>
@@ -128,6 +131,8 @@ function LibrarySelector({ title, libraries }: { title: string; libraries: PageL
             appearance="outline"
             shape="rounded"
             aria-label={`Library: ${selected.label}`}
+            aria-describedby={coreAIOnly ? noteId : undefined}
+            disabledFocusable={coreAIOnly}
             className="page-libraries__trigger"
           >
             {selected.label}
@@ -151,6 +156,12 @@ function LibrarySelector({ title, libraries }: { title: string; libraries: PageL
           </MenuList>
         </MenuPopover>
       </Menu>
+      {coreAIOnly ? (
+        <Text as="p" id={noteId} preset="bodyS" foreground={3} className="page-libraries__note">
+          There&apos;s no Fluent UI React v9 equivalent, so this component is only available in
+          CoreAI DS React.
+        </Text>
+      ) : null}
       <ul className="page-libraries__links">
         {selected.links.map((link) => (
           <li key={link.kind}>

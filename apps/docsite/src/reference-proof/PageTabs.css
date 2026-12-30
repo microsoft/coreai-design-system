@@ -261,6 +261,10 @@
   height: 20px;
 }
 
+.reference-shell .page-libraries .page-libraries__note {
+  margin: 0;
+}
+
 .page-libraries__links {
   display: flex;
   flex-direction: column;
