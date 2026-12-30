@@ -7,7 +7,6 @@ reference:
   renderer: package
   aliases: [/package/, /guidance/]
   migratedFrom:
-    - apps/docsite/src/pages/Package.tsx
     - packages/react-components/README.md
 ---
 

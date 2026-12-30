@@ -10,8 +10,6 @@ reference:
   aliases:
     - /foundations/materials/
     - /materials/
-  migratedFrom:
-    - apps/docsite/src/pages/Materials.tsx
 ---
 
 We use subtle variations in background color to simulate depth and layering in digital interfaces, mimicking how light interacts with physical surfaces. Lighter shades appear closer to the viewer, while slightly darker tones recede into the background, creating a sense of spatial hierarchy. This technique helps guide user focus and enhances visual clarity without relying on harsh shadows or complex textures.

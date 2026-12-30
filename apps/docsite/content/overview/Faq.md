@@ -9,8 +9,6 @@ reference:
   aliases:
     - /overview/faqs/
     - /faqs/
-  migratedFrom:
-    - apps/docsite/src/data/Faqs.ts
 ---
 
 ## About CoreAI

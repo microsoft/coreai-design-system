@@ -9,9 +9,6 @@ reference:
   aliases:
     - /foundations/color/
     - /colors/
-  migratedFrom:
-    - apps/docsite/src/pages/Colors.tsx
-    - apps/docsite/src/data/Content.ts
 ---
 
 <!-- view:colors -->
@@ -50,7 +47,3 @@ See [Theming](./Theming.md) for providers and custom brand colors.
 ## Apply the Azure theme
 
 <!-- generated: azure-theme-code -->
-
-## Page source
-
-<!-- generated: colors-code -->

@@ -13,7 +13,6 @@ reference:
   label: Home
   legacyIds: [introduction--docs]
   migratedFrom:
-    - apps/docsite/src/pages/Introduction.tsx
     - apps/storybook/src/stories/docs/Introduction.mdx
 ---
 

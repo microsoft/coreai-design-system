@@ -8,9 +8,6 @@ reference:
   route: foundations/Typography
   aliases:
     - /typography/
-  migratedFrom:
-    - apps/docsite/src/pages/Typography.tsx
-    - apps/docsite/src/data/Content.ts
 ---
 
 <!-- view:font-families -->
@@ -36,7 +33,3 @@ Aptos and Aptos Mono are the preferred CoreAI typefaces. Proportional text falls
 ## Load the Inter fallback
 
 <!-- generated: inter-font-code -->
-
-## Page source
-
-<!-- generated: typography-code -->

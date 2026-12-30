@@ -8,8 +8,6 @@ reference:
   route: foundations/Content
   aliases:
     - /content/
-  migratedFrom:
-    - apps/docsite/src/pages/Content.tsx
 ---
 
 ## Write clear, useful content
