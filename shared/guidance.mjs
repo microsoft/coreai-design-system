@@ -14,6 +14,11 @@ import matter from 'gray-matter';
 
 export const guidanceDirectory = new URL('../apps/docsite/content/components/', import.meta.url);
 
+const isUniqueStringList = (value) =>
+  Array.isArray(value) &&
+  value.every((item) => typeof item === 'string' && item.trim()) &&
+  new Set(value).size === value.length;
+
 export async function readGuidance(directory = guidanceDirectory) {
   const names = (await fs.readdir(directory)).filter((name) => name.endsWith('.md')).sort();
   if (!names.length) throw new Error('No Markdown guidance found.');
@@ -32,6 +37,7 @@ export async function readGuidance(directory = guidanceDirectory) {
         'preview',
         'resources',
         'reference',
+        'related',
       ];
       for (const key of Object.keys(data)) {
         if (!keys.includes(key)) throw new Error(`${name}: unsupported metadata "${key}".`);
@@ -45,13 +51,10 @@ export async function readGuidance(directory = guidanceDirectory) {
       }
       if (data.preview !== undefined && !['storybook', 'figma'].includes(data.preview))
         throw new Error(`${name}: invalid preview.`);
-      if (
-        data.storybookTitles !== undefined &&
-        (!Array.isArray(data.storybookTitles) ||
-          data.storybookTitles.some((title) => typeof title !== 'string' || !title.trim()) ||
-          new Set(data.storybookTitles).size !== data.storybookTitles.length)
-      )
-        throw new Error(`${name}: invalid storybookTitles.`);
+      for (const key of ['storybookTitles', 'related']) {
+        if (data[key] !== undefined && !isUniqueStringList(data[key]))
+          throw new Error(`${name}: invalid ${key}.`);
+      }
       if (data.navigation !== undefined) {
         if (
           !data.navigation ||
