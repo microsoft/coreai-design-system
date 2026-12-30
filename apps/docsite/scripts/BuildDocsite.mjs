@@ -12,6 +12,7 @@ import { build } from 'vite';
 import react from '@vitejs/plugin-react';
 import matter from 'gray-matter';
 import ts from 'typescript';
+import { unwrap } from './sources/TypeScriptAst.mjs';
 import { unified } from 'unified';
 import remarkParse from 'remark-parse';
 import remarkGfm from 'remark-gfm';
@@ -47,6 +48,7 @@ import {
   pageTemplateHeader,
   pageTemplateResources,
   homeHeroFallback,
+  slug,
 } from './PageTemplate.mjs';
 import { stripPresentationMarkers } from './StandaloneMarkdown.mjs';
 import { groupNavigationEntries } from '../src/reference-proof/Navigation.mjs';
@@ -274,18 +276,6 @@ export function scopeExampleIds(source, exampleId) {
   } finally {
     result.dispose();
   }
-}
-
-function unwrap(node) {
-  while (
-    node &&
-    (ts.isAsExpression(node) ||
-      ts.isSatisfiesExpression(node) ||
-      ts.isParenthesizedExpression(node))
-  ) {
-    node = node.expression;
-  }
-  return node;
 }
 
 export function assertSimpleStory(source, exportName, metadata = {}, label = exportName) {
@@ -720,12 +710,6 @@ export function paginationHtml(previous, next, basePath) {
 function redirectHtml(destination, title, basePath) {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${destination}"><link rel="canonical" href="${destination}"><link rel="icon" href="${basePath}assets/favicon.svg" type="image/svg+xml"><title>${escapeHtml(title)}</title></head><body><a href="${destination}">Continue to ${escapeHtml(title)}</a></body></html>`;
 }
-
-const slug = (value) =>
-  value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
 
 function mergedSectionId(page) {
   return `guidance-${slug(page.label)}`;

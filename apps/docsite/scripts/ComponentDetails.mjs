@@ -4,7 +4,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import ts from 'typescript';
-import { escapeHtml } from './PageTemplate.mjs';
+import { escapeHtml, slug } from './PageTemplate.mjs';
 
 const coreaiRepository = 'https://github.com/microsoft/coreai-design-system';
 const fluentRepository = 'https://github.com/microsoft/fluentui';
@@ -224,12 +224,6 @@ export function adaptFluentAccessibilitySpec(source) {
     .replace(/<kbd>([^<]+)<\/kbd>/g, '`$1`')
     .trim();
 }
-
-const slug = (text) =>
-  text
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '');
 
 // Fluent links to its own story anchors; point them at the matching CoreAI example or drop the link.
 function rewriteStoryAnchors(markdown, { examples, exampleLink }) {

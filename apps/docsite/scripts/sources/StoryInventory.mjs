@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import ts from 'typescript';
+import { unwrap } from './TypeScriptAst.mjs';
 import { loadCsf } from 'storybook/internal/csf-tools';
 import { storyNameFromExport, toId } from 'storybook/internal/csf';
 import { excludedFluentPackages, includedFluentPackages } from './FluentStoryScope.mjs';
@@ -51,17 +52,6 @@ async function resolveModule(file, specifier) {
     }
   }
   throw new Error(`Cannot resolve story implementation: ${file}: ${specifier}`);
-}
-
-function unwrap(node) {
-  while (
-    ts.isAsExpression(node) ||
-    ts.isSatisfiesExpression(node) ||
-    ts.isParenthesizedExpression(node)
-  ) {
-    node = node.expression;
-  }
-  return node;
 }
 
 async function parseFile(file, origin, root) {
