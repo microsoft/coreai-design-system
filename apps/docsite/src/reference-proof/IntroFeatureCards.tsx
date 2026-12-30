@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 import * as React from 'react';
+import { reducedMotionQuery, useMediaQuery } from '../hooks/UseMediaQuery';
 import {
   Button,
   Combobox,
@@ -372,22 +373,14 @@ export function IntroFeatureCards({ sourceHtml }: PageWidgetProps) {
   }, [sourceHtml]);
   const [hovered, setHovered] = React.useState<number | null>(null);
   const [focused, setFocused] = React.useState<number | null>(null);
-  const [reducedMotion, setReducedMotion] = React.useState(
-    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  );
+  const reducedMotion = useMediaQuery(reducedMotionQuery);
   const [pageVisible, setPageVisible] = React.useState(!document.hidden);
   const active = hovered ?? focused;
 
   React.useEffect(() => {
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const onMotion = () => setReducedMotion(query.matches);
     const onVisibility = () => setPageVisible(!document.hidden);
-    query.addEventListener('change', onMotion);
     document.addEventListener('visibilitychange', onVisibility);
-    return () => {
-      query.removeEventListener('change', onMotion);
-      document.removeEventListener('visibilitychange', onVisibility);
-    };
+    return () => document.removeEventListener('visibilitychange', onVisibility);
   }, []);
 
   return (

@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 import * as React from 'react';
+import { useMediaQuery } from '../hooks/UseMediaQuery';
 import { createPortal } from 'react-dom';
 import { CodeBlock, Tab, TabList } from '@coreai-ds/react-components';
 import { readStoredValue, writeStoredValue, revealFragment } from '../BrowserState.mjs';
@@ -524,23 +525,11 @@ function contentsEntries(panel: HTMLElement, prefix: string): ContentsEntry[] {
 
 const compactContentsQuery = '(max-width: 1280px)';
 
-function useCompactContents() {
-  const [compact, setCompact] = React.useState(() => matchMedia(compactContentsQuery).matches);
-  React.useEffect(() => {
-    const query = matchMedia(compactContentsQuery);
-    const update = () => setCompact(query.matches);
-    update();
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, []);
-  return compact;
-}
-
 function PageContents({ targets, selected }: { targets: PageTabTargets; selected: PageTab }) {
   const [entries, setEntries] = React.useState<ContentsEntry[]>([]);
   const [current, setCurrent] = React.useState<string>();
   const [open, setOpen] = React.useState(false);
-  const compact = useCompactContents();
+  const compact = useMediaQuery(compactContentsQuery);
   const chosen = React.useRef<string>(undefined);
   // Without a side column the contents lead the tab content, so reading and focus order match.
   React.useLayoutEffect(() => {

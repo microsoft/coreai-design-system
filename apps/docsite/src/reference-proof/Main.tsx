@@ -2,6 +2,7 @@
 // Licensed under the MIT license.
 
 import * as React from 'react';
+import { reducedMotionQuery } from '../hooks/UseMediaQuery';
 import { createRoot } from 'react-dom/client';
 import { createPortal } from 'react-dom';
 import { BrowserRouter, useLocation, useNavigate, useNavigationType } from 'react-router-dom';
@@ -103,7 +104,7 @@ function BackToTop({ region, hidden }: { region: HTMLElement | null; hidden: boo
         appearance="secondary"
         icon={<ArrowUp20Regular />}
         onClick={() => {
-          const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+          const reduced = matchMedia(reducedMotionQuery).matches;
           region.scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' });
           region.querySelector<HTMLElement>('#main')?.focus({ preventScroll: true });
         }}
