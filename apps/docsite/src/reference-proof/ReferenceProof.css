@@ -1218,6 +1218,17 @@
   justify-self: center;
 }
 
+/* Fill-width components size to their container, which collapses to nothing when centered. */
+:is(.reference-basic-example .preview, .reference-sample-section > .preview)
+  > :is(
+    .fui-Skeleton,
+    .fui-ProgressBar,
+    .fui-Divider:not([aria-orientation='vertical']),
+    :has(.fui-Skeleton, .fui-ProgressBar, .fui-Divider:not([aria-orientation='vertical']))
+  ) {
+  justify-self: stretch;
+}
+
 .source-actions {
   display: flex;
   flex-wrap: wrap;

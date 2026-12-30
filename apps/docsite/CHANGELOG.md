@@ -17,6 +17,8 @@ meaningful changes, not documentation snapshots or npm package releases.
 - Remove unused styles and the retired single-page preview app.
 - Disable the library select on CoreAI-only components and explain that
   Fluent UI React v9 has no equivalent.
+- Show Skeleton, ProgressBar and horizontal Divider examples at full width;
+  they previously collapsed to nothing or a sliver in the centered preview.
 
 ## Make the docs easier to navigate - 2026-12-29
 

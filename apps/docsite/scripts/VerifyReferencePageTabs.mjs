@@ -551,6 +551,12 @@ try {
     /no Fluent UI React\sv9 equivalent/,
     'CoreAI-only components explain the disabled library select',
   );
+  await page.goto(new URL('components/Skeleton/', root).href);
+  await page.locator('[data-reference-ready="true"]').waitFor();
+  assert.ok(
+    (await page.locator('.preview .fui-SkeletonItem').first().boundingBox())?.width > 100,
+    'Fill-width examples stretch instead of collapsing in the centered preview',
+  );
   await page.goto(new URL('tab-elevated/', root).href);
   await page.waitForURL(new URL('components/TabElevated/', root).href);
   await page.locator('[data-reference-ready="true"]').waitFor();
