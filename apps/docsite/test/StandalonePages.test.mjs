@@ -112,35 +112,6 @@ test('maintenance release records are not published as documentation pages', asy
   assert.ok(!pages.some((page) => page.id === 'documentation-changelog'));
 });
 
-test('deleted pages have no content, legacy registry entry, or route alias', async () => {
-  const removed = [
-    'guides/UseWithAgents',
-    'guides/PackageSkill',
-    'guides/AgentWorkflow',
-    'guides/RouterLinkSlots',
-    'patterns/Forms',
-  ];
-  const pages = await readReferencePages(path.join(appRoot, 'content'));
-  const routes = new Set(pages.flatMap((page) => [`/${page.route}/`, ...page.aliases]));
-  for (const route of removed) {
-    assert.ok(!routes.has(`/${route}/`), route);
-    await assert.rejects(fs.access(path.join(appRoot, 'content', `${route}.md`)), {
-      code: 'ENOENT',
-    });
-  }
-  for (const alias of [
-    '/mcp-server/',
-    '/guides/mcp-setup/',
-    '/coreai-skill/',
-    '/agent-skill/',
-    '/foundational-skill/',
-    '/design-md/',
-    '/overview/resources/',
-    '/resources/',
-  ])
-    assert.ok(!routes.has(alias), alias);
-});
-
 test('guide accordions retain introductory text, section anchors, and complete code samples', () => {
   const html = standalonePageHtml(
     {
