@@ -278,6 +278,17 @@ export function fluentAccessibilityPractices(source) {
     .join('\n\n');
 }
 
+// Points relative links in a Fluent source file at that file's commit on GitHub;
+// Fluent writes `packages/...` paths from the repo root.
+export function fluentSourceLinks(markdown, filePath, fluentRef) {
+  return markdown.replace(/\]\((?![a-z][\w+.-]*:|[#/?])([^)\s]+)\)/gi, (_, link) => {
+    const target = link.startsWith('packages/')
+      ? link
+      : path.posix.join(path.posix.dirname(filePath), link);
+    return `](${fluentRepository}/blob/${fluentRef}/${path.posix.normalize(target)})`;
+  });
+}
+
 function accessibilityMarkdown({ fluent, name, examples, exampleLink }) {
   const parts = [];
   const { spec, notes, practices } = fluent;
@@ -386,7 +397,10 @@ export async function readComponentDetails({
       if (!(await exists(file))) return undefined;
       const markdown = adapt(await fs.readFile(file, 'utf8'));
       return markdown
-        ? { markdown, url: `${fluentRepository}/blob/${fluentRef}/${filePath}` }
+        ? {
+            markdown: fluentSourceLinks(markdown, filePath, fluentRef),
+            url: `${fluentRepository}/blob/${fluentRef}/${filePath}`,
+          }
         : undefined;
     };
     fluent.spec = await readFluent('AccessibilitySpec.mdx', adaptFluentAccessibilitySpec);

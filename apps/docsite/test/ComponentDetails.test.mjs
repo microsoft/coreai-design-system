@@ -8,6 +8,7 @@ import {
   componentOrigin,
   demoteHeadings,
   fluentAccessibilityPractices,
+  fluentSourceLinks,
   readComponentDefaults,
   readStyleHookTargets,
   readStyleOverrides,
@@ -84,4 +85,16 @@ test('component origin separates CoreAI, customized and stock Fluent components'
   assert.equal(origin('Card'), 'customized');
   assert.equal(origin('Menu'), 'customized');
   assert.equal(origin('Slider'), 'fluent');
+});
+
+test('Fluent source links resolve relative paths at the pinned commit', () => {
+  const blob = 'https://github.com/microsoft/fluentui/blob/abc';
+  assert.equal(
+    fluentSourceLinks(
+      '[a](packages/x/y.ts#L3) [b](./Other.mdx) [c](#story) [d](https://e.dev) [f](/root)',
+      'packages/x/stories/src/Input/InputA11y.md',
+      'abc',
+    ),
+    `[a](${blob}/packages/x/y.ts#L3) [b](${blob}/packages/x/stories/src/Input/Other.mdx) [c](#story) [d](https://e.dev) [f](/root)`,
+  );
 });
