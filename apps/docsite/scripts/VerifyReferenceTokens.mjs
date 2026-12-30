@@ -22,12 +22,12 @@ export async function assertReferenceTextTokens(page, label) {
     const groups = [
       [
         1,
-        '.page-header h1, .home-heading h1, .work-in-progress :is(h1,h2), .component-markdown :is(h1,h2,h3,h4,h5,h6,th), .standalone-guidance :is(h1,h2,h3,h4,h5,h6,th), .reference-color-view h3, .reference-resources-view :is(h2,h3), .reference-faqs-view h2, .reference-changelog-view :is(h2,h3,h4), .package-step__content > h3, .content-page :is(h2,h3), .type-table__example, .example > h2, .reference-template-source > h2',
+        '.page-header h1, .home-heading h1, .work-in-progress :is(h1,h2), .component-markdown :is(h1,h2,h3,h4,h5,h6,th), .standalone-guidance :is(h1,h2,h3,h4,h5,h6,th), .reference-color-view h3, .reference-resources-view :is(h2,h3), .reference-faqs-view h2, .reference-changelog-view :is(h2,h3,h4), .package-step__content > h3, .content-page :is(h2,h3), .content-lead p, .type-table__example, .example > h2, .reference-template-source > h2',
       ],
       [2, '.fui-CodeBlock__pre'],
       [
         3,
-        '.page-summary, .home-heading p, .work-in-progress p, .component-markdown :is(p,li,td), .standalone-guidance :is(p,li,td), .faq-answer :is(p,li), .content-example__body p, .content-guidance-list li, .content-publish-checklist li, .changelog-entry__section li, .resource-card p, .content-step__content > div, .package-step__content > div:not(.fui-CodeBlock), .reference-footer, .font-card__description, .primary-card--foreground .primary-card__meta, .stack-row__meta .fui-Text, .type-table__preset, .resource-card__destination .fui-Text, .reference-api > details > summary span',
+        '.page-summary, .home-heading p, .work-in-progress p, .component-markdown :is(p,li,td), .standalone-guidance :is(p,li,td):not(.content-lead p), .faq-answer :is(p,li), .content-example__body p, .content-guidance-list li, .content-publish-checklist li, .changelog-entry__section li, .resource-card p, .content-step__content > div, .package-step__content > div:not(.fui-CodeBlock), .reference-footer, .font-card__description, .primary-card--foreground .primary-card__meta, .stack-row__meta .fui-Text, .type-table__preset, .resource-card__destination .fui-Text, .reference-api > details > summary span',
       ],
       [4, '.font-card__token, .font-card__sample-suffix'],
     ];
@@ -110,7 +110,7 @@ export async function assertReferenceTypography(page, label) {
       ['.work-in-progress :is(h1,h2)', 'Base600', 'Semibold'],
       ['.work-in-progress p', 'Base300', 'Regular'],
       [
-        '.component-markdown :is(p,li), .standalone-guidance :is(p,li), .faq-answer :is(p,li), .content-example__body p, .content-guidance-list li, .fui-CodeBlock__pre, .reference-api pre, .reference-basic-source pre',
+        '.component-markdown :is(p,li), .standalone-guidance :is(p,li):not(.content-lead p), .faq-answer :is(p,li), .content-example__body p, .content-guidance-list li, .fui-CodeBlock__pre, .reference-api pre, .reference-basic-source pre',
         'Base300',
         'Regular',
       ],
@@ -149,7 +149,8 @@ export async function assertReferenceTypography(page, label) {
             )
           )
             size = 'Base500';
-          if (element.matches('.resource-card p')) size = 'Base200';
+          if (element.matches('.resource-card:not(.content-help-card) p, .component-index__count'))
+            size = 'Base200';
           if (element.matches('.do-dont-card > h3')) size = 'Base400';
           const family = element.tagName === 'PRE' ? 'Monospace' : 'Base';
           probe.style.fontSize = element.matches('.intro-feature-copy p')

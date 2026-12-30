@@ -71,7 +71,8 @@ async function verifyConsumerPackage() {
       ],
       { cwd: packageRoot, encoding: 'utf8' },
     );
-    const [{ filename }] = JSON.parse(result);
+    // npm ≤11 returns an array; npm 12 returns an object keyed by package name.
+    const [{ filename }] = Object.values(JSON.parse(result));
     execFileSync('tar', ['-xzf', path.join(directory, filename), '-C', directory]);
     const consumerPackage = path.join(directory, 'node_modules/@coreai-ds/react-components');
     await fs.mkdir(path.dirname(consumerPackage), { recursive: true });
@@ -432,7 +433,7 @@ try {
 
   await page.goto(componentPage('Combobox'));
   await page.locator('[data-reference-ready="true"]').waitFor();
-  await page.getByRole('tab', { name: 'Samples', exact: true }).click();
+  await page.getByRole('tab', { name: 'Code', exact: true }).click();
   const preview = page.locator('[data-example-id="components-combobox--multiselect-with-tags"]');
   const input = preview.getByRole('combobox');
   await input.click();

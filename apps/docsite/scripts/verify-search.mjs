@@ -66,10 +66,10 @@ try {
   // Searching happens in a modal; the sidebar tree must stay in place underneath it.
   const assertSearch = async () => {
     const linksBefore = await navigationLinks.count();
-    await search.fill('attention-grabbing');
+    await search.fill('most recommended');
     await expect(resultFor('components/Button/')).toBeVisible();
     await expect(resultFor('components/Button/').locator('mark').last()).toHaveText(
-      'attention-grabbing',
+      'most recommended',
     );
     await search.fill('Forms');
     await expect(resultFor('components/Field/')).toBeVisible();
