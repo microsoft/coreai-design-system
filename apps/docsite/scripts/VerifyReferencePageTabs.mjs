@@ -483,7 +483,7 @@ try {
   );
 
   const accordion = metadata.pages.find((record) => record.id === 'accordion');
-  assert.ok(accordion && accordion.examples.length > 1);
+  assert.ok(accordion?.examples.length > 1);
   const alternateAccordion = accordion.examples[1];
   await page.goto(new URL(accordion.htmlPath, root).href);
   await page.locator('[data-reference-ready="true"]').waitFor();
