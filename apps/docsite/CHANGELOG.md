@@ -7,6 +7,15 @@ these notes are not archived documentation snapshots.
 Earlier changes remain recorded in Git history. These dated notes describe
 meaningful changes, not documentation snapshots or npm package releases.
 
+## Faster pages - 2026-12-30
+
+- Load full-text search content once, when search first opens, instead of
+  embedding it in every page. Title and summary search work immediately.
+- Load the custom-brand theme generator only for visitors who chose a custom
+  brand. Together these cut published HTML from about 38 MB to 14 MB.
+- Point Fluent accessibility links at the pinned Fluent source on GitHub.
+- Remove unused styles and the retired single-page preview app.
+
 ## Make the docs easier to navigate - 2026-12-29
 
 - Add a Get started page with suggested reading paths for designers, product
